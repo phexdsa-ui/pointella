@@ -11,6 +11,7 @@
 //     turn     [yaw, pitch, nearer]: the camera turned a little by hand, as a drag on the film does it (0, 0, 1 is as it was); found in the studio's Films tool
 //     lines    [second into the shot, who, what, 'radio': a voice from far away]      open, close  seconds it takes to come out of the dark, to go into it      black  nothing at all      logo  the game's      title  [name, line under it]; gold: in gold over a clear picture
 //   cutOf(film, SHOTS, F)  -> { shots (with .from, .secs), secs, show(t, faces, lens) -> { shot, at } }
+import { CONCERT, CONCERT_BEAT } from './concert/shots.js';
 import { mix, ease } from './intro/maths.js';
 import { BOARDERS, COMING, HELP, MORE } from './film-lines.js';
 
@@ -156,6 +157,7 @@ export const FILMS = {
   pirates: { shots: PIRATES, needs: ['intro'], title: 'Nothing personal', about: 'The pirates come aboard.', mb: 34 },
   battle: { shots: BATTLE, needs: ['armada'], title: 'Fleet against fleet', about: 'Your first fight against other players.', mb: 4 },
   newyear: { shots: NEWYEAR, needs: ['party'], beat: NY_BEAT, title: 'Happy New Year', about: 'The crew lands on the fun planet, minutes before midnight. Then it is your turn to dance.', mb: 152, lightMb: 57 },
+  concert: { shots: CONCERT, needs: ['concert'], beat: CONCERT_BEAT, title: 'The New Year\'s concert', about: 'A golden hall on a river of stars, a waltz and a march. Ivan has one note to play.', mb: 113, lightMb: 76 },
 };
 
 export function cutOf(intro, list, F, beat = BEAT) {

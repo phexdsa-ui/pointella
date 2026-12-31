@@ -324,6 +324,8 @@ export const LINE_MOODS = {
   "It's midnight, Ivan. You promised!": 'joy',
   'At midnight, my queen. I am worth the wait.': 'joy',
   'I keep my word. Make some room!': 'joy',
+  'Ninety-six bars of rest. And then... me.': 'neutral', // the last two: the concert (docs/concert-film.md)
+  'Happy New Year, everybody!': 'joy',
   'I told you. Nothing personal.': 'neutral',
   'Got it. Time to go.': 'joy',
   'They have the core. All wings, go!': 'anger',

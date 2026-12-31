@@ -6,7 +6,7 @@
 <!--
   Our films played live (games/film.html, docs/opening-film.md). The shot lists: whales first and last, on the beat, calm scenes long; sound as long
   as the picture, a voice for every line, heard when its mouth says it, and a file a browser can jump about in. Each film: nothing loaded before the tap, every scene drawn, who must be seen, the same picture for the
-  same second (the New Year film has its own page, test-new-year.html); Watch, pause, skip, the end. Over the game (games/lms/story-door.js): asked once, what comes after it runs, the frame goes away.
+  same second (the New Year film and the concert have their own pages, test-new-year.html, test-concert.html); Watch, pause, skip, the end. Over the game (games/lms/story-door.js): asked once, what comes after it runs, the frame goes away.
   The opening at every start of the game: by itself, once a visit, Skip, a tap for the sound, the switch that turns it off.
   The app's file list has everything a film loads. Needs three.js from jsdelivr.
 -->
@@ -66,7 +66,7 @@ try {
   }
 
   const SEEN = { opening: [['bridge', 0.6, ['captain']], ['deck', 0.15, ['polar-bear', 'echo']], ['land', 0.8, ['polar-bear', 'echo', 'viktor']]], pirates: [], battle: [] }, asked = new Set(), addons = new Set();
-  for (const name of Object.keys(FILMS).filter((n) => (only ? n === only : n !== 'newyear'))) {
+  for (const name of Object.keys(FILMS).filter((n) => (only ? n === only : !['newyear', 'concert'].includes(n)))) {
     section(name);
     await load(`film=${name}&mute=1`); const F = FILMS[name]; check('it waits for a tap and says what it costs', !S().loading && /MB/.test(el('size').textContent) && el('later').hidden, el('size').textContent);
     const files = () => W().performance.getEntriesByType('resource').filter((r) => /\.(glb|bin|mp3|ogg)$/.test(new URL(r.name).pathname)); check('nothing big is loaded before it', files().length === 0, files().map((r) => r.name).join());

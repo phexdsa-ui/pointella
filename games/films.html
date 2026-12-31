@@ -20,6 +20,8 @@ html .vw { display: flex; } /* also on a phone on its side: there are no control
 .film div { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 14px 11px; background: linear-gradient(transparent, rgba(5, 7, 15, .92) 62%); }
 .film b { display: block; font: 400 18px/1.15 var(--font-display); } .film small { display: block; margin-top: 4px; font: 500 13px/1.3 var(--font-text); color: #c9d6f2; }
 .film:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; } .film:active { scale: .985; }
+.film.fresh { border: 2px dotted var(--dot); } .film.fresh small { color: var(--dot); }
+#regular { grid-column: 1 / -1; justify-self: start; min-height: 44px; padding: 8px 16px; border: 2px dotted var(--dot); border-radius: 22px; background: var(--night-700); color: var(--ink); font: 500 14px/1.25 var(--font-text); text-align: left; cursor: pointer; }
 .film.dance { border-color: var(--dot); box-shadow: var(--glow-dot); }
 .game-door { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 8; background: #000; }
 html.in-app:has(#upd:not(.later)) .vw-stage { margin-top: 78px; } /* as an app: the update bubble has its own room under the head */
@@ -35,36 +37,61 @@ html.studio .vw-top, html.studio #shelf { display: none; } html:not(.studio) #ro
   <div class="vw-stage"><div id="shelf"></div><div id="room"><div id="wait"><button class="pt-btn game" id="load" type="button">Open the film</button></div></div></div>
 </div>
 <script type="module">
-// ?in=studio: the studio's Films tool (games/studio/film.js)   &film=opening|pirates|battle|newyear   ?px=<n> pixels fixed and ?mute=1 go on to the film   Tests read window.__films.
+// ?in=studio: the studio's Films tool (games/studio/film.js)   &film=opening|pirates|battle|newyear|concert   ?px=<n> pixels fixed and ?mute=1 go on to the film   Tests read window.__films.
 import '../ui/viewer.js';
 import { FILMS } from '../src/story/shots.js';
-import { clock, isFilm, lengthOf } from '../src/story/film-file.js';
+import { canPlay, join, readList } from '../src/story/film-list.js';
+import { clock, isFilm } from '../src/story/film-file.js';
 import { enterFull } from '../ui/fullscreen.js';
 import { recall, store } from '../ui/desk.js';
 import { createDoor } from './lms/brawl-door.js';
 import { toolApp } from './game-app.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), KEEP = 'pointella.films.light', page = document.querySelector('.vw'), studio = q.get('in') === 'studio', more = Object.fromEntries(['px', 'mute', 'warm'].filter((k) => q.has(k)).map((k) => [k, q.get(k)]));
-const SHELF = [{ id: 'newyear' }, { id: 'newyear', dance: true, title: 'Dance as Ivan', about: 'You steer him at the New Year party: walk, tap a dance, stay on the beat' }, { id: 'opening' }, { id: 'battle' }, { id: 'pirates' }];
-const kept = recall(KEEP), S = window.__films = { light: kept ? kept.on : matchMedia('(pointer: coarse)').matches, asApp: () => { S.app = toolApp(); return S.app; }, ready: false, get door() { return door; } };
-const poster = (f) => `../thumbs/films/${f.dance ? 'dance' : f.id}.webp`, size = (id) => `${S.light && FILMS[id].lightMb || FILMS[id].mb} MB the first time`;
+const SITE = 'https://phexdsa-ui.github.io/pointella/', WANT = 'pointella.films.want', own = readList(await (await fetch(new URL('films.json', location.href))).json()), usable = (f) => canPlay(f) || (S.app && f.branch && window.Tool?.branch); let list = own.filter(canPlay);
+const kept = recall(KEEP), S = window.__films = { light: kept ? kept.on : matchMedia('(pointer: coarse)').matches, asApp: () => { S.app = toolApp(); return S.app; }, wanted: () => wanted(), getting: null, ready: false, get door() { return door; } };
+const poster = (f) => `${f.fresh && !f.here ? SITE : '../'}thumbs/films/${f.id}.webp`, size = (f) => `${S.light && f.lightMb || f.mb} MB the first time`;
 const urlOf = (id, how) => `film.html?${new URLSearchParams({ in: 'films', film: id, light: S.light ? '1' : '0', ...how, ...more })}`;
 
-// ---- the shelf
-let now = null; const door = createDoor({ id: 'film', title: 'Film', url: () => urlOf(now.id, { start: 'play', ...(now.dance ? { from: 'dance' } : {}) }), said: 'film', onClose: closed });
-const words = (f) => (f.dance ? `As long as you like · ${size(f.id)}` : `${clock(lengthOf(f.id))} · ${size(f.id)}`);
+// ---- the shelf: games/films.json, and in the app the site's one too (src/story/film-list.js)
+let now = null; const door = createDoor({ id: 'film', title: 'Film', url: () => urlOf(now.film, { start: 'play', ...(now.from ? { from: now.from } : {}) }), said: 'film', onClose: closed });
+const words = (f) => S.getting?.id === f.id ? S.getting.text : f.said ?? `${f.fresh ? (f.branch ? 'To try · ' : 'New · ') : ''}${f.from ? 'As long as you like' : clock(f.secs)} · ${size(f)}`, card = (id) => $('shelf').querySelector(`[data-film="${id}"]`);
+function cardOf(f) {
+  const b = document.createElement('button'), i = document.createElement('img'), d = document.createElement('div'), t = document.createElement('b'), s = document.createElement('small');
+  b.type = 'button'; b.className = `film${f.from ? ' dance' : ''}${f.fresh ? ' fresh' : ''}`; b.dataset.film = f.id; i.src = poster(f); i.alt = ''; i.onerror = () => i.remove(); t.textContent = f.title; b.title = f.about; d.append(t, s); b.append(i, d); b.onclick = () => (f.fresh ? get(f) : watch(f)); return b;
+}
+// the pages of a branch are on (a film tried before it is merged): the way back stands first
+function regular() { if (!S.app || !window.Tool?.trial?.()) return []; const b = document.createElement('button'); b.id = 'regular'; b.type = 'button'; b.textContent = 'You are trying a branch. Back to the regular films'; b.onclick = () => { store(WANT, null); window.Tool.leave(); }; return [b]; }
 function draw() {
   $('light').ariaChecked = String(S.light); $('light').lastChild.classList.toggle('on', S.light);
-  if (!$('shelf').children.length) $('shelf').append(...SHELF.map((f) => { const b = document.createElement('button'), i = document.createElement('img'), d = document.createElement('div'), t = document.createElement('b'), s = document.createElement('small'); b.type = 'button'; b.className = `film${f.dance ? ' dance' : ''}`; b.dataset.film = f.dance ? 'dance' : f.id; i.src = poster(f); i.alt = ''; t.textContent = f.title ?? FILMS[f.id].title; b.title = f.about ?? FILMS[f.id].about; d.append(t, s); b.append(i, d); b.onclick = () => watch(f); return b; }));
-  SHELF.forEach((f, i) => { $('shelf').children[i].querySelector('small').textContent = words(f); });
+  const is = list.map((f) => f.id).join(); if (is !== $('shelf').dataset.is) { $('shelf').dataset.is = is; $('shelf').replaceChildren(...regular(), ...list.map(cardOf)); }
+  for (const f of list) card(f.id).querySelector('small').textContent = words(f);
 }
 $('light').onclick = () => { S.light = !S.light; store(KEEP, { on: S.light }); draw(); };
+// what the site has by now. No net, or nonsense: the shelf stays as it is
+let looked = 0; S.look = async () => {
+  looked = Date.now(); try { const r = await fetch(`${SITE}games/films.json?${looked}`, { cache: 'no-store', signal: AbortSignal.timeout?.(15000) }), hosted = r.ok ? readList(await r.json()).filter((f) => !f.branch || usable(f)) : []; if (hosted.length && !S.getting) { list = join(own.filter(usable), hosted); draw(); } } catch { /* the next time */ } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.app && !door.isOpen && Date.now() - looked > 600000) S.look(); });
+// A film newer than the app: its pages come as the app's own signed update (docs/app-updates.md), the page loads again, and the film starts. The app says each step in __diceUpdating
+function get(f) {
+  if (S.getting) return; const say = (text) => { S.getting.text = text; draw(); }, end = (text) => { clearInterval(tick); S.getting = null; f.said = text; draw(); }; let came = false, quiet = 0, last = '';
+  delete f.said; delete window.__diceUpdating; S.getting = { id: f.id, text: '' }; store(WANT, { id: f.id, at: Date.now() }); say('Getting it…'); if (f.branch) window.Tool.branch(f.branch); else window.Android.update();
+  const tick = setInterval(() => {
+    let s = window.__diceUpdating; try { if (typeof s === 'string') s = JSON.parse(s); } catch { s = null; } const is = JSON.stringify(s ?? null); quiet = is === last ? quiet + 1 : 0; last = is;
+    if (quiet > 600) { store(WANT, null); return end('It did not come. Tap to try again'); } if (!s) return;
+    if (s.stage === 'download') { came = true; say(s.pct >= 0 ? `Getting it · ${s.pct}%` : 'Getting it…'); } else if (s.stage === 'install') { came = true; say('Almost there…'); }
+    else if (s.stage === 'ask') end('Allow the update, then tap again'); else if (s.stage === 'fail') { store(WANT, null); end(f.branch && !came ? 'It does not fit this app yet' : 'It did not come. Tap to try again'); }
+    else if (s.stage === 'uptodate' && !came) { store(WANT, null); end('It comes in a few minutes. Tap again then'); }
+  }, 200);
+}
+function wanted() { const w = recall(WANT); if (!w) return; store(WANT, null); const f = list.find((x) => x.id === w.id); if (f && !f.fresh && Date.now() - w.at < 1800000) watch(f); }
+
 // The phone's back key ends a film: it is an entry of its own in the page's history (in the app: ToolActivity)
 function watch(f) {
   if (door.isOpen) return; now = f; page.classList.add('open'); enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); window.Tool?.watching?.(true);
   history.pushState(null, '', '#open'); door.open();
 }
-function closed() { page.classList.remove('open'); try { screen.orientation?.unlock?.(); } catch { /* it never was locked */ } window.Tool?.watching?.(false); if (location.hash === '#open') history.back(); $('shelf').querySelector(`[data-film="${now.dance ? 'dance' : now.id}"]`)?.focus({ preventScroll: true }); }
+function closed() { page.classList.remove('open'); try { screen.orientation?.unlock?.(); } catch { /* it never was locked */ } window.Tool?.watching?.(false); if (location.hash === '#open') history.back(); card(now.id)?.focus({ preventScroll: true }); }
 addEventListener('popstate', () => { if (location.hash !== '#open') door.close(); });
 if (location.hash === '#open') history.replaceState(null, '', location.pathname + location.search); // loaded anew while a film was on
 
@@ -79,7 +106,7 @@ async function room() {
   };
   const { plug } = await import('./studio/film.js'); const T = plug(R); $('load').onclick = () => T.option('load'); S.room = R; S.tool = window.studioTool = T;
 }
-if (studio) await room(); else { draw(); S.asApp(); }
+if (studio) await room(); else { if (S.asApp()) { list = join(own.filter(usable), []); S.look(); } draw(); if (S.app) wanted(); }
 S.ready = true;
 </script>
 </body>
