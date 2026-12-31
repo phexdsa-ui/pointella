@@ -32,6 +32,7 @@
 // a while (✧ mod), or a charge of a one-use skill (⬢ fortify, ×2 double).
 // Motherships start at random spots, never in a no-teleport ring.
 
+import { thingOf } from './fairs.js';
 import { buildSystem, STEP_S } from './system.js';
 import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
@@ -97,7 +98,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 44;   // 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 45;   // 45: the fairs, where nobody builds (fairs.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -452,6 +453,7 @@ export function createGame(opts = {}) {
   // g.mineBoost[team]: the mining a team's prizes give (the server sets it with g.prizes, for every copy at once)
   // the Aerie (galaxy layout 5): the team whose Merc dock is here, else null (mercs.js rents only there)
   g.dock = galSys?.aerie ?? null;
+  g.fair = galSys?.fair ?? null; g.toy = thingOf(galSys); g.hub = g.fair != null && galSys.spot === 0;   // a fair (fairs.js): it belongs to no team, nobody builds there; what stands there, only a look
   g.war = chill && opts.galaxy ? createWar(g, { system: galSys, ev, holder: opts.galaxy.prizeHolder ?? -1 }) : null;
   g.mineBoost = [1, 1, 1, 1];
   if (g.gate === 'warden') {

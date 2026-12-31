@@ -15,7 +15,8 @@
 //     sky.stats                  { dots, lanes, systems }
 import * as THREE from 'three';
 import { BRAND } from '../../ui/brand.js';
-import { ARMS, CORE, FRONT, FRONT_STRETCH, ISLAND, WILD, frontAngle, frontAt, islandAngle, islandAt, shapeAt, wildAt } from '../lms/galaxy.js';
+import { FAIR } from '../lms/fairs.js';
+import { ARMS, CORE, FRONT, FRONT_STRETCH, ISLAND, WILD, fairAt, frontAngle, frontAt, islandAngle, islandAt, shapeAt, wildAt } from '../lms/galaxy.js';
 import { REGIONS, regionMid } from '../lms/galaxy-shape.js';
 import { TEAMS } from '../lms/rules.js';
 import { planOf } from '../lms/system-plan.js';
@@ -64,6 +65,10 @@ export function createSky(engine, base) {
       for (let i = 0, n = 110; i < n; i++) { const a = i / n * TAU, f = shapeAt(sh.front, a), [x, y] = at(frontAt(k), frontAngle(k), Math.cos(a) * (FRONT.size * FRONT_STRETCH.x * f + 0.018), Math.sin(a) * (FRONT.size * FRONT_STRETCH.y * f + 0.018)); add(`front${k}`, x, y, 0, C['mood-coral'], 0.028, 0.32, i / n * 5 + 0.01); }
       { const up = R * shapeAt(sh.island, TAU / 4) * 0.98, dn = R * shapeAt(sh.island, -TAU / 4) * 0.98, n = 70; for (let i = 0; i <= n; i++) { const [x, y] = at(m, a0, 0, -dn + i / n * (up + dn)); add(`island${k}`, x, y, 0, C['mood-sky'], 0.032, 0.75, i / n * 9 + 0.01); } }
     }
+    // the fairs: their border is a chain of coloured lights, with some of the same colours inside
+    for (let k = 0; k < ARMS; k++) { const m = fairAt(k), L = [C['mood-amber'], C['mood-rose'], C['mood-sky'], C['mood-mint']];
+      for (let i = 0, n = 44; i < n; i++) { const a = i / n * TAU, q = FAIR.size + 0.035; add(`fair${k}`, m[0] + Math.cos(a) * q, m[1] + Math.sin(a) * q, 0, L[i % 4], 0.1, 1, i % 4 / 4 + 0.01); }
+      for (let i = 0; i < 120; i++) { const a = r() * TAU, d = Math.sqrt(r()) * FAIR.size; add(`fair${k}`, m[0] + Math.cos(a) * d, m[1] + Math.sin(a) * d, g() * 0.01, L[i % 4], 0.04, 0.3); } }
     for (let i = 0; i < 1500; i++) { const a = r() * TAU, d = Math.pow(r(), 0.9) * CORE.size * shapeAt(sh.core, a); add('core', Math.cos(a) * d, Math.sin(a) * d, g() * 0.02 * Math.min(1, d / 0.05), r() < 0.5 ? '#ffe2b0' : '#cfd8ff', i % 40 ? 0.05 : 0.9, i % 40 ? 0.42 : 0.05); }
     for (let i = 0, n = 200; i < n; i++) { const a = i / n * TAU, q = CORE.size * shapeAt(sh.core, a) + 0.025; add('core', Math.cos(a) * q, Math.sin(a) * q, 0, C['mood-lilac'], 0.032, 0.75, i / n * 6 + 0.01); }
     fill(dust, { position: [3, pos], aCol: [3, col], aLook: [4, look] }); }

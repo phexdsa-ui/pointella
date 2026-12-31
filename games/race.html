@@ -60,6 +60,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
     <button id="sound" class="pt-key quiet" data-ic="sound"><span>Sound</span></button>
     <button id="music" class="pt-key quiet" data-ic="music"><span>Music</span></button>
     <button id="full" class="pt-key quiet" data-ic="full"><span>Full screen</span></button>
+    <button id="out" class="pt-key quiet" data-ic="close" title="Back to the fair" aria-label="Back to the fair" hidden></button>
   </div>
   <div id="hud" hidden>
     <div id="place"></div><div id="lap"></div>
@@ -105,7 +106,7 @@ import { dotsMaterial, dropShip, loadShip, mirror, teamShip } from '../src/ships
 import { createFps } from '../ui/fps.js';
 import { dressKeys, lit, pickRow, viewKey } from '../ui/viewer.js';
 
-const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), IN = q.get('in') === 'lms', canvas = $('gl'), stage = $('stage');
 const COLOURS = [['Mint', '#5ef0a0'], ['Rose', '#ff4fa3'], ['Amber', '#ffd166'], ['Lilac', '#b388eb'], ['Sky', '#4fd1ff'], ['Coral', '#ff7b54']];
 // the rivals: skill: how well they hit the gates, daring: how often they take a rift, pace: how fast their ship is by itself
 const PILOTS = [{ name: 'Nyx', skill: 0.93, daring: 0.6, pace: 1 }, { name: 'Spike', skill: 0.89, daring: 0.8, pace: 1 }, { name: 'Ivan', skill: 0.88, daring: 0.2, pace: 0.985 }, { name: 'Nova', skill: 0.86, daring: 0.4, pace: 0.98 }, { name: 'Bärchen', skill: 0.82, daring: 0.5, pace: 0.965 }];
@@ -156,7 +157,7 @@ async function back() { const kept = (await Promise.allSettled([...HERO.values()
 
 // ---- the start, the race, the result ----
 function mode(m) {
-  S.mode = m; $('start').hidden = m !== 'start'; $('result').hidden = m !== 'result'; $('hud').hidden = m !== 'race'; $('leave').hidden = m !== 'race'; stage.dataset.mode = m; S.paused = false; over = 0; finger = null;
+  S.mode = m; $('start').hidden = m !== 'start'; $('result').hidden = m !== 'result'; $('hud').hidden = m !== 'race'; $('leave').hidden = m !== 'race'; $('out').hidden = !IN || m === 'race'; stage.dataset.mode = m; S.paused = false; over = 0; finger = null;
   music.play(m === 'race' ? 'rift' : null);
 }
 let busy = false;
@@ -231,6 +232,7 @@ function show() { for (const b of $('fleets').children) lit(b, b.dataset.fleet =
 $('go').onclick = $('again').onclick = () => begin().catch(fail); $('ships').onclick = $('leave').onclick = () => { ended = 0; sound.engine(0, false); choose().catch(fail); };
 $('sound').onclick = () => { sound.on = kept.sound = !sound.on; keep(); sound.unlock(); show(); }; musicButton($('music'), music);
 $('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } show(); };
+if (IN) { $('out').hidden = S.mode === 'race'; $('out').onclick = () => parent.postMessage({ race: 'leave' }, location.origin); }   // from a fair in the game (games/lms/fair-doors.js)
 document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = true;
 dressKeys(document); show();
 

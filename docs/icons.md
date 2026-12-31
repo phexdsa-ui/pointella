@@ -324,6 +324,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `relic` | Relic | amber, dot | the Relic fleet's tab |  |
 | `swing` | Swing | steel, amber | a swing of the weapon |  |
 | `walk` | Walk | sky, dot, soft | walking |  |
+| `race` | Race | steel, ink, dot | Gate Racer, and its fair (docs/lms/fairs.md) |  |
 | `punch` | Punch | amber, dot, coral | a punch |  |
 | `kick` | Kick | dot, sky, amber | a kick |  |
 | `block` | Block | dot, sky | arms up against a blow |  |

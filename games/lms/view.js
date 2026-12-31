@@ -42,6 +42,8 @@ import { fxPainter } from './fx-gl.js';
 import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from './monster-fx.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
+import { drawFair } from './fair-art.js';
+import { FAIRS } from './fairs.js';
 import { drawGuard } from './guard-view.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, TEAM_LOOKS } from './looks.js';
 import { drawIcon, BONUS_ICON } from '../../ui/icons.js';
@@ -305,6 +307,7 @@ export function createView(canvas, g, opts = {}) {
     if (g.sys) drawWhales(ctx, g, { S, z: P.z, t: T, W, H });   // under all that can be tapped
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
+    if (g.toy) drawFair(ctx, g, { S, z: P.z, t: T, W, H, name: FAIRS[g.fair].name });   // a fair: its station or a big toy (fair-art.js)
     if (view.hall && g.sys) drawHallSite(ctx, g, view.hall, { S, z: P.z, t: T });   // a Wing hall place: the hall standing there (hall-site.js)
     if (g.bld && view.plan) view.planDrawn = drawPlan(ctx, g, { S, z: P.z, t: T, W, H }, view.plan);   // placing: its range
     // bonuses: a gem of turning dots

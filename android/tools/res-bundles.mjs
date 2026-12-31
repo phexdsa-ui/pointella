@@ -10,7 +10,7 @@
 //   files   which files, from the app's web folder: * inside a folder, ** any folders
 //
 // Scripts and pages come another way (docs/resources.md, "Pages and scripts").
-import { GAME_APPS } from './game-apps.mjs';
+import { GAME_APPS, darts } from './game-apps.mjs';
 
 export const BUNDLES = {
   lms: [
@@ -20,6 +20,7 @@ export const BUNDLES = {
     { id: 'films', title: '', each: true, files: ['media/films/*.mp3', 'src/builds/models/station/*.glb', 'src/chars/cast/models/*/*-small.glb', ...['grimm', 'echo', 'viktor', 'rivet'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
     { id: 'capes', title: '', each: true, files: ['src/chars/cast/models/*/coat/*.glb'] }, // Ivan's skirt and cape, only when he fights in the Aerie's Brawl
     { id: 'characters', title: '', files: ['src/chars/cast/models/*/*.glb'] },
+    { id: 'racers', title: '', each: true, files: darts.filter((id) => !['dart', 'alien-dart'].includes(id)).map((id) => `src/ships/models/${id}/*.glb`) }, // Gate Racer at its fair, only the ship you fly (the opening has the other two)
     { id: 'ships', title: '', files: ['src/ships/models/*/*.glb'] },
     // the fleets a player can pick besides each team's usual one (games/lms/fleets.js): only the ships that are drawn
     { id: 'map-fleets', title: '', each: true, files: ['orb', 'reef', 'aexes', 'thorn', 'regal', 'relic', 'dusk'].map((id) => `src/ships/game/${id}-*`) },

@@ -56,7 +56,7 @@
 import * as THREE from 'three';
 import { BELTS, BELT_FORM, COMETS, COMET_FORM, LAIRS, LIMITS, LOOKS, R, THINGS, beltOf, beltSpan, changed, changesOf, briefFor, checkSystem, cometOf, cometTo, fixed, freeId, markedBy, nameOf, partOf, placesAt, planetOf, readAnswer, roomFor, sunOf, systemFrom, tidySystem, without } from './lms/system-design.js';
 import { STARS, buildGalaxy } from './lms/galaxy.js';
-import { shapeGalaxy, tidyShape } from './lms/galaxy-shape.js';
+import { carryShape, shapeGalaxy, tidyShape } from './lms/galaxy-shape.js';
 import { TEAMS } from './lms/rules.js';
 import { drawMonster } from './lms/monsters.js';
 import { dotIcon, drawIcon } from '../ui/icons.js';
@@ -75,14 +75,14 @@ import { plug } from './studio/system.js';
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), TAU = Math.PI * 2, css = getComputedStyle(document.documentElement), colour = (n) => css.getPropertyValue(`--${n}`).trim();
 const KEEP = 'pointella.system-designer', KEEPGAL = `${KEEP}.galaxy`, DESIGNER = 'pointella.galaxy-designer', // DESIGNER: where the Galaxy designer keeps its files, by seed
   TABS = ['build', 'add', 'plan', 'check', 'story', 'ask', 'menu'], SHEETS = ['add', 'check', 'story', 'ask', 'menu'], SIZE = 10, U = SIZE / R; // SIZE: the world's radius in the picture
-const WORDS = { rim: 'Home side', outer: 'Gate side', inner: 'Battle zone', wild: 'Wilds', core: 'Core' }, SPEEDS = [[0, 'Still', 'pause'], [60, '60 times', 'time'], [600, '600 times', 'boost']];
+const WORDS = { rim: 'Home side', outer: 'Gate side', inner: 'Battle zone', wild: 'Wilds', core: 'Core', fair: 'Fair' }, SPEEDS = [[0, 'Still', 'pause'], [60, '60 times', 'time'], [600, '600 times', 'boost']];
 const STUDIO = q.get('in') === 'studio'; let studio = null; // what the studio works with, only in it
 const state = window.__systems = { seed: Number(q.get('galaxy')) || 1, id: null, design: null, base: null, story: '', told: '', galaxy: null, extra: null, ready: false, error: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', sel: null, ring: null, way: 0, kind: 'worlds', swap: false, T: 0, speed: q.has('run') ? 1 : 0, found: [], frames: 0, spot: null, saved: null };
 const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 4 });
 let gal = null; const sys = () => gal.systems[state.id];
 // the galaxy the systems are taken from: the game's own, or one out of a file of the Galaxy designer (docs/galaxy-designer.md)
 function setGalaxy(seed, file = null, keepIt = true) {
-  const base = buildGalaxy(seed), shape = file && tidyShape(file.galaxy, base); if (file && !shape) return false;
+  const base = buildGalaxy(seed), shape = file && tidyShape(carryShape(file.galaxy, file.base?.layout), base); if (file && !shape) return false;
   gal = state.gal = shape ? shapeGalaxy(base, shape) : base; state.seed = seed; state.galaxy = shape ? file : null; undos.length = 0;
   if (keepIt) store(KEEPGAL, shape ? file : null); return true;
 }

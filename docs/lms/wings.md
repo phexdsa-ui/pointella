@@ -38,7 +38,7 @@ mock's page and its 3D dot models are in the project files,
 | Hall places on the map per team | 15: top 3 by the way in, 12 behind the island (**Phex**: the places; **choice**: 12) | 60 in the galaxy |
 | The Aerie | 1 per team, south of home | **Phex** |
 | Your own hall | 1 system per team, south of the Aerie, shows each player only their Wing's hall | **Phex** |
-| Systems in the galaxy | 440 + 60 places + 4 Aeries + 4 own-hall systems = 508 | |
+| Systems in the galaxy | 440 + 60 places + 4 Aeries + 4 own-hall systems + 32 of the fairs = 540 | |
 | Catalogue at start | 6 hearts, 5 frames, 10 works, 4 trophy kinds, 8 + 8 colours, 4 metals, 4 lights, 5 skies, crest 7×7 | **choice** |
 
 Different halls from the catalogue alone (without trophies or crests):
@@ -403,10 +403,9 @@ it came from (`p.found[kind]`); they are carried on a jump.
    the vault (not built in the galaxy yet), a way back to the galaxy at the
    end other than the start screen.
    **Brawl** (**Phex**: "seperate mode page and put it in the game in the
-   aerie"): under the teleporter a row that opens the fighting game
-   ([brawl.md](../brawl.md), "In the Aerie") full screen over the board
-   (`games/lms/brawl-door.js`). You stay online meanwhile (**choice**: it
-   gives nothing in the galaxy). Above it a row for the **battle simulator**
+   aerie") stood here first and is at the Arena now, one of the
+   [four fairs](fairs.md): under the teleporter is the ferry's row, a key to
+   each of them. Under it a row for the **battle simulator**
    (**Phex**: "i need a battle simulator in the aerie. duel to massbattle",
    [battles.md](battles.md#the-battle-simulator)).
 6. **Trophies** wired to what earns them: **built**. A **banner** when the

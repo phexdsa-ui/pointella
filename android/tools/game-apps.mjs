@@ -14,6 +14,7 @@
 //   appFiles(root, id)  -> every file of that app, from the repo's top
 //
 //   node android/tools/game-apps.mjs <id> <repo> <web dir>    copies them there (run by the build)
+//   node android/tools/game-apps.mjs add <id,id> <repo> <web dir>   adds what they load to another app's web folder (Last Man Standing's fairs)
 //   node android/tools/game-apps.mjs list                     the flavours of android/games, a line each for the workflow:
 //                                                             id, release, apk, page, name, text (with tabs between)
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -33,7 +34,7 @@ const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}
 const cape = (id) => { const look = firstLook(id); if (!look) return []; const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...f.worn, f.face]; }; // the look someone fights in when they wear no gear
 const light = (id) => [`src/ships/game/${id}.bin`, `src/ships/game/${id}.webp`];
 const fighters = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest); // as IDS in games/brawl.html
-const darts = Object.values(FLEETS).map((f) => f.fleet[0]);
+export const darts = Object.values(FLEETS).map((f) => f.fleet[0]);
 const along = [...readFileSync(new URL('../../games/race/view.js', import.meta.url), 'utf8').matchAll(/\{ id: '([\w-]+)', s: /g)].map((m) => m[1]); // what stands along the track
 const sellers = [...new Set([DEALER, FIRST, ...Object.keys(PEOPLE)])], lines = relicLines(); // only what they say in this game, not every line they have
 const said = (id) => [`src/chars/voices/${id}/mouth.json`, ...[...new Set(lines[id] ?? [])].filter((t) => hasVoice(id, t)).map((t) => `src/chars/voices/${id}/${lineKey(t)}.ogg`)];
@@ -164,6 +165,10 @@ export function appFiles(root, id) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [id, root = TOP, web] = process.argv.slice(2);
   if (id === 'list') { for (const [k, A] of Object.entries(GAME_APPS)) if (!A.module) console.log([k, A.release, A.apk, A.page, A.name, `${A.about} ${A.first}`].join('\t')); process.exit(0); }
+  if (id === 'add') {
+    const [, ids, from, to] = process.argv.slice(2), files = [...new Set(ids.split(',').flatMap((x) => appFiles(from, x)))].filter((f) => !existsSync(join(to, f)));
+    for (const f of files) cpSync(join(from, f), join(to, f)); console.log(`${ids}: ${files.length} files added`); process.exit(0);
+  }
   if (!GAME_APPS[id] || !web) { console.error(`usage: node game-apps.mjs <${Object.keys(GAME_APPS).join('|')}> <repo> <web dir>`); process.exit(2); }
   rmSync(web, { recursive: true, force: true }); mkdirSync(web, { recursive: true });
   const files = appFiles(root, id);

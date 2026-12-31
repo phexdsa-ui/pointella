@@ -66,6 +66,9 @@ They are built like the games below, with these differences:
 
 `node tests/check-lists.mjs` names what is missing.
 
+A game that also opens inside Last Man Standing (a [fair](lms/fairs.md)) goes into that app too: its page is found like here, with
+`game-apps.mjs add <id,id>` in `android/lms/build.gradle.kts`.
+
 ## Tests
 
 - `tests/test-game-apps.html`, `tests/test-tool-apps.html`: the page's side, with a made-up `window.Android` (and `window.Tool`).

@@ -1962,8 +1962,9 @@ $('cards').addEventListener('click',e=>{const ed=e.target.closest('[data-gedit]'
  const c=e.target.closest('.card');if(!c)return;if(c.dataset.newgame){const fr=c.dataset.newgame=='free',g={id:'s'+Date.now(),icon:fr?'🃏':'🎲',name:fr?'Free table':'New game',dice:['d6','d6'],rules:mkRules(fr?{free:true,show:{combos:false}}:{})};store.sets.push(g);save();editSet(g);$('setName').select();return}play(c.dataset.play)});
 $('cards').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.classList.contains('card'))e.target.click()});
 $('home').addEventListener('click',()=>{if(!rolling)showLauncher()});
+
 fullKey($('full'),'on');
-$('quit').addEventListener('click',()=>{if(window.Android&&Android.close)Android.close();else location.href='index.html'});
+$('quit').addEventListener('click',()=>{if(new URLSearchParams(location.search).get('in')==='lms')parent.postMessage({dice:'leave'},location.origin);/* from a fair in the game (games/lms/fair-doors.js) */else if(window.Android&&Android.close)Android.close();else location.href='index.html'});
 
 // ---------- set editor ----------
 let editing=null;

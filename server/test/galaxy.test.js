@@ -222,13 +222,14 @@ test('discovery: a team finds a system on its first visit, the whole team hears 
   const ann = phone(lobby, { name: 'Ann' });
   run(lobby, 0.5);
   const team = lobby.matches[0].g.P(ann.pid).team, home = gal.homes[team];
-  assert.deepEqual(ann.last('start').found, [home, gal.aeries[team], ...gal.halls[team], gal.owns[team]], 'a team starts knowing its home, its Aerie, its Wing hall places and its own-hall system');
+  const fairs = gal.fairs.flat();
+  assert.deepEqual(ann.last('start').found, [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...fairs], 'a team starts knowing its home, its Aerie, its Wing hall places, its own-hall system and the fairs');
   const far = gal.homes[(team + 2) % 4];
   ann.say({ t: 'cmd', name: 'jump', args: [far] });
   run(lobby, 0.5);
   const news = ann.last('found');
   assert.deepEqual([news.sys, news.team, news.by], [far, team, 'Ann'], 'Ann found it, for her team');
-  assert.deepEqual(lobby.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], far]);
+  assert.deepEqual(lobby.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...fairs, far]);
   assert.ok(!lobby.galaxy.foundOf((team + 1) % 4).includes(far), 'not for the other teams');
   ann.say({ t: 'cmd', name: 'jump', args: [home] });
   run(lobby, 0.5);
@@ -240,7 +241,7 @@ test('discovery: a team finds a system on its first visit, the whole team hears 
   const copy = seal.unseal(JSON.parse(JSON.stringify({ d: seal.seal(lobby.galaxy.copy(lobby.matches)) })).d);
   const fresh = createLobby({ seed: () => 5, ...seal });
   fresh.galaxy.take(copy);
-  assert.deepEqual(fresh.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], far], 'a new server takes what was found from a copy');
+  assert.deepEqual(fresh.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...fairs, far], 'a new server takes what was found from a copy');
   assert.equal(fresh.galaxy.found[team].get(far), 'Ann', 'and who found it');
 });
 
