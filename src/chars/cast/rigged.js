@@ -73,7 +73,8 @@ export const RIGGED = {
     looks: { coat: { title: 'Ball gown', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'hair.glb'], bars: gownBars, soft: 0.12, tune: delindaCoat } } },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
   // the Aerie's queen, an AI. Her curls and jewels are pieces she always wears (`worn`); `guest` for now: no colour map, so no gear, and Brawl's roster is full
-  future: { title: 'Future', made: 'Tripo', guest: true, texture: 'future-tex.glb', tune: future, shape: 'future-high.glb', rigged: 'future.glb', lines: 'future-low.glb', worn: ['hair.glb', 'jewels.glb', 'belt.glb', 'skirt.glb', 'pleats.glb'], bars: futureBars, soft: 0.12, angle: 1.0, minLen: 2, tint: ['120,200,240', '220,180,90'],
+  // `below`: the pieces from the waist down, left away where only her head and shoulders show
+  future: { title: 'Future', made: 'Tripo', guest: true, texture: 'future-tex.glb', tune: future, shape: 'future-high.glb', rigged: 'future.glb', lines: 'future-low.glb', worn: ['hair.glb', 'jewels.glb', 'belt.glb', 'skirt.glb', 'pleats.glb'], below: ['belt.glb', 'skirt.glb', 'pleats.glb'], bars: futureBars, soft: 0.12, angle: 1.0, minLen: 2, tint: ['120,200,240', '220,180,90'],
     looks: { coat: { title: 'Peace', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['../hair.glb', '../jewels.glb', 'skirt.glb'], bars: gownBars, soft: 0.12, tune: future },
       gown: { title: 'Queen', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['../hair.glb', '../jewels.glb', 'skirt.glb', 'sleeve-l.glb', 'sleeve-r.glb'], bars: queenBars, soft: 0.12, tune: future } } },
   // the space raiders (docs/characters.md, "The space raiders")

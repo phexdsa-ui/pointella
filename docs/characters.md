@@ -422,6 +422,8 @@ Phex, on a coat that went through the skirt: "extremely overlapping", "it was mo
 - **One head on several bodies**: `tools/model-kit/join-head.mjs` puts a finished head (face, eyes, lips) on another body and packs both pictures into one, so the
   face points stay true for every look.
 - **`soft` leaves out skin that faces the other way** (`binding` in `src/chars/skin.js`): a flap of one inner thigh stayed with the other leg.
+- **`below`** in a character's entry names worn pieces from the waist down: `buildTextured({ bust: true })` leaves them away where only head and shoulders show
+  (the story scene; with her belt it loaded too long on GitHub's slow machines).
 - `outfit.mjs`: `train`, for a skirt that lies on the floor.
 
 **New Year looks: Nova, Delinda and Nyx** (2026-12-30, for the New Year film; Phex: "a few more AAA characters, give them full details"; bodies by Tripo,

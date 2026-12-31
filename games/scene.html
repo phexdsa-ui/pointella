@@ -495,13 +495,13 @@ let playing = 0, lastOpts = {};
 async function seat(side, who, my, stepper = async () => {}) {
   people[side]?.dispose?.(); people[side] = null;
   const F = frames[side], textured = LOOK === 'textured' && !!RIGGED[who].texture;
-  const c = textured ? await buildTextured(F.view.scene, who, { step: stepper, jaw: true }) : await buildRigged(F.gl, who, { step: stepper, density: +(q.get('n') || 140), jaw: true });
+  const c = textured ? await buildTextured(F.view.scene, who, { step: stepper, jaw: true, bust: true }) : await buildRigged(F.gl, who, { step: stepper, density: +(q.get('n') || 140), jaw: true });
   if (my !== playing) { c.dispose?.(); return false; }
   c.who = who; F.canvas.hidden = textured; F.tex.hidden = !textured;
   const fk = c.frame ?? 1; // a textured character's frame is its own size (build-textured.js)
   c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25 * fk, -0.2 * fk], pitch: 0.04, dist: 4.6 * fk } });
   people[side] = c;
-  state.people[side] = { nose: c.nose, uJaw: c.face?.uniforms?.uJawA ?? null, who, textured, count: textured ? c.count : c.dots.count, frames: 0, jaw: 0, jawDots: textured ? c.jawVerts : c.face.jaw.filter((x) => x > 0).length, view: c.view };
+  state.people[side] = { nose: c.nose, worn: c.worn?.meshes.map((x) => x.name) ?? [], uJaw: c.face?.uniforms?.uJawA ?? null, who, textured, count: textured ? c.count : c.dots.count, frames: 0, jaw: 0, jawDots: textured ? c.jawVerts : c.face.jaw.filter((x) => x > 0).length, view: c.view };
   return true;
 }
 async function play(opts) {
