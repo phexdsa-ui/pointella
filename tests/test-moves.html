@@ -70,9 +70,9 @@ try {
     check('a punch and a kick tear nothing along (a pouch at the hip once hung on the hand)', torn < 1.9, torn.toFixed(2));
     { // walking: the foot that stands stays where it is
       let worst = 0, last = null; const n = 40;
-      for (let i = 0; i <= n; i++) { A.apply(poseAt('walk', clip('walk').secs * i / n)); const f = ['L_Foot', 'R_Foot'].map(spot), k = f[0].y < f[1].y ? 0 : 1; if (last && last.k === k && f[k].y - A.floor < sole * 1.15) worst = Math.max(worst, Math.abs(f[k].z - last.f[k].z)); last = { f, k }; }
-      // (on high heels the ankle rides over the toe while the foot stands: a little more)
-      check('walking, the standing foot does not slide', worst < (id === 'femme-fatale' ? 0.18 : 0.12), worst.toFixed(3));
+      for (let i = 0; i <= n; i++) { A.apply(poseAt('walk', clip('walk').secs * i / n)); const f = ['L_Foot', 'R_Foot'].map(spot), k = f[0].y < f[1].y ? 0 : 1, S = 'LR'[k], down = spot(`${S}_ToeBase`).y - A.floor - A.toe[S] < 0.25; if (last && last.k === k && down && f[k].y - A.floor < sole * 1.15) worst = Math.max(worst, Math.abs(f[k].z - last.f[k].z)); last = { f, k }; }
+      // it stands when its toe is down: on heels the ankle is as low while the foot still swings in to land (Vesper 0.17, Future 0.29 a step)
+      check('walking, the standing foot does not slide', last && worst > 0 && worst < 0.12, worst.toFixed(3));
     }
     A.apply(poseAt('fall', 9)); { const v = stretch(c.mesh).now; let lo = Infinity, hi = -Infinity; for (let i = 1; i < v.length; i += 3) { lo = Math.min(lo, v[i]); hi = Math.max(hi, v[i]); } check('fallen, it lies on the ground, not in it', lo > A.floor - 1 && hi < A.floor + 5, `${(lo - A.floor).toFixed(2)} to ${(hi - A.floor).toFixed(2)}`); }
     A.home(); check('home: its rest again', stretch(c.mesh, before).worst < 0.01);
