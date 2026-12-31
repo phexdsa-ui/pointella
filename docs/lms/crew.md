@@ -17,7 +17,7 @@ five chapters. Once a day one of them contacts you; the chapter comes when you g
 1. **One a day contacts you.** Phex: "Unlocking features will happen at first login per day by random. One crew member will tell." The first
    time you are on the map in Chill that day, a card says who. The day is UTC, the same for everybody (a choice).
 2. **You go and talk.** Phex: "you still have to manually talk to them. its just limited to one per day who contacts you". *Go inside* leads into
-   your mothership ([inside.md](inside.md)): a bubble of three dots hangs over the one who waits, and a tap on it starts the talk. They are
+   your mothership ([inside.md](inside.md)): a bubble of three dots hangs over the one who waits, clear of names and keys (above, below or beside them), and a tap on it starts the talk. They are
    aboard for it even while the chair of their own is still missing. The Crew page (your own window, tab You) has a *Talk* key too (a choice).
 3. **They tell the chapter**: line by line, spoken, the words under each other. The next line comes by itself, or with *Next*.
 4. **At its end the friend level rises.** The level is the number of chapters they have told you, 0 to 5. It never falls and gives no strength.
