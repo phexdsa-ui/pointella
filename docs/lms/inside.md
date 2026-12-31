@@ -14,6 +14,7 @@
   (`lms.inside`), apart from what you try out in the designer, and so is which interior you started from (`lms.inside.from`).
   A file saved in the designer comes in through the menu's **Open**.
 - It is looks only: nothing in a room changes the rules yet.
+- Once a day one of the crew wants to talk to you ([crew.md](crew.md)): a bubble of three dots over their head, a tap on it starts the talk.
 - In the app the crew (8 MB of small models) downloads once, when the rooms are first opened. The app has no downloads
   folder for pages, so its menu has Copy but not Save.
 

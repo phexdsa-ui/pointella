@@ -5,6 +5,7 @@
 //     await C.load(step)            fetches them one after the other (small models, src/chars/cast/rigged.js SMALL); each is there once it is ready
 //     C.set(interior, level)        the captains take the chairs that are open, the lowest level first; the others walk (walks.js)
 //     C.update(dt, shown)           every frame; shown: { hall, bridge, ... } 0..1, how much of each room is there
+//     C.call(ids)                   who wants to talk to you (docs/lms/crew.md): loaded first, and about even without a chair
 //     C.scale(px)                   the drawing's height in px over 2 tan(half the view angle)      C.around(texture)
 //     C.list                        [{ id, title, sits, there, group, at }]    C.dots()  who is where, for the small map      C.ready, C.error, C.away = true: nobody to be seen
 import * as THREE from 'three';
@@ -29,7 +30,7 @@ const GENTLE = 6; // ms a frame for putting one of them together, while the stat
 
 export function createPeople({ root, around = null, still = false, seed = 7, warm = async () => {} }) {
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, list = [], v = new THREE.Vector3();
-  let interior = null, level = LEVELS, clock = 0, focal = 400, walks = null, walkers = [], asked = null, tick = 0;
+  let interior = null, level = LEVELS, clock = 0, focal = 400, walks = null, walkers = [], asked = null, tick = 0, called = [];
   function thin(points, least = 2600, k = 0.3) { // of the highlights made for close by, what is wanted from across a room: fewer and softer
     const G = points.geometry, n = G.attributes.position.count, by = Math.max(1, Math.floor(n / least)), count = Math.floor(n / by), out = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(G.attributes)) { const z = a.itemSize, to = new a.array.constructor(count * z); for (let i = 0; i < count; i++) for (let c = 0; c < z; c++) to[i * z + c] = a.array[i * by * z + c] * (name === 'aCol' ? k : 1); out.setAttribute(name, new THREE.BufferAttribute(to, z)); }
@@ -42,12 +43,13 @@ export function createPeople({ root, around = null, still = false, seed = 7, war
     const m = c.model.material; m.envMap = around; m.envMapIntensity = 0.9; m.emissive.set('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0.16; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, -1.2);'); }; // the small picture is made of tiles: a little sharper, so their borders do not show
     // a dark station: they keep some light of their own
     c.highlights.material.uniforms.uSize.value = SIZE; c.highlights.material.uniforms.uScale.value = focal;
-    list.push({ id, title: RIGGED[id].title, c, k, actor, group: outer, ground: actor.floor * k, walk: how.walk ?? 'stroll', wide: how.wide ?? 0.3, shift: rnd() * 9, sits: null, there: false, at: null, stood: null, pose: null });
+    list.push({ id, title: RIGGED[id].title, c, k, actor, group: outer, ground: actor.floor * k, tall: how.tall, walk: how.walk ?? 'stroll', wide: how.wide ?? 0.3, shift: rnd() * 9, sits: null, there: false, at: null, stood: null, pose: null });
   }
+  const walksAbout = (P, n) => n >= CAPTAINS || called.includes(P.id); // a captain without a chair is not aboard, but one who wants to talk to you is
   function deal() { // who has a chair, and who walks
     if (!interior || !list.length) return; const chairs = captainsAt(interior, level), order = SMALL.map((id) => list.find((P) => P.id === id));
-    order.forEach((P, n) => { if (P) { P.sits = chairs[n] ?? null; P.there = !!P.sits || n >= CAPTAINS; } });
-    const go = order.filter((P, n) => P && !P.sits && n >= CAPTAINS); if (go.length !== walkers.length || go.some((P, n) => P !== walkers[n])) { const before = walks; walkers = go; walks = createWalks(go.map((P) => ({ id: P.id, wide: P.wide, speed: pace(P) })), { rnd }); before?.who.forEach((o) => { const p = walks.who.find((q) => q.id === o.id); if (p) Object.assign(p, { spot: o.spot, plan: o.plan, until: o.until }); }); walks.set(before ? { rooms: Object.fromEntries(Object.keys(interior.rooms).map((id) => [id, interior.rooms[id]])) } : interior, level, clock); }
+    order.forEach((P, n) => { if (P) { P.sits = chairs[n] ?? null; P.there = !!P.sits || walksAbout(P, n); } });
+    const go = order.filter((P, n) => P && !P.sits && walksAbout(P, n)); if (go.length !== walkers.length || go.some((P, n) => P !== walkers[n])) { const before = walks; walkers = go; walks = createWalks(go.map((P) => ({ id: P.id, wide: P.wide, speed: pace(P) })), { rnd }); before?.who.forEach((o) => { const p = walks.who.find((q) => q.id === o.id); if (p) Object.assign(p, { spot: o.spot, plan: o.plan, until: o.until }); }); walks.set(before ? { rooms: Object.fromEntries(Object.keys(interior.rooms).map((id) => [id, interior.rooms[id]])) } : interior, level, clock); }
     walks?.set(interior, level, clock);
   }
   const pace = (P) => { const w = clip(P.walk); return w.stride * P.actor.leg * P.k / w.secs; };
@@ -65,11 +67,12 @@ export function createPeople({ root, around = null, still = false, seed = 7, war
     load(onStep = () => {}) {
       asked ??= (async () => {
         await loadMore();
-        for (const [n, id] of SMALL.entries()) { onStep(n / SMALL.length); const home = new THREE.Group(), c = await buildTextured(home, id, { small: true, gentle: GENTLE, pieces: C.pieces }); c.home = home; add(id, c); await warm([c.model, c.highlights]); deal(); await new Promise((r) => setTimeout(r, 30)); }
+        for (const [n, id] of [...SMALL].sort((a, b) => called.includes(b) - called.includes(a)).entries()) { onStep(n / SMALL.length); const home = new THREE.Group(), c = await buildTextured(home, id, { small: true, gentle: GENTLE, pieces: C.pieces }); c.home = home; add(id, c); await warm([c.model, c.highlights]); deal(); await new Promise((r) => setTimeout(r, 30)); }
         C.ready = true; onStep(1);
       })().catch((e) => { asked = null; C.error = String(e?.message ?? e); });
       return asked;
     },
+    call(ids) { if (ids.join() === called.join()) return; called = ids; deal(); },
     set(x, l) { interior = x; level = l; deal(); },
     scale(px) { focal = px; for (const P of list) P.c.highlights.material.uniforms.uScale.value = px; },
     around(tex) { around = tex; for (const P of list) P.c.model.material.envMap = tex; },

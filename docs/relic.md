@@ -54,7 +54,8 @@ So with customers he is warm, quick and curious; alone he thinks of his savings 
 and never laughs at a customer. A new line for him keeps to that. For every moment between the deals (`IVAN` in `words.js`) he has
 several lines, one by chance and never the same twice in a row (`ivanSays`; Phex: "we need variety anyway").
 The new lines are agreed; the extra ones for variety and those of the twelve newer things are choices made while building.
-His time as a slave is in no line on purpose, only that he once lived in hiding.
+His time as a slave is in no line at the table, only that he once lived in hiding. He tells it himself in his story in Last Man Standing
+([lms/crew.md](lms/crew.md); Phex: "Yes Ivan can tell the slave part").
 
 ## The things
 
