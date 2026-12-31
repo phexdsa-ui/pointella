@@ -2,8 +2,8 @@
 
 The Aerie's queen, an AI (Phex): a woman with a unicorn's horn, long brown curls with white flowers, white and gold armour with blue stones, and a
 lighthouse on her belt. The armour is her form for battles, where she is
-a targeting assistant (Phex: "she will also be a targeting assistant in battles. just in her other form"). Her other form (the suit without plates, a long open skirt) comes later as
-a second look: face, `hair.glb` and `jewels.glb` can be used for it as they are.
+a targeting assistant (Phex: "she will also be a targeting assistant in battles. just in her other form"). Two more looks with bodies of their own share
+her face, `hair.glb` and `jewels.glb`: [`coat/`](coat/README.md) the white suit with a long open skirt, [`gown/`](gown/README.md) her gown as queen.
 
 | File | What |
 | --- | --- |

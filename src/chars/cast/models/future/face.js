@@ -10,6 +10,6 @@ export default {
   },
   moods: {
     joy: { smile: 0.8 },
-    fear: { strength: 0.8 },
+    fear: { strength: 0.55 },
   },
 };

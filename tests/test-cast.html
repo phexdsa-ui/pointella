@@ -52,7 +52,7 @@ async function onPage(id) {
     check('tap Swing: the highlights move with the skeleton', m > 0.5, m.toFixed(2));
     if (R.worn) { // pieces she always wears (Future's curls and jewels): there without a second look, and they go where the head goes
       const W = s().worn, c = s().cur, hair = W?.swing.at.filter((x) => x.p.name === 'hair') ?? [], head = c.mesh.skeleton.bones.find((b) => b.name === 'Head'), V = head.position.constructor, M = head.matrixWorld.constructor;
-      check(`she wears her ${R.worn.length} pieces from the start, and there is no key to take them off`, W?.meshes.length === R.worn.length && one('#coat').hidden, W?.meshes.map((x) => x.name).join());
+      check(`she wears her ${R.worn.length} pieces from the start, and no key stands for them`, W?.meshes.length === R.worn.length && one('#coat').hidden === !R.looks?.coat && one('#coat2').hidden === !R.looks?.gown && !one('#coat').classList.contains('on') && !one('#coat2').classList.contains('on'), W?.meshes.map((x) => x.name).join());
       check('no gear on her: it is measured on a body with nothing on it', !c.outfit);
       const jewel = W.meshes.find((x) => x.name === 'jewels'), I = jewel?.geometry.attributes.skinIndex, K = jewel?.geometry.attributes.skinWeight, on = jewel?.skeleton.bones;
       let loose = 0; if (jewel) for (let i = 0; i < I.count; i++) for (let k = 0; k < 4; k++) if (K.getComponent(i, k) > 0.01) { let b = on[I.getComponent(i, k)]; while (b && b !== head) b = b.parent; if (!b) loose++; }
@@ -74,6 +74,16 @@ async function onPage(id) {
         check('her belt and its plates go with hip and thighs, every point', !!plates && !off, off); check('the cloth under them swings', sway > 0.3, sway.toFixed(2)); check('and keeps off her thighs', nearest > 0.35, nearest.toFixed(2));
       }
       check('her curls swing', swing > 0.5, swing.toFixed(2)); check('and leave her face free, walking, kicking and blocking (nearly always)', Object.values(over).every((n) => n < 15), JSON.stringify(over));
+      // her other looks, each by its key: other clothes, the same curls and jewels; they swing with no point thrown away, and a second tap brings the first look back
+      for (const [key, look] of [['#coat', 'coat'], ['#coat2', 'gown']]) { const L = R.looks?.[look]; if (!L) continue; const on = () => s()?.who === id && !s().loading && s().cur?.R.look === look;
+        await tap(one(key)); const came = await until(on, 90000), W = s().worn, C = s().cur;
+        check(`${L.title}: a tap on its key and she stands there in its ${L.worn.length} pieces`, came && W?.meshes.length === L.worn.length && one(key).classList.contains('on') && !one(key === '#coat' ? '#coat2' : '#coat').classList.contains('on'), s()?.error ?? W?.meshes.map((x) => x.name).join()); if (!came) continue;
+        const { showPose } = await w().eval("import('../src/chars/moves/play.js')"), keep = [C.flow.apply, C.update], parts = {}; C.flow.apply = () => {}; C.update = () => {}; let far = 0;
+        for (const move of ['walk', 'kick']) { C.flow.stop(); for (let f = 0; f < 120; f++) { keep[0].call(C.flow, (x) => showPose(move, x).pose, f / 60, f ? 1 / 60 : 0, move, { fist: 0.3 }); C.model.updateMatrixWorld(true); if (!f) W.rest(); W.step(1 / 60, { wind: [0, 0, 0] });
+          for (const x of W.swing.at) if (x.w) { const p = parts[x.p.name] ??= { x, a: 9, b: -9 }, y = x.now.y; if (p.x === x) { p.a = Math.min(p.a, y); p.b = Math.max(p.b, y); } far = Math.max(far, Number.isFinite(y) ? x.now.length() : 1e9); } } }
+        [C.flow.apply, C.update] = keep; C.flow.stop(); const names = Object.keys(parts);
+        check(`${L.title}: ${names.join(', ')} swing, and no point flies off`, names.length === new Set(W.swing.at.map((x) => x.p.name)).size && names.length > 1 && names.every((n) => parts[n].b - parts[n].a > 0.01) && far < 12, `${far.toFixed(1)} ${names.map((n) => (parts[n].b - parts[n].a).toFixed(2)).join()}`);
+        await tap(one(key)); check(`${L.title}: another tap and she is in the first look again`, await until(() => s()?.who === id && !s().loading && !s().cur?.R.look, 90000) && s().worn?.meshes.length === R.worn.length, s()?.error); }
     }
   }
   {
