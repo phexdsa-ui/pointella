@@ -32,6 +32,7 @@ import { takeOut, takeOutAssets, takeOutOfGame } from './off-site.mjs';
 import { SHIPS, offSite } from '../src/ships/ships.js';
 import { FLEETS } from '../games/lms/fleets.js';
 import { FLAG_IDS } from '../games/lms/rules.js';
+import { coverProblems } from '../games/lms/covers.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -465,6 +466,7 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
 {
   const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
   const bad = readdirSync(join(ROOT, 'games')).filter((f) => f.endsWith('.html')).map((f) => `games/${f}`).filter((f) => !(f in OTHER) && !hasFullKey(readFileSync(join(ROOT, f), 'utf8')));
+  { const bad = ['games/lms.html', 'games/lms/hud.css'].flatMap((f) => coverProblems(readFileSync(f, 'utf8'))); check('every full screen view of Last Man Standing says whether it covers the map (games/lms/covers.js)', !bad.length, bad.join(', ')); }
   check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in ui/fullscreen.js)', !bad.length, bad.join(', '));
 }
 
@@ -506,6 +508,7 @@ if (process.argv.includes('--self-test')) {
   check('self-test: a voice file with no shapes, or shapes from another recording, is caught', shapesMissing({ ivan: { a: ogg, b: ogg, c: ogg }, nova: { d: ogg } }, { ivan: { a: [fileKey(other), 'A5'], b: [fileKey(ogg), ''] }, nova: null }).join() ===
     'ivan/a.ogg has shapes from another recording,ivan/b.ogg has empty mouth shapes,ivan/c.ogg has no mouth shapes,nova/d.ogg has no mouth shapes');
   check('self-test: ... and none when each has its own', shapesMissing({ ivan: { a: ogg } }, { ivan: { a: [fileKey(ogg), 'A5_2'] } }).length === 0);
+  check('self-test: a full screen view that says nothing about the map is caught', coverProblems('#new { position: fixed; inset: 0; background: #000; } #start, #hud { position: fixed; inset: 0; }').join() === '#new');
   check('self-test: a page without a full screen key is caught', !hasFullKey('<canvas></canvas>') && hasFullKey('<button data-ic="full">') && !hasFullKey("<script>import '../ui/viewer.js'</script>"));
   check('self-test: a notice for a file that has left is caught', noticePathsGone('`src/a.js` `src/gone.js` `media/x-*` `games/gone/<n>/` `@x/y`', (p) => ['src/a.js', 'media/'].includes(p)).join() === 'src/gone.js,games/gone/<n>/');
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);

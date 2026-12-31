@@ -118,7 +118,9 @@ against the code, and what was closed is noted under [Solved](#solved).
   to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
 - Last Man Standing's logo ([lms/logo.md](lms/logo.md)): on a phone it stuttered while the start screen loaded; it now
   waits for a loading screen ([lms/start-screen.md](lms/start-screen.md)), which is not yet tried on a phone (smooth? too long a wait?). Confirm the choices marked there: the blocks' colours, the man in the ring, once a visit by itself.
-- Last Man Standing's start screen ([lms/start-screen.md](lms/start-screen.md)): not yet tried on a phone.
+- Last Man Standing's start screen: 52 frames a second on Phex's phone before the map behind it was held still (2026-12-31,
+  [lms/performance.md](lms/performance.md)); not measured there since. The panel's blur would be next.
+  Its design ([lms/start-screen.md](lms/start-screen.md)):
   Confirm the choices marked there: a faction decides your colour and island, what a move takes along,
   each game keeps its own side, chance picks the first one, the line about each faction.
 - Music ([music.md](music.md)): not yet heard on a phone (how loud it is against the voices, the round

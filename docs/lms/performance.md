@@ -273,6 +273,27 @@ Headless they draw without an error at two pixels a dot; a phone's speed is not 
 The clouds ([star-system.md](star-system.md#the-space-behind-it)) are far too much work for every frame. `games/lms/sky-gl.js` paints them once into a picture of 2048 x 2048 dots, in 64 strips, one a frame,
 and fades it in. After that a frame costs one look into that picture for every pixel, plus the stars. It takes 16 MB on the graphics card. `?fps` with and without `?sky=off` shows what it costs; a phone's speed is not measured.
 
+## The start screen (2026-12-31)
+
+Phex, on the phone: "why is the FPS so low there?" (52). The page's own code took about 2 ms a frame; the work was the graphics side's. Frames a
+second headless on a computer without a graphics card (Chill, Aexes, 412×740 at 2.625 dots a pixel, so far below a phone's; only the shares count):
+
+| | Before | After |
+| --- | --- | --- |
+| The start screen as it is | 13 | 25 |
+| without the map behind it | 29 | |
+| without the map and the panel's blur | 36 | 32 (blur off, the map still) |
+| without the fleet picture | 18 | 60 (the cap) |
+
+- **The map behind the panel**, sky and planets over the whole screen, was drawn every frame although the panel covers all but a rim. Now it is
+  drawn until all of it is there (ships, planets, sky), then its picture stays (choice: the stars in the rim stand still) until
+  something changes it: `behindStill` in `ui.js`. The same behind every
+  view that covers the map, the match going on ([ui-patterns.md](../ui-patterns.md#a-view-over-the-whole-map)).
+- **The five fleets' rows** were drawn while scrolled out of sight. Now only in sight (`outOfSight` in `setup-view.js`).
+- Left: the panel's blur of what is behind it, worked out anew each frame, and the fleet picture itself.
+
+A phone's speed after it is not measured. Checked by `test-lms-start` ("what nobody sees is not drawn").
+
 ## Huge battles (2026-12-26)
 
 **Phex**'s phone, the simulator with 4 x 300 fleets (24,700 ships): 6 fps, the rules 141 of 167 ms a frame, the 3D code 32. In `fight()` every
