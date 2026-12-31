@@ -18,6 +18,7 @@
 <script type="module">
 import { createChecks, frameErrors, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
 import { FILMS } from '../src/story/shots.js';
+import { END as LOGO_END } from '../games/lms/logo.js';
 import { MARKS, NEWYEAR, NY_BEAT } from '../src/story/party/shots.js';
 import { createPlayer, handAt, MOVES, playTo } from '../src/story/party/player.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage();
@@ -25,7 +26,7 @@ const W = () => frame.contentWindow, S = () => W().__cut, el = (id) => frame.con
 try {
   section('the shot list');
   check('what the music turns on lies on a bar', ['drop', 'count', 'midnight', 'solo', 'all', 'play', 'end'].every((k) => MARKS[k] % 2 === 0), JSON.stringify(MARKS));
-  check('ten seconds to count down', MARKS.midnight - MARKS.count === 10); check('it ends in the viewer\'s hands, then the name', NEWYEAR.at(-2).play && NEWYEAR.at(-1).logo); check('its beat is its own', FILMS.newyear.beat === NY_BEAT);
+  check('ten seconds to count down', MARKS.midnight - MARKS.count === 10); check('it ends in the viewer\'s hands, then the name', NEWYEAR.at(-2).play && NEWYEAR.at(-1).logo); check('which lights up again and stands still before it is over', NEWYEAR.at(-1).beats * NY_BEAT + 0.6 > LOGO_END + 1); check('its beat is its own', FILMS.newyear.beat === NY_BEAT);
   { const a = new Audio('../media/films/newyear.mp3'); a.preload = 'metadata'; await until(() => a.duration > 0 || a.error, 15000); check('its sound is as long as the picture', Math.abs(a.duration - MARKS.end) < 0.5, `${a.duration} s, ${MARKS.end} s`); }
 
   section('the player\'s dancer');

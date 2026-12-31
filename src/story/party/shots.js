@@ -48,7 +48,7 @@ export const NEWYEAR = [
   { beats: 14, ...S('planet', 0), title: ['Happy New Year', '2027'], gold: true, close: 0.4 },
   // and now you
   { beats: 24, mark: 'play', ...S('play', 0), open: 0.4, play: true },
-  { beats: 8, black: true, logo: true },
+  { beats: 16, black: true, logo: true }, // the logo's own film stands still after 5.3 s
 ];
 export const SZ = -128; // the stage (fest.js PLACES)
 export const MARKS = (() => { const m = {}; let t = 0; for (const s of NEWYEAR) { if (s.mark) m[s.mark] = t; t += s.beats * NY_BEAT; } m.end = t; return m; })();

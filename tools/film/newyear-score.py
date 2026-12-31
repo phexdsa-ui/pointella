@@ -1,13 +1,13 @@
 # The sound of the New Year film, media/films/newyear.mp3 (docs/new-year-film.md): the party's music cut to the film's marks, fireworks, engines, a crowd.
 #   PW_MODULES=<folder>/node_modules node tools/film/film.mjs info newyear cut.json
-#   python3 tools/film/newyear-score.py cut.json <party music, 120 beats a minute> <out.mp3> [folder with the countdown's voices]      needs numpy, scipy and ffmpeg
+#   python3 tools/film/newyear-score.py cut.json <party music, 120 beats a minute> <out.mp3> [folder with the countdown's voices] [the logo film's sound]      needs numpy, scipy and ffmpeg
 # The music (made with Sogni, docs/new-year-film.md) opens quietly, drops at 16 s, breaks at 48 s and drops again at 64 s: PIECES lays that over the film.
 # Voices: 10.wav ... 1.wav, new-year.wav, each with several people in it. Without them the crowd only cheers. The lines of the shots (`lines`, from src/chars/voices/) are laid in too. It prints how loud each four seconds are.
 import json, os, subprocess, sys
 import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 if len(sys.argv) < 4: sys.exit('See the top of this file.')
-CUT, MUSIC, OUT = sys.argv[1:4]; VOICES = sys.argv[4] if len(sys.argv) > 4 else None
+CUT, MUSIC, OUT = sys.argv[1:4]; VOICES = sys.argv[4] if len(sys.argv) > 4 else None; LOGO_SOUND = sys.argv[5] if len(sys.argv) > 5 else None # of it only the end: the name lights up again
 P = os.path.dirname(os.path.abspath(__file__)) + '/../../'; SR = 48000; d = json.load(open(CUT)); N = int((d['secs'] + .05) * SR); rng = np.random.default_rng(2027)
 M = {}; at = 0
 for s in d['shots']:
@@ -87,6 +87,8 @@ if f and os.path.exists(f): v = load(f, 2); add(fx, v / np.abs(v).max(), M['midn
 # ---- what is said (Future asks Ivan): in the middle, dry and close, the music steps back meanwhile
 said = [(s['from'] + l[0], d['voices'][l[2]]) for s in d['shots'] for l in s.get('lines') or []]
 for a, (l, url, _) in said: v = load(P + url); add(fx, band(v / np.abs(v).max(), 90), a, 1.05, send=.12)
+
+if LOGO_SOUND: v = load(LOGO_SOUND, 2)[int(3.95 * SR):]; v *= np.minimum(1, np.arange(len(v)) / (.12 * SR))[:, None]; add(fx, v, LOGO + 3.35, .76, send=0) # the film starts the logo at its 0.6th second
 
 # ---- a wide place: a tail of two seconds; the music ducks a little under the big moments
 ir = np.stack([rng.standard_normal(int(2.2 * SR)) * np.exp(-T(2.2) * 3.2) for _ in range(2)], 1); ir = band(ir, 180, 5200); ir /= np.sqrt((ir ** 2).sum(0)); tail = np.stack([fftconvolve(wet[:, k], ir[:, k])[:N] for k in range(2)], 1)
