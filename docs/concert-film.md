@@ -47,6 +47,15 @@ chandeliers, silver organ pipes in a white temple front with golden columns. Fou
 - **A phone** (`light`): only Ivan and Future are whole, as at the party; everybody else is their small model, with fewer guests drawn whole, less confetti, and the lean light of the party film (engine.md). The room, palace, statues and musicians come in their `-low` files, and from outside the stars, the statues and the walls under the balcony are not drawn. The test holds it to 550 MB of graphics memory and 2.5 million triangles a picture.
 - **Hair and cloth hang from a quiet pose first** (`calmed`): how they first hang is remembered, and a film that began with raised arms had Future's hair over her face.
 
+## Your note
+
+Phex (2026-12-31): "can we add in the app version an interaction point. Ivans Triangle. you can look around and hit it". Played live, the film stops with Ivan's beater raised: clock and sound stand still, the crew
+breathes and blinks. A drag turns the head all the way round, from Ivan to the orchestra, Vesper and the guests, and it stays where one leaves it. Dots ring the triangle; looking away, an arrow of dots says where it is.
+A tap on it (Enter on a keyboard) plays on from the blow, with the film's own sound. A tap beside it shows the keys and makes the ring jump.
+
+It is `src/story/strike.js`, for any shot with `hit: [stop, go]` in its list. Choices, not confirmed by Phex: after 12 seconds without a touch Ivan plays it alone, so nobody is stuck; the words "This note is yours: hit the
+triangle". A recorded video (`still=1`) and the studio (`start=hold`) never stop there.
+
 ## The sound
 
 `media/films/concert.mp3`: `tools/film/concert-score.py`. The notes of "An der schönen blauen Donau" (Johann Strauss the son, 1867, shortened) and the "Radetzky-Marsch" (Johann Strauss the father, 1848) are written out in the
