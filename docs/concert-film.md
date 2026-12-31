@@ -35,6 +35,8 @@ chandeliers, silver organ pipes in a white temple front with golden columns. Fou
 
 - **What one hears is what one sees**: a section moves only when it has a note. `partOf(section, second)` gives how far the bow is and whether it plays or rests; down and up strokes take turns, a long note takes the whole bow.
 - **Holding an instrument** (`hold`): both hands are brought to their places by `reach` in `src/chars/moves/play.js`, which takes a list, and for each hand where the elbow, the fingers and the palm point. An arm too short for its bow (`held`): the bow's end comes to the hand and the bow lies aslant, still over the same spot of the strings; `grips` keeps how far hand and bow are apart, for the test.
+- **At the lips** (Phex, 2026-12-31, about the trumpets: "they are not at the mouth", and Bärchen's horn): `buildTextured` gives `lips`, where a face's lips meet, from
+  its marks (`face.js`; a musician's in `musicians.js`). `hold` puts the mouthpiece there, and who is blowing does not turn the head to look round (`uBlow`). `blown` keeps how far off it is, for the test.
 - **Nobody's hands jump** (Phex, 2026-12-31, on the phone: "Vesper's arms are flickering"). A beat has corners; `softly` takes the mean of a fifth of a second round each moment, and `near` never stretches an arm quite straight, where an elbow snaps.
 - **The harp** (Phex: "make the harp play, the fingers really smooth"): `harpAt` in `score.js` shares the strings out of `notes.js` between her hands, three or four each in turn, and gives each finger its own pull; `fist` in `play.js` takes the five fingers one by one.
 - **The orchestra and the guests** are the characters' small models in evening dress (painted on by the shader: tails with a white shirt, or a gown's colour). A picture holds twelve moments of each way to play, and the chip picks.
@@ -44,6 +46,15 @@ chandeliers, silver organ pipes in a white temple front with golden columns. Fou
 - **No strobe**, as in the New Year film.
 - **A phone** (`light`): only Ivan and Future are whole, as at the party; everybody else is their small model, with fewer guests drawn whole, less confetti, and the lean light of the party film (engine.md). The room, palace, statues and musicians come in their `-low` files, and from outside the stars, the statues and the walls under the balcony are not drawn. The test holds it to 550 MB of graphics memory and 2.5 million triangles a picture.
 - **Hair and cloth hang from a quiet pose first** (`calmed`): how they first hang is remembered, and a film that began with raised arms had Future's hair over her face.
+
+## Your note
+
+Phex (2026-12-31): "can we add in the app version an interaction point. Ivans Triangle. you can look around and hit it". Played live, the film stops with Ivan's beater raised: clock and sound stand still, the crew
+breathes and blinks. A drag turns the head all the way round, from Ivan to the orchestra, Vesper and the guests, and it stays where one leaves it. Dots ring the triangle; looking away, an arrow of dots says where it is.
+A tap on it (Enter on a keyboard) plays on from the blow, with the film's own sound. A tap beside it shows the keys and makes the ring jump.
+
+It is `src/story/strike.js`, for any shot with `hit: [stop, go]` in its list. Choices, not confirmed by Phex: after 12 seconds without a touch Ivan plays it alone, so nobody is stuck; the words "Look around, then hit
+the triangle". A recorded video (`still=1`) and the studio (`start=hold`) never stop there.
 
 ## The sound
 

@@ -75,6 +75,8 @@ director had it. On pause it stays as long as the finger wants. How far: a good 
 looks through a wall or the floor. The big hologram turns too. "Drag to look around" stands in the first calm scene, for six seconds, until somebody does.
 A tap still shows the keys. `src/story/look.js`; the lengths and limits are choices. A shot can have a `turn` of its own there (sideways, up or down, nearer), set by eye in the studio's Films tool ([studio.md](studio.md#a-film-in-it)).
 
+In the concert film it goes further once: [your note](concert-film.md#your-note).
+
 ## How it is made
 
 - **The shot lists** are `src/story/shots.js`, in beats of 90 a minute; its head says what a shot can have. `FILMS` names the films, their sets and sizes.
