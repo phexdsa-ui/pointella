@@ -7,7 +7,7 @@
 //   NEARLY                  windows that do on a small screen only: they count when they fill SHARE of it
 //   THROUGH                 as big as the screen, but the map shows through them, or ui.js stops the map for them in its own way
 //   coverProblems(css)      the full screen views of a style sheet that stand in none of the three
-export const COVERS = Object.freeze(['#start', '#wings', '#mercs', '#aerieBoard', '#hall', '#hangar', '#depot', '#cmdCard', '#people', '#crew']);
+export const COVERS = Object.freeze(['#start', '#wings', '#mercs', '#aerieBoard', '#fairBoard', '#hall', '#hangar', '#depot', '#cmdCard', '#people', '#crew']);
 export const NEARLY = Object.freeze({ '#meWin': '#meWin', '#langs': '#langs .pt-panel', '#notice': '#notice .pt-panel', '#practice': '#practice .pt-panel', '#end': '#end .pt-panel' });   // the view: what of it covers
 export const SHARE = 0.75;   // choice
 export const THROUGH = Object.freeze(['#map', '#mapgl', '#hud', '#galaxy', '#built', '#watch', '#edge', '#tracks', '#boot', '#opening', '#fight', '#sys3d', '.screen', '.lms-veil', '.game-door']);
