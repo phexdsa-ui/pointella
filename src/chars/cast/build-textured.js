@@ -18,7 +18,7 @@
 //     own    { R, files: { texture, rigged }, face: { nose: [x, y] } }: somebody who is not in rigged.js (a film's extras, src/story/concert/musicians.js)
 //     plain  true: its picture stays readable, not packed (bake-paint.mjs reads its pixels)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
-//   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), dotsNow(), face, jawVerts, setMarks(marks) }
+//   returns { R, mesh, rest, mid, h, nose, lips (where they meet, x y z), frame, model, highlights, bound, count, update(), dotsNow(), face, jawVerts, setMarks(marks) }
 //     setMarks: the face rigged again at other marks (the Face tool, while they are moved); a new c.face
 //     update(): after poseBones, hands the highlights the skeleton as it stands
 //     dotsNow(): where the highlights are now, world places, worked out on the CPU (tests, never per frame)
@@ -117,8 +117,11 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   let src = null; tex.traverse((o) => { if (o.isMesh && !src) src = o; });
   const k = fitM.elements[0], C = new THREE.Box3().setFromObject(G).getCenter(new THREE.Vector3());
   const nose = [C.x + F.nose[0] * k, C.y + F.nose[1] * k, F.nose[2] != null ? C.z + F.nose[2] * k : null];
-  if (nose[2] == null) { const rc = new THREE.Raycaster(); rc.set(new THREE.Vector3(nose[0], nose[1], 1e3), new THREE.Vector3(0, 0, -1)); nose[2] = rc.intersectObject(G, true)[0]?.point.z ?? 0; }
+  const rc = new THREE.Raycaster(), depth = (x, y) => { rc.set(new THREE.Vector3(x, y, 1e3), new THREE.Vector3(0, 0, -1)); return rc.intersectObject(G, true)[0]?.point.z ?? 0; }; nose[2] ??= depth(nose[0], nose[1]);
+  // the marks of the face, measured on this model (texFace), else the face lines' in this frame's size
+  const marksNow = () => (R.texFace ? faceOf(F, R.texFace) : Object.fromEntries(Object.entries(faceOf(F)).map(([key, x]) => [key, grow(x, k)])));
 
+  const lipY = nose[1] + (F.lip ?? marksNow().seam), lips = [nose[0], lipY, depth(nose[0], lipY)];
   await step(0.55, 'Tying the model to the skeleton…');
   // the textured model's vertices in world space, tied to the nearest rigged vertex
   const sg = src.geometry, P = sg.attributes.position, N = sg.attributes.normal, UV = sg.attributes.uv, n = P.count;
@@ -143,10 +146,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   mesh.visible = false; // the rigged model only lends its skeleton
   scene.add(RG);
   let face = null, faceMesh = null, jawVerts = 0; const whole = geo.index;
-  if (jaw) { // the face rig: its marks measured on this model (texFace), else the face lines' in this frame's size
-    const marks = R.texFace ? faceOf(F, R.texFace) : Object.fromEntries(Object.entries(faceOf(F)).map(([key, x]) => [key, grow(x, k)]));
-    setMarks(marks);
-  }
+  if (jaw) setMarks(marksNow()); // the face rig
   function setMarks(marks) { // the face taken out of the model and rigged at these marks, in place of the one before
     if (faceMesh) { faceMesh.mesh.removeFromParent(); faceMesh.mesh.geometry.dispose(); faceMesh.mesh.material.dispose(); }
     geo.setIndex(whole);
@@ -172,7 +172,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   if (f.worn) { await step(0.9, 'Putting on the coat…'); worn = await (await import('../worn.js')).wear(made, f.worn, { pack: !plain, floor: box.min.y, room: f.arms ?? true, body: f.bars, bars: bars ?? FITS[who]?.bars }); }
   update();
   return {
-    who, R, mesh, rest, worn, mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
+    who, R, mesh, rest, worn, mid: (box.min.y + box.max.y) / 2, h, nose, lips, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
     update, dotsNow() { const pos = new Float32Array(count * 3); skinDots(mesh, bound, pos, new Float32Array(count * 3)); return pos; },
     dispose() { worn?.dispose(); scene.remove(RG); scene.remove(highlights); geo.dispose(); faceMesh?.mesh.geometry.dispose(); hg.dispose(); },
   };

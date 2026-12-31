@@ -215,7 +215,7 @@ export async function createConcert(stage, { film, light = false, step = async (
   const parts = [...new Set(list.map((s) => s.part))];
   let calmed = false;
   const A = {
-    people, CAST: STARS, chapters: C, hall: H, crowd, works, lights, BOOMS, FACTS: {}, warm: false, far: null, quick: false, get clock() { return clock; }, set clock(t) { clock = t; }, takeOver: () => null, again() { around.again([root]); sky.again(); }, hide() { root.visible = false; here = null; },
+    people, HOLD, CAST: STARS, chapters: C, hall: H, crowd, works, lights, BOOMS, FACTS: {}, warm: false, far: null, quick: false, get clock() { return clock; }, set clock(t) { clock = t; }, takeOver: () => null, again() { around.again([root]); sky.again(); }, hide() { root.visible = false; here = null; },
     view(c, at_, faces = {}, change = null) {
       const K = C[c.id]; root.visible = true; const cut = here !== c, jump = cut || at_ < lastT || at_ - lastT > 0.2, dt = jump ? 0 : at_ - lastT; if (cut) { sparks.clear(); K.enter?.(); } here = c; lastT = at_; back = 0; facing = false; let v = K.at(at_, clock); const T = clock; P.show((v.folk ?? []).map((f) => f.id)); for (const own of Object.values(things)) own.forEach((m) => { if (m) m.visible = false; });
       if (!calmed) { calmed = true; for (const [id] of STARS) if (P.who[id].c.worn) for (let i = 40; i > 0; i--) { const f = at(id, { pose: P.stood('breathe', -i / 30) }); place(f); swing(f, 1 / 30, i === 40); } } // hair and cloth hang from a quiet pose first: a film that begins with raised arms threw her hair over her face, and it is remembered
