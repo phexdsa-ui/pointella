@@ -12,8 +12,8 @@ const last = (L, t) => { let a = 0, b = L.length; while (a < b) { const m = (a +
 const FROM = { violin1: ['violin1', 'tremolo'], violin2: ['violin2', 'tremolo'], viola: ['viola', 'tremolo'] };
 export const hitOf = (part, t) => { const L = notesOf(FROM[part] ?? [part]), i = last(L, t); return i < 0 ? 99 : t - L[i][0]; };
 const BOWED = ['violin1', 'violin2', 'viola', 'cello', 'bass'], HITS = ['timpani', 'snare', 'harp'];
-export function partOf(part, t) {
-  const L = notesOf(FROM[part] ?? [part]), i = last(L, t), a = L[i], b = L[i + 1], since = a ? t - a[0] - a[1] : 99, till = b ? b[0] - t : 99, up = a && since < 0.9 ? 1 : ease(Math.max(1 - (till - 0.25) / 1.1, 1 - (since - 0.9) / 1.2));
+export function partOf(part, t) { // up: in a rest shorter than 3.5 s nobody lowers the instrument, it dropped to the knee and flew up again
+  const L = notesOf(FROM[part] ?? [part]), i = last(L, t), a = L[i], b = L[i + 1], since = a ? t - a[0] - a[1] : 99, till = b ? b[0] - t : 99, up = a && (since < 0.9 || (b && b[0] - a[0] - a[1] < 3.5)) ? 1 : ease(Math.max(1 - (till - 0.25) / 1.1, 1 - (since - 0.9) / 1.2));
   if (HITS.includes(part)) { if (!a) return [0.5, up]; const side = (n) => (((n % 2) + 2) % 2), k = a && b ? c01((t - a[0]) / Math.max(0.01, b[0] - a[0])) : a ? 0 : 1, long = b && a ? b[0] - a[0] : 1; if (!b) return [side(i), up]; if (long > 0.7) return [mix(side(i), side(i + 1), ease((t - (b[0] - 0.4)) / 0.4)), up]; return [mix(side(i), side(i + 1), ease(k)), up]; }
   if (BOWED.includes(part)) {
     if (N.notes.tremolo && ['violin1', 'violin2', 'viola'].includes(part)) { const T = notesOf(['tremolo']), j = last(T, t); if (T[j] && t < T[j][0] + T[j][1] + 0.05) return [0.72 + 0.07 * Math.sin(t * 58), 1]; }
