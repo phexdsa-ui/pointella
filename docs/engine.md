@@ -176,6 +176,8 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
   what is hidden; `oncePerPicture(root)` does it for the skeletons.
 - **A crowd's bones once a picture, not once a corner**: a small picture with a row for each guest, drawn first (`bend` in `src/story/party/crowd.js`); a corner then takes 12 numbers' places from it instead of up to 64 from the picture of all
   dances. The same picture to the eye.
+- **What is the same for every corner is worked out before the shader**: where a leg's bar begins and ends under the cloth (`ends` in `src/chars/backstop.js`) was worked out anew in each of a quarter of a million corners, 32 looks at the bones and 16
+  products of matrices. Now once a drawing, on the processor. And in a shader a point goes through one matrix after the other, never matrix by matrix.
 - **A small canvas is written as numbers**, not as four thousand `fillRect`: the rings on the stage's screen took 2 ms a picture, now 0.1.
 - **The small models have three corners of their own for each triangle** (36 000 for 12 000 triangles; their pictures are cut that way), so they cost as much as a model three times as fine. In the floor's mirror they
   are drawn as simply as the guests. Their pictures packed anew would save the same again in the picture itself; not done.
