@@ -40,7 +40,7 @@ export async function createParty(stage, { film, dots: HEAD_DOTS = [], light = f
   const room = () => { const s = new THREE.Scene(), box = (c, k, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); }; s.background = new THREE.Color(0.03, 0.022, 0.06); box(MOODS.rose, 7, -8, 3, -4, 0.1, 5, 4); box(MOODS.sky, 7, 8, 4, -3, 0.1, 5, 5); box(MOODS.amber, 6, 0, 8, -5, 9, 0.1, 3); box(MOODS.lilac, 5, 2, 3, -9, 8, 4, 0.1); box([0.9, 0.95, 1], 2.4, -3, 6, 8, 5, 3, 0.1); s.dispose = () => s.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); return s; };
   const mirror = around.get('party', room, 0.03); scene.environment = mirror; scene.environmentIntensity = 0.7;
   const ground = new THREE.Group(), space = new THREE.Group(); root.add(ground, space);
-  await step(0.02, 'The fun planet…'); const fest = await createFest(stage, ground, { step: (a, text) => step(a * 0.25, text) });
+  await step(0.02, 'The fun planet…'); const fest = await createFest(stage, ground, { lean: light, step: (a, text) => step(a * 0.25, text) });
 
   // ---- the ship, and the ramp under its nose
   const S = await loadShip(SHIP, dotsMaterial(1.6), { len: 156, step: (a) => step(0.14 + a * 0.08, 'The ship…') }), ship = new THREE.Group(); ship.add(S.root); ground.add(ship); S.dots.visible = false; S.model.traverse((o) => { if (o.isMesh) { o.material.envMap = mirror; o.material.envMapIntensity = 0.9; o.castShadow = o.receiveShadow = false; } }); ship.rotation.y = PI;

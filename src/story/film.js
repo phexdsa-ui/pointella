@@ -16,7 +16,7 @@ const GUESTS = [['captain', { jaw: true }], ['delinda', { small: true }], ['mech
 export async function createStory(stage, { film: name = 'opening', dots, light = false, step = async () => {} } = {}) {
   const { shots, needs } = FILMS[name], both = needs.length > 1; let intro = null, armada = null; stage.scene.background = new THREE.Color(0, 0, 0);
   if (needs.includes('party')) { // the New Year film: one set of its own (party/party.js)
-    const { createParty } = await import('./party/party.js'), film = createFilm(stage, {}), party = await createParty(stage, { film, dots, light, step }), S = { name, party, people: party.people, intro: null, armada: null, film, draw() { film.draw(); }, set clock(t) { party.clock = t; }, view: (c, at, faces, change) => party.view(c, at, faces, change) }; S.cut = cutOf(S, shots, {}, FILMS[name].beat); return S;
+    const { createParty } = await import('./party/party.js'), film = createFilm(stage, { lean: light }), party = await createParty(stage, { film, dots, light, step }), S = { name, party, people: party.people, intro: null, armada: null, film, draw() { film.draw(); }, set clock(t) { party.clock = t; }, view: (c, at, faces, change) => party.view(c, at, faces, change) }; S.cut = cutOf(S, shots, {}, FILMS[name].beat); return S;
   }
   if (needs.includes('intro')) intro = await createIntro(stage, { cast: both ? [...CAST, ...GUESTS] : CAST, step: (a, text) => step(a * (both ? 0.7 : 1), text) });
   const film = intro?.film ?? createFilm(stage, {});
