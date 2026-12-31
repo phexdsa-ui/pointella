@@ -61,7 +61,8 @@ try {
   const rock = (P, lx = -1, over = {}) => shot(() => ctx.glRock({ x: 100, y: 100, r: 75, seed: 0.3, a: P.a, b: P.b, n: P.n, lx, ly: 0, ...over })), six = [0, 1, 2, 3, 4, 5].map((n) => rock(BELT_LOOK.stone, -1, { n }));
   check('every kind shows', six.every((p) => mean(p).reduce((a, b) => a + b) > 25), six.map((p) => mean(p).map(Math.round)).join(' | '));
   { const near = Math.min(...six.flatMap((a, i) => six.slice(i + 1).map((b) => apart(a, b)))); check('…and none looks like another, even in one colour', near > 0.8, near.toFixed(2)); }
-  { const night = (k) => mean(rock(BELT_LOOK[k], -1), 110, 180), e = night('ember'), s = night('iron'); check('embers glow on their night side', e[0] > s[0] * 1.5 && e[0] > e[2] * 2, `${e.map(Math.round)} / ${s.map(Math.round)}`); }
+  // against the same colours on plain stone, so it does not hang on how bright a graphics card draws
+  { const night = (over) => mean(rock(BELT_LOOK.ember, -1, over), 110, 180), e = night({}), s = night({ n: 0 }); check('embers glow on their night side', e[0] > s[0] * 1.3 && e[0] - e[2] > (s[0] - s[2]) * 1.4, `${e.map((v) => v.toFixed(1))} / ${s.map((v) => v.toFixed(1))}`); }
 
   section('the page');
   const fr = document.createElement('iframe'); document.body.append(fr); let L, doc;
