@@ -143,12 +143,15 @@ function realComet(g, x, y, r, t, ux, uy, bx, by, len, of) {
   for (const [px, py, k] of parts) g.glRock({ x: x + px * r, y: y + py * r, r: r * k, seed: 0.37 + k * 0.21, a: of.a, b: of.b, n: of.n, lx: -ux, ly: -uy });
 }
 // the belt's smaller rocks, where the rules have none: only to look at. Fixed spots that turn with their band and leave its gaps free
+// a spot beside one of the rocks of a belt of another shape, so the small stuff follows it; far: how far off
+function beside(sys, i, far) { const l = sys.rocks, n = l.findIndex((r) => !r.belt), o = l[Math.floor(H(i * 4.7 + 9) * n)]?.belt; if (!o) return null; const d = o.d + (H(i * 6.1) + H(i * 8.9) - 1) * 210 * far * sys.k; return { b: o.b, a: o.a + (H(i * 3.9) - 0.5) * 360 * far * sys.k / o.d, d }; }
 const RUBBLE = 900;
 let rubble = null;
 export function rubbleFor(sys) {
   if (rubble?.sys === sys) return rubble;
   const pts = [], n = Math.round(RUBBLE * beltLook(sys).more[0]);
   for (let i = 0; i < n; i++) {
+    if (sys.shape) { const o = beside(sys, i, 1); if (o) pts.push({ b: o.b, a: o.a, d: o.d, r: (i % 3 ? 8 + H(i * 2.3) * 12 : 20 + H(i * 2.3) * 26) * sys.k, seed: i }); continue; }
     const b = i % 2, band = sys.bands[b], a = H(i * 4.7 + 9) * TAU, u = H(i * 6.1) + H(i * 8.9) - 1;
     if (band.gaps.some((q) => Math.abs(((a - q + Math.PI * 3) % TAU) - Math.PI) < band.gapHalf)) continue;
     pts.push({ b, a, d: band.d + u * 210 * sys.k, r: (i % 3 ? 8 + H(i * 2.3) * 12 : 20 + H(i * 2.3) * 26) * sys.k, seed: i });
@@ -163,6 +166,7 @@ function dustFor(sys) {
   if (dust?.sys === sys) return dust;
   const pts = [], n = Math.round(DUST * Math.min(2, beltLook(sys).more[1]));
   for (let i = 0; i < n; i++) {
+    if (sys.shape) { const o = beside(sys, i, 1.6); if (o) pts.push({ b: o.b, a: o.a, d: o.d, z: H(i * 7.7) }); continue; }
     const b = i % 2, band = sys.bands[b];
     pts.push({ b, a: H(i * 3.1) * TAU, d: band.d + (H(i * 5.3) - 0.5) * 300 * sys.k, z: H(i * 7.7) });
   }
@@ -240,7 +244,8 @@ export function drawSystemMini(c, game, X, Y, s, k) {
   if (!sys) return;
   const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = rgba(col); c.beginPath(); c.arc(x, y, rad * k, 0, TAU); c.fill(); };
   const made = beltLook(sys), ring = made === BELT_LOOK.stone ? [190, 170, 130] : made.haze.map((c) => 60 + c * 180), rr = sys.belt.mid * s * k, n = Math.max(24, Math.round(rr / k * 1.2));
-  for (let i = 0; i < n; i++) { const a = i / n * TAU; dot(X(0) + Math.cos(a) * rr, Y(0) + Math.sin(a) * rr, 0.6, ring, 0.6); }
+  if (sys.shape) for (let i = 0, l = sys.rocks, step = Math.max(1, Math.round(sys.rocks.length / 110)); i < l.length; i += step) { const o = l[i].belt; if (!o) break; const a = o.a + sys.bandTurn(o.b, game.T); dot(X(Math.cos(a) * o.d), Y(Math.sin(a) * o.d), 0.55, ring, 0.7); }
+  else for (let i = 0; i < n; i++) { const a = i / n * TAU; dot(X(0) + Math.cos(a) * rr, Y(0) + Math.sin(a) * rr, 0.6, ring, 0.6); }
   const sc = sys.sun.kind === 'hole' ? hex(C['mood-lilac']) : sunColour(sys.sun.kind);
   c.shadowColor = rgba(sc); c.shadowBlur = 6 * k;
   dot(X(0), Y(0), Math.max(2.4, sys.sun.r * s), sys.sun.kind === 'hole' ? [1, 1, 3] : sc, 1);

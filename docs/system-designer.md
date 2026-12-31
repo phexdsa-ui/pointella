@@ -63,7 +63,7 @@ also needs a rework and options". The last is read as the one body on a long way
   the game's size, so that they are single rocks and not a wall.
 - The main belt lies flat and has at least one gap, or no fleet gets through (the check says so).
 - The comet has two tails, as real ones: gas straight away from the star, dust that stays behind and bends. Near the star they are longer.
-- The systems the game makes have all of these kinds too, each by its star and place ([lms/star-system.md](lms/star-system.md#what-a-belt-is-made-of)), and open here with them. How a belt or comet is *shaped* (width, gaps, tail ...) is only here.
+- The systems the game makes have all of these kinds too, each by its star and place ([lms/star-system.md](lms/star-system.md#what-a-belt-is-made-of)), and open here with them. Their main belts have ten shapes ([lms/star-system.md](lms/star-system.md#the-shape-of-a-belt)), kept in a file as the belt's `shape` and `seed`; there is no tool to pick one yet, and Gaps does nothing to them. How else a belt or comet is *formed* (width, tail ...) is only here.
 - Of a main belt's large rocks there are never fewer than of stone, whatever it is made of: in the game they are walls.
 
 ## The space behind it

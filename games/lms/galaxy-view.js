@@ -38,7 +38,8 @@ import { createSectorBoard, zoomFor } from './galaxy-tactical.js';
 import { glDots, parseColour } from './gl-dots.js';
 import { worldPainter } from './world-gl.js';
 import { skyPainter } from './sky-gl.js';
-import { BELT_NAMES } from './system.js';
+import { BELT_NAMES, REF_R } from './system.js';
+import { beltSpots } from './belt-shapes.js';
 import { BELT_LOOK, HOLE_SIZE, SUNS, WORLD, moonSeed, planetSeed, skyLook, starKind } from './system-looks.js';
 import { KINDS } from '../../src/engine/worlds.js';
 import { t as txt, tn as txn, lower, translate } from '../../ui/text.js';
@@ -184,7 +185,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const LOOK_COL = { mint: C['mood-mint'], sky: C['mood-sky'], amber: C['mood-amber'], peri: C['mood-peri'], coral: C['mood-coral'], lilac: C['mood-lilac'], rose: C['mood-rose'] ?? C['mood-coral'], ink: '#dff4ff' };
   const detailOf = (s) => { let d = details.get(s.id); if (d) return d;
     const P = planOf(s);
-    d = { ...P, rings: P.belts.map((at, i) => beltCols(at, P.made.belts[i])), planets: P.planets.map((p) => ({ ...p, col: LOOK_COL[p.look] ?? C.ink })) }; details.set(s.id, d); return d; };
+    d = { ...P, rings: P.belts.map((at, i) => ({ ...beltCols(at, P.made.belts[i]), spots: i ? null : beltSpots(P.shape, P.shapeSeed, at * 0.92 * REF_R, 1, 150) })), planets: P.planets.map((p) => ({ ...p, col: LOOK_COL[p.look] ?? C.ink })) }; details.set(s.id, d); return d; };
   // a belt in the colours of what it is made of; of stone as it always was. glow: its haze (none: the map's own)
   function beltCols(at, kind) { const l = BELT_LOOK[kind], css = (c, k) => `rgb(${c.map((v) => Math.round(v * k))})`; return kind === 'stone' ? { at, glow: null, dots: ['#a89a86', '#6f675e'], plain: ['#9aa3c7', C['mood-amber']] } : { at, glow: l.haze, dots: [css(l.b, 215), css(l.a, 170)], plain: [css(l.a, 230), css(l.b, 250)] }; }
   const bright = (rgb) => rgb.map((v) => v * 255), GLOW = Object.fromEntries(Object.keys(SUNS).map((k) => [k, { neon: parseColour(STAR_COLOUR[k]).slice(0, 3), real: bright(SUNS[k]) }]));
@@ -201,7 +202,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
         if (pr < 1.7) { layer = 1; dot(px, py, pr, p.col, fa / dim); return; }
         const put = (o) => (o.y < y ? worlds : front).push(o); put({ x: px, y: py, r: pr, kind: KINDS[kind], seed: planetSeed(i + 1, planetR(p.size)), ring: p.ringed, col, ...to });
         for (let m = 0; m < p.moons; m++) { const b = t * (0.9 + m * 0.4) + m * 2.1, far = pr * ((p.ringed ? 2.6 : 1.8) + m * 0.7), mr = pr * 0.22, mx = px + Math.cos(b) * far, my = py + Math.sin(b) * far * 0.7; if (mr > 1.5) put({ x: mx, y: my, r: mr, kind: KINDS.rock, seed: moonSeed(i * 9 + m), col: WORLD.ink[1], ...to }); else { layer = 2; dot(mx, my, Math.max(0.8, mr), '#c9cfe6', 0.85 * fa / dim); } } });
-      for (const { at: b, glow, dots } of d.rings) { ways.push({ x, y, r: b * R, ky, kind: 1, k: L.belt[1] * fa, seed: s.id % 7, col: glow ?? L.belt[0] }); layer = 0; const n = Math.round(24 + b * R * 1.4); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.04 + (i * 7 % 5) * 0.02, j = 1 + ((i * 13) % 7 - 3) * 0.02; dot(x + Math.cos(a) * b * R * j, y + Math.sin(a) * b * R * ky * j, 0.5 + (i % 4) * 0.22, dots[i % 3 ? 0 : 1], 0.75 * fa / dim); } }
+      for (const { at: b, glow, dots, spots } of d.rings) { ways.push({ x, y, r: b * R, ky, kind: 1, k: L.belt[1] * fa, seed: s.id % 7, col: glow ?? L.belt[0] }); layer = 0; if (spots) { const few = R < 60 ? 2 : 1; for (let i = 0; i < spots.length; i += few) { const a = spots[i][0] + t * 0.04, q = b * R * spots[i][1]; dot(x + Math.cos(a) * q, y + Math.sin(a) * q * ky, 0.5 + (i % 4) * 0.22, dots[i % 3 ? 0 : 1], 0.8 * fa / dim); } continue; } const n = Math.round(24 + b * R * 1.4); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.04 + (i * 7 % 5) * 0.02, j = 1 + ((i * 13) % 7 - 3) * 0.02; dot(x + Math.cos(a) * b * R * j, y + Math.sin(a) * b * R * ky * j, 0.5 + (i % 4) * 0.22, dots[i % 3 ? 0 : 1], 0.75 * fa / dim); } }
     }
     if (ball > 0) { const one = (dx, dy, q, k) => worlds.push({ x: x + dx, y: y + dy, r: r * q, kind: starKind(k), seed: s.id % 9, col: SUNS[k], lx: 0, ly: 0, lit: ball * dim });
       if (s.star === 'twin') { const a = t * 0.25 + d.spin, u = Math.cos(a) * r, v = Math.sin(a) * r, two = [[u * 0.62, v * 0.62, 0.75, 'yellow'], [-u * 0.95, -v * 0.95, 0.5, 'red']]; if (v > 0) two.reverse(); for (const o of two) one(...o); } else one(0, 0, s.star === 'hole' ? HOLE_SIZE : 1, s.star); }
@@ -216,7 +217,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     // orbits, belts and planets, flattened a little so the system lies in a plane
     if (close) { const fa = Math.min(1, (R - 22) / 30), ky = d.tilt;
       for (const p of d.planets) { const n = Math.round(14 + p.orb * R * 0.5); for (let i = 0; i < n; i++) { const a = i / n * TAU; dot(x + Math.cos(a) * p.orb * R, y + Math.sin(a) * p.orb * R * ky, 0.6, C['dot-soft'], 0.18 * fa); } }
-      for (const { at: b, plain } of d.rings) { const n = Math.round(24 + b * R * 1.4); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.04 + (i * 7 % 5) * 0.02, j = 1 + ((i * 13) % 7 - 3) * 0.012;
+      for (const { at: b, plain, spots } of d.rings) { if (spots) { for (let i = 0; i < spots.length; i += 2) { const a = spots[i][0] + t * 0.04, q = b * R * spots[i][1]; dot(x + Math.cos(a) * q, y + Math.sin(a) * q * ky, 0.7 + (i % 3) * 0.25, plain[i % 4 ? 0 : 1], 0.6 * fa); } continue; } const n = Math.round(24 + b * R * 1.4); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.04 + (i * 7 % 5) * 0.02, j = 1 + ((i * 13) % 7 - 3) * 0.012;
         dot(x + Math.cos(a) * b * R * j, y + Math.sin(a) * b * R * ky * j, 0.7 + (i % 3) * 0.25, plain[i % 4 ? 0 : 1], 0.55 * fa); } }
       for (const p of d.planets) { const a = p.a0 + t * p.sp * 0.3, px = x + Math.cos(a) * p.orb * R, py = y + Math.sin(a) * p.orb * R * ky, pr = Math.max(1.2, p.size * R);
         layer = 0; if (closer) halo(px, py, pr * 3, p.col, 0.35 * fa);

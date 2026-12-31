@@ -41,7 +41,7 @@ gives the same system.
 | Sun | the middle | its core (radius 520) is a wall; its corona (1,150) a no-teleport ring |
 | Cinder | 0.23 R, lap 14 min | a modifier item on its sunward side |
 | Verdant | 0.35 R, lap 24 min | a moon (lap 3 min) with a fortify item |
-| Belt | 0.46 to 0.58 R | two bands of rocks, a corridor between, three hives in the corridor |
+| Belt | 0.46 to 0.58 R | two bands of rocks, a corridor between, three hives in the corridor; in the galaxy one of ten shapes (below) |
 | Big Peri, ringed | 0.70 R, lap 60 min | moons: a kraken's lair (lap 5 min), a modifier item (lap 8 min) |
 | Frostling | 0.86 R, lap 90 min | a wyrm guards it; a moon |
 | Comet | ellipse 0.23 to 0.93 R, lap 40 min | a modifier item on board |
@@ -99,10 +99,34 @@ gives the same system.
 - The minimap shows the sun, the belt as a faint ring and the planets as
   dots of their colour.
 
+## The shape of a belt
+
+**Phex** (2026-12-31): "you can give them some variety. they all are double rings at the moment or?" and "there are no real rules. you are allowed to be creative".
+Every system of the galaxy has one of ten shapes for its main belt ([picture](../mocks/lms/star-system-belt-shapes.jpg)), all of them choices:
+
+| Shape | What it is | The way through |
+| --- | --- | --- |
+| Double ring | the two bands above | gaps, and the corridor |
+| Thick ring | one heavy wall | five gates |
+| Triple ring | three thin rings, each at its own speed | gaps in each, two corridors |
+| Spiral | three or four arms from the inside to the outside | between two arms |
+| Wave | one ring that swings in and out | four gaps |
+| Loose field | single rocks, large and small, no wall | anywhere |
+| Clumps | heaps with open space between; always in a ship graveyard, more loose fields in a rubble system | between the heaps |
+| Braid | two strands that cross, with eyes between | every second eye |
+| Crescent | heavy on one side, thins out to nothing on the other | gates, and the open side |
+| Necklace | small rings of rocks, each with two doors | between the rings |
+
+- `games/lms/belt-shapes.js` makes them: `shapeFor` picks one by the system's seed (`planOf(s).shape`), `layBelt` lays its rocks, the three lairs and the six ores. The rules build their walls from it, so a changed number
+  there is a rules change (`RULES_VERSION`; 45 brought the shapes); `tests/test-lms-belt-shapes.html` holds them fast. No `Math.sin` in it, as for all the rules.
+- All stay within the double ring's room (430 to each side of the middle at the reference size), so planets, starts and what players built outside keep clear of rocks. All else in a system stays where it was, and every ore keeps its number, so what a sleeping system kept still fits.
+- Where a rock steps onto a fleet, the fleet goes to the nearest free spot in or out.
+- The map, the minimap, 3D, both galaxy maps and the System designer draw it from the same rocks. A chill world without a galaxy keeps the double ring.
+
 ## What a belt is made of
 
 **Phex** (2026-12-31): "where are the changed asteroids? are they in systems?", then "yes. populate the galaxy with the new belts...". The kinds were made for the
-[System designer](../system-designer.md) ([picture](../mocks/lms/star-system-belts.jpg)). Looks only: rocks, walls, deposits and bodies are where they were, no rule knows of it.
+[System designer](../system-designer.md) ([picture](../mocks/lms/star-system-belts.jpg)). Looks only: what a belt is made of moves no rock, and no rule knows of it.
 
 - `madeFor` in `games/lms/system-looks.js` says it from the system's seed, star, place and zone, so it is the same for everybody on every visit. It is in the system's plan (`planOf(s).made`).
   `tests/test-lms-belts.html` holds it fast: never change its numbers, or players get other belts.
