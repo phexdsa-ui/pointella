@@ -648,6 +648,9 @@ along (Vesper's second head, 0.5).
 wide, 45 before), and on it a white, an iris, a pupil and a lash line that fit the lids. `node eyes.mjs in.glb out.glb face.js <nose x,y> [r,g,b of the iris]`, before the clothes are put on.
 Lashes that are modelled (Nova's stand 0.03 over the lid) get dark with `x 0.03` after the iris, and the old eye's white beside the lids becomes skin.
 
+Lashes that fan out beside the eye (Future) are found by their shape and painted dark too; the last number says how bright the skin is that covers left-over white:
+0.5 for smoky eyes, 0.85 for plain skin.
+
 **Shape and paint can disagree.** Tripo paints a face a little off its own shape: on Nova the line between the lips lay 0.027 too high, a second mouth once she
 talks. So lids and lips are measured on the bare grey shape, not on the colours, and `tools/model-kit/lip-paint.mjs` moves the painted lips onto the modelled ones.
 Delinda's mouth was even painted open, with teeth, on closed lips: its last height tells where the painted upper lip ends. It also takes blemishes off a face
@@ -655,7 +658,8 @@ Delinda's mouth was even painted open, with teeth, on closed lips: its last heig
 
 **Silver and gold.** Tripo's delighting turns silver white and gold a pale cream, close to skin. `tripo-gold.mjs in.glb out.glb <neck height> silver` makes bright grey below
 the neck metal (sequins, boots) and leaves black cloth matt; `gold` in its place makes the cream gold again, also on a headband and a collar, never in the face.
-Pieces can be added: `silver,leather` for glossy black, `sequins:0.62:3` paints sequins on white cloth between those heights (Nyx's top came out plain white). The order for a Tripo body: `tripo-body.mjs`, `tripo-gold.mjs`, `lip-paint.mjs`, `eyes.mjs`.
+Pieces can be added: `silver,leather` for glossy black, `sequins:0.62:3` paints sequins on white cloth between those heights (Nyx's top came out plain white),
+`gold:27.5:32,pearl` for white and gold armour (Future: the two numbers are the hues between which gold begins, above skin and brown leather). The order for a Tripo body: `tripo-body.mjs`, `tripo-gold.mjs`, `lip-paint.mjs`, `eyes.mjs`.
 Views Tripo draws itself are looked at before the shape is made: it gave Delinda a hair bun that her long hair could not have covered.
 Then look at it with `tests/face-shots.mjs`: shut without white, half shut, aside, every mood. Marks moved afterwards: run it again on the file without eyes.
 
