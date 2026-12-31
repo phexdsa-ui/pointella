@@ -26,7 +26,7 @@ Ivan is calm, proud and dead serious, never the joke. Future has a part of her o
 | `concert.js` | the scenes, the camera, light, whales, ship, fireworks |
 
 - **What one hears is what one sees**: a section moves only when it has a note. `partOf(section, second)` gives how far the bow is and whether it plays or rests; down and up strokes take turns, a long note takes the whole bow.
-- **Holding an instrument** (`hold`): both hands are brought to their places by `reach` in `src/chars/moves/play.js`, which takes a list, and for each hand where the elbow, the fingers and the palm point.
+- **Holding an instrument** (`hold`): both hands are brought to their places by `reach` in `src/chars/moves/play.js`, which takes a list, and for each hand where the elbow, the fingers and the palm point. An arm too short for its bow (`held`): the bow's end comes to the hand and the bow lies aslant, still over the same spot of the strings; `grips` keeps how far hand and bow are apart, for the test.
 - **The orchestra and the guests** are the characters' small models in evening dress (painted on by the shader: tails with a white shirt, or a gown's colour). A picture holds twelve moments of each way to play, and the chip picks.
   Whole when nearer than 44 units (22 on a phone), else light.
 - **Vesper turns round** to the guests in the march (`facing`), as is the custom, and conducts their clapping: soft, then loud.
