@@ -162,6 +162,8 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
   `fit()` now does nothing when nothing changed.
 - **A late picture must not make the next one late.** The film ran the cloth up for over a second after every jump, the sound went on meanwhile, so it jumped again, for ever. Played live there is no run-up (`party.quick`).
 - Of sparks and the like only what is in the air is handed over (`setDrawRange` in `src/story/party/fireworks.js`): 35 000 to 220 000 instead of 770 000.
+- **Whom the camera does not see is left out** (`unseen` in `src/story/party/party.js`): three.js tells it for things that stand still, not for a skinned model that says `frustumCulled = false`. Of five dressed
+  characters two or none are often enough; cloth hangs anew when they come into the picture. Only live: a video is drawn with everybody.
 - **Time it by detail** with `src/engine/costs.js`: a picture until the card has really finished it, then without the characters, the guests, the mirror, the shadows, and what is missing is what each costs.
   `tests/test-film-speed.html` does it for the New Year film (Phex: "a test identifying detail render times would also be useful"); open it on the phone, a computer without a graphics card says nothing about it.
   `?fps=1` on `games/film.html` shows pictures a second and the processor's share while it plays.
