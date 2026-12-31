@@ -15,10 +15,14 @@
 //     sky.stats                  { dots, lanes, systems }
 import * as THREE from 'three';
 import { BRAND } from '../../ui/brand.js';
-import { ARMS, CORE, FRONT, FRONT_STRETCH, ISLAND, WILD, frontAngle, frontAt, islandAngle, islandAt, shapeAt, wildAt } from '../lms/galaxy.js';
+import { FAIR } from '../lms/fairs.js';
+import { ARMS, CORE, FRONT, FRONT_STRETCH, ISLAND, WILD, fairAt, frontAngle, frontAt, islandAngle, islandAt, shapeAt, wildAt } from '../lms/galaxy.js';
 import { REGIONS, regionMid } from '../lms/galaxy-shape.js';
 import { TEAMS } from '../lms/rules.js';
 import { planOf } from '../lms/system-plan.js';
+import { BELT_LOOK } from '../lms/system-looks.js';
+import { beltSpots } from '../lms/belt-shapes.js';
+import { REF_R } from '../lms/system.js';
 
 export const UNIT = 10;
 const C = BRAND.color, TAU = Math.PI * 2, W = 64, H = 16, NREG = REGIONS.length, regionIndex = Object.fromEntries(REGIONS.map((r, i) => [r.id, i])); // W x H: systems at most in the texture of places
@@ -64,6 +68,10 @@ export function createSky(engine, base) {
       for (let i = 0, n = 110; i < n; i++) { const a = i / n * TAU, f = shapeAt(sh.front, a), [x, y] = at(frontAt(k), frontAngle(k), Math.cos(a) * (FRONT.size * FRONT_STRETCH.x * f + 0.018), Math.sin(a) * (FRONT.size * FRONT_STRETCH.y * f + 0.018)); add(`front${k}`, x, y, 0, C['mood-coral'], 0.028, 0.32, i / n * 5 + 0.01); }
       { const up = R * shapeAt(sh.island, TAU / 4) * 0.98, dn = R * shapeAt(sh.island, -TAU / 4) * 0.98, n = 70; for (let i = 0; i <= n; i++) { const [x, y] = at(m, a0, 0, -dn + i / n * (up + dn)); add(`island${k}`, x, y, 0, C['mood-sky'], 0.032, 0.75, i / n * 9 + 0.01); } }
     }
+    // the fairs: their border is a chain of coloured lights, with some of the same colours inside
+    for (let k = 0; k < ARMS; k++) { const m = fairAt(k), L = [C['mood-amber'], C['mood-rose'], C['mood-sky'], C['mood-mint']];
+      for (let i = 0, n = 44; i < n; i++) { const a = i / n * TAU, q = FAIR.size + 0.035; add(`fair${k}`, m[0] + Math.cos(a) * q, m[1] + Math.sin(a) * q, 0, L[i % 4], 0.1, 1, i % 4 / 4 + 0.01); }
+      for (let i = 0; i < 120; i++) { const a = r() * TAU, d = Math.sqrt(r()) * FAIR.size; add(`fair${k}`, m[0] + Math.cos(a) * d, m[1] + Math.sin(a) * d, g() * 0.01, L[i % 4], 0.04, 0.3); } }
     for (let i = 0; i < 1500; i++) { const a = r() * TAU, d = Math.pow(r(), 0.9) * CORE.size * shapeAt(sh.core, a); add('core', Math.cos(a) * d, Math.sin(a) * d, g() * 0.02 * Math.min(1, d / 0.05), r() < 0.5 ? '#ffe2b0' : '#cfd8ff', i % 40 ? 0.05 : 0.9, i % 40 ? 0.42 : 0.05); }
     for (let i = 0, n = 200; i < n; i++) { const a = i / n * TAU, q = CORE.size * shapeAt(sh.core, a) + 0.025; add('core', Math.cos(a) * q, Math.sin(a) * q, 0, C['mood-lilac'], 0.032, 0.75, i / n * 6 + 0.01); }
     fill(dust, { position: [3, pos], aCol: [3, col], aLook: [4, look] }); }
@@ -112,7 +120,7 @@ export function createSky(engine, base) {
       const P = planOf(s), R = 0.03; // its inside, as the game builds it (system-plan.js)
       for (const [i, p] of P.planets.entries()) { const c = LOOK[p.look] ?? C.ink, rad = p.orb * R; for (let q = 0; q < 30; q++) add(I, s.id, rad, q / 30 * TAU, 0, 0.006, 0.35, C['dot-soft']);
         add(I, s.id, rad, p.a0, p.sp * 0.3, p.size * R * 26, 1, c); if (p.ringed) for (const e of [-1, 1]) add(I, s.id, rad + e * p.size * R * 1.7, p.a0, p.sp * 0.3, 0.012, 0.9, '#e6dcc0'); for (let m = 0; m < p.moons; m++) add(I, s.id, rad, p.a0 + (m + 1) * (0.1 + p.size), p.sp * 0.3, 0.012, 0.9, '#c9cfe6', (i % 2 ? 1 : -1) * 0.0006); }
-      for (const b of P.belts) for (let q = 0; q < 46; q++) add(I, s.id, b * R * (1 + ((q * 13) % 7 - 3) * 0.014), q / 46 * TAU, 0.04, 0.009 + (q % 3) * 0.003, 0.6, q % 4 ? '#9aa3c7' : C['mood-amber'], ((q * 5) % 3 - 1) * 0.0003);
+      for (const [i, b] of P.belts.entries()) for (let q = 0, of = P.made.belts[i], l = BELT_LOOK[of], css = (c) => `#${c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`, [c1, c2] = of === 'stone' ? ['#9aa3c7', C['mood-amber']] : [css(l.a), css(l.b)], sp = i ? null : beltSpots(P.shape, P.shapeSeed, b * 0.92 * REF_R, 1, 90), n = sp?.length ?? 46; q < n; q++) add(I, s.id, b * R * (sp ? sp[q][1] : 1 + ((q * 13) % 7 - 3) * 0.014), sp ? sp[q][0] : q / 46 * TAU, 0.04, 0.009 + (q % 3) * 0.003, 0.6, q % 4 ? c1 : c2, ((q * 5) % 3 - 1) * 0.0003);
       for (let i = 0; i < P.cloud.length; i += 2) { const [u, v, w] = P.cloud[i]; add(I, s.id, Math.hypot(u, v) * R, Math.atan2(v, u), 0.02, 0.05 + w * 0.05, 0.22, w > 0.5 ? C['mood-lilac'] : C['mood-rose']); }
     }
     for (const isl of gal.islands) for (const id of isl.gates) if (!gal.systems[id].veiled) ring(id, 0.032, 20, 0.3, 0.036, 0.75, C['mood-amber']); // the Warden's gates

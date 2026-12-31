@@ -202,7 +202,7 @@ test('halls in the galaxy: built, ranked on the places, your own when you have n
   let clock = Date.UTC(2026, 11, 21, 1);
   const gx = createGalaxy({ seed: 1, now: () => clock }), w = gx.wings, gal = gx.gal;
   const done = () => { clock += 24 * 3600e3 * 0 + 12 * 3600e3; return w.due(); };   // half a day: every first build is done
-  assert.equal(gal.systems.length, 508, '440 + 4 Aeries + 4 x (15 places + 1 own)');
+  assert.equal(gal.systems.length, 540, '440 + 4 Aeries + 4 x (15 places + 1 own) + 4 x 8 at the fairs');
   assert.deepEqual(gal.halls.map((l) => l.length), [15, 15, 15, 15]);
   assert.deepEqual(gal.halls[0].map((i) => gal.systems[i].hall), Array.from({ length: 15 }, (_, i) => i + 1), 'places 1 to 15');
   const recipe = packRecipe(cleanRecipe(PRESETS[Object.keys(PRESETS)[0]], { tier: 1, level: 1 }));

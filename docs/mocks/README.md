@@ -169,6 +169,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/battles.md](../lms/battles.md#the-battle-simulator)). Phex: "looks good" (the ninth version). Built.
 - [fight-rings.jpg](lms/fight-rings.jpg): the top of the 3D fight, a ring for each side with its types left, three ways
   ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked B2 (the middle one). Built.
+- [star-system-belt-shapes.jpg](lms/star-system-belt-shapes.jpg): nine of the ten shapes of a main belt (all but the double ring) on the game's map, and all ten in 3D
+- [star-system-belts.jpg](lms/star-system-belts.jpg): the seven belts, four of the comets and asteroids on the game's map, and an ember belt in 3D
 - [star-system-worlds.jpg](lms/star-system-worlds.jpg): sun, planet, belt and comet on the game's map, before and after the real worlds
   ([../lms/star-system.md](../lms/star-system.md#look-choice)). Built.
 - [win-screen.jpg](lms/win-screen.jpg): how a won battle ends in the simulator, A victory flight, B parade, C the hero

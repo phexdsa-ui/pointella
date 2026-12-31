@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing belt shapes test</title>
+<!--
+  The ten shapes of a system's main belt (games/lms/belt-shapes.js; docs/lms/star-system.md, "The shape of a belt"):
+    1. every system keeps its shape, all are out there, and all stay in the double ring's room
+    2. the rules: a way through at all times, lairs and ore free of rocks and reached, a fleet a rock steps onto comes free, a copy from a save agrees,
+       as many deposits with the same numbers as before (what a sleeping system kept still fits)
+    3. the page: the map, the 3D view's plan and the System designer have the same shape
+  How fast it is on a phone: for Phex to see (headless has no real GPU).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 430px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 412px; height: 700px; border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
+import { REACH, SHAPES, beltSpots, layBelt, shapeFor } from '../games/lms/belt-shapes.js';
+import { STEP_S, buildSystem } from '../games/lms/system.js';
+import { beltOf, designOf, tidySystem } from '../games/lms/system-design.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { planOf } from '../games/lms/system-plan.js';
+import { RULES, createGame, rng } from '../games/lms/rules.js';
+import { rubbleFor } from '../games/lms/stars.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+try {
+  const gal = buildGalaxy(1), ids = Object.keys(SHAPES), shaped = ids.filter((k) => k !== 'double'), of = (k) => gal.systems.filter((s) => !s.heart && planOf(s).shape === k);
+  section('a system keeps the shape of its belt');
+  check('every system has one, all ten are out there', gal.systems.every((s) => ids.includes(planOf(s).shape)) && ids.every((k) => of(k).length >= 20), ids.map((k) => `${k} ${of(k).length}`).join(', '));
+  check('the same again; wrecks lie in heaps', buildGalaxy(1).systems.every((s) => planOf(s).shape === shapeFor(s.seed, s.layout, s.special)) && gal.systems.filter((s) => s.special === 'graveyard').every((s) => planOf(s).shape === 'clumps'));
+  // pinned: whoever changes how a shape is picked or laid moves walls in the players' systems (and raises RULES_VERSION)
+  { const print = [0, 1, 2, 100, 250, 400, 507].map((i) => planOf(gal.systems[i]).shape).join(' '); check('and in every version of the game', print === 'field field field necklace crescent field wave', print);
+    const sum = shaped.map((k) => { const l = layBelt(k, 4242, 4000); return `${l.rocks.length}.${Math.round(l.rocks.reduce((n, o) => n + o.a * 100 + o.d + o.r, 0)) % 9973}`; }).join(' '); check('…with every rock where it was', sum === '291.796 656.2055 218.5110 152.3759 221.15 165.8113 336.4958 306.5024 271.9951', sum); }
+  check('all stay in the room of the double ring', shaped.every((k) => [3, 77, 4242, 4294967295].every((seed) => [2600, 4000, 5200].every((mid) => layBelt(k, seed, mid).rocks.every((o) => Math.abs(o.d - mid) + o.r <= REACH + 1e-6 && Number.isFinite(o.a))))));
+  check('the double ring, or a word it does not know: none of these', layBelt('double', 1, 4000) === null && layBelt('toString', 1, 4000) === null && beltSpots('double', 1, 4000, 1, 90) === null);
+
+  section('the rules');
+  const world = (s) => createGame({ seed: s.seed, teamSize: RULES.chillTeam, mode: 'chill', galaxy: { gal, here: s.id } }), at = (g, T) => { g.T = T; g.load(JSON.parse(JSON.stringify(g.save()))); };
+  for (const k of shaped) {
+    const l = of(k), list = [l[0], l[Math.floor(l.length / 2)], l[l.length - 1]]; let ways = 0, clean = 0, tries = 0, free = true, reached = true, hives = true, ores = true;
+    for (const s of list) { const g = world(s), { r0, r1 } = g.sys.belt; hives &&= g.sys.lairs.filter((m) => m.belt).length === 3; ores &&= g.deposits.filter((d) => d.belt).length === 6;
+      for (let n = 0; n < 4; n++) { at(g, 400 + n * 4100); const a = n * 1.3, p0 = { x: Math.cos(a) * (r0 - 200), y: Math.sin(a) * (r0 - 200) }, p = g.findPath(p0.x, p0.y, Math.cos(a + 2) * (r1 + 200), Math.sin(a + 2) * (r1 + 200)); tries++; if (p) ways++;
+        let { x, y } = p0, ok = !!p; for (const w of p ?? []) { if (!g.los(x, y, w.x, w.y, 0)) ok = false; x = w.x; y = w.y; } if (ok) clean++;
+        const spots = [...g.monsters, ...g.deposits].filter((o) => o.belt); free &&= spots.every((o) => !g.inRock(o.x, o.y, 15)); if (!n) reached &&= spots.every((o) => !!g.findPath(p0.x, p0.y, o.x, o.y)); } }
+    check(`${SHAPES[k]}: always a way through, and it misses the rocks`, ways === tries && clean === tries, `${ways}, ${clean} of ${tries}`);
+    check('…three lairs and six ores, free of rocks and reached', hives && ores && free && reached, `${hives} ${ores} ${free} ${reached}`);
+    const g = world(list[1]), f = g.P(0).fleets[0], r = g.rocks.find((o) => o.belt), next = (g.sys.step(g.T) + 1) * STEP_S, q = g.sys.rideAt(r, next + 0.01, false);
+    Object.assign(f, { state: 'hold', order: null, path: null, x: q.x, y: q.y }); while (g.T < next + 0.2) g.step(0.05);
+    check('…a fleet a rock steps onto comes free', !g.inRock(f.x, f.y, 0), `${Math.round(f.x)},${Math.round(f.y)}`);
+    const h = world(list[1]); h.load(JSON.parse(JSON.stringify(g.save()))); check('…a copy from a save has every rock in the same place', h.rocks.length === g.rocks.length && h.rocks.every((o, i) => o.x === g.rocks[i].x && o.y === g.rocks[i].y));
+  }
+  { const was = (s) => { const P = planOf(s), rand = rng(s.seed), a = buildSystem(7590, rand, P, s.name), n = rand(), rand2 = rng(s.seed), b = buildSystem(7590, rand2, { ...P, shape: undefined }, s.name); return a.lairs.length === b.lairs.length && same(a.items, b.items) && same(a.bodies, b.bodies) && same(a.rocks.filter((r) => !r.belt), b.rocks.filter((r) => !r.belt)) && n === rand2(); };
+    check('all else in a system is where it was, and the dice after it too', gal.systems.filter((s, i) => i % 7 === 0).every(was)); }
+
+  section('what draws it');
+  for (const k of shaped) { const s = of(k)[0], sys = buildSystem(7590, rng(s.seed), planOf(s), s.name), { pts } = rubbleFor(sys), b = beltOf(designOf(sys).belts[0], true), kept = beltOf(tidySystem(designOf(sys)).belts[0], true);
+    check(`${SHAPES[k]}: small stones beside its rocks; the 3D view and a saved design have it`, pts.length > 300 && pts.every((p) => Number.isFinite(p.a + p.d) && sys.bands[p.b]) && b.shape === k && kept.shape === k && kept.seed === s.seed >>> 0, `${pts.length} ${b.shape} ${kept.shape}`); }
+
+  section('the page');
+  const fr = document.createElement('iframe'); document.body.append(fr); fr.src = '../games/lms.html?test&galaxy'; await until(() => fr.contentWindow?.__lms?.galView?.isOpen, 20000); const L = fr.contentWindow.__lms, doc = fr.contentDocument; doc.documentElement.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(fr.contentWindow);
+  for (const k of ['spiral', 'braid', 'necklace']) { const s = of(k)[0]; if (!L.galView.isOpen) { await tap(doc.getElementById('cam-galaxy')); await until(() => L.galView.isOpen, 5000); } L.galView.pick(s.id); await wait(100); await tap(doc.getElementById('gk-visit')); await until(() => L.g.sys?.shape === k, 10000); L.speed = 0;
+    const r = L.g.rocks.find((q) => q.belt), dots = doc.getElementById('mapgl').__glDots; await until(() => dots.worldArt?.ready(), 20000); const g = L.g.sys.rideAt(r, L.g.T); Object.assign(L.view.cam, { x: g.x, y: g.y, z: 0.5 }); await wait(600); check(`${s.name}: its ${SHAPES[k].toLowerCase()} is on the map`, L.g.sys.shape === k && dots.rocks > 3, dots.rocks); }
+  check('no errors in the page', !(fr.contentWindow.caught ?? []).length, JSON.stringify(fr.contentWindow.caught ?? [])); fr.remove();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+restore(); t.done();
+</script>

@@ -18,9 +18,9 @@ import { TEAMS } from '../lms/rules.js';
 import { areaMap, plotLines, sectorAt, wholeMap } from '../lms/galaxy-sectors.js';
 import { UNIT } from './scene.js';
 
-const LAYERS = 9, rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
-export const CORE_COLOUR = '#ffb36b';
-export const coloursOf = (o) => (o.kind === 'core' ? [CORE_COLOUR, CORE_COLOUR] : o.kind === 'front' ? [TEAMS[o.k].color, TEAMS[(o.k + 1) % 4].color] : [TEAMS[o.k].color, TEAMS[o.k].color]); // a battle zone has the colours of both
+const LAYERS = 9, INKS = 20, /* sectors at most: the 17 regions */ rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+export const CORE_COLOUR = '#ffb36b', FAIR_COLOUR = '#a9c6ff'; // a fair is no team's
+export const coloursOf = (o) => (o.kind === 'core' ? [CORE_COLOUR, CORE_COLOUR] : o.kind === 'fair' ? [FAIR_COLOUR, FAIR_COLOUR] : o.kind === 'front' ? [TEAMS[o.k].color, TEAMS[(o.k + 1) % 4].color] : [TEAMS[o.k].color, TEAMS[o.k].color]); // a battle zone has the colours of both
 
 const VERT = `attribute float aLayer; uniform vec2 uMid; uniform float uReach, uHigh; varying vec2 vP; varying float vL; void main() { vP = position.xy * uReach; vL = aLayer; gl_Position = projectionMatrix * modelViewMatrix * vec4((uMid.x + vP.x) * ${UNIT}.0, -uHigh * (1.0 - aLayer), (uMid.y + vP.y) * ${UNIT}.0, 1.0); }`;
 const FRAG = `uniform sampler2D uCells, uInk; uniform vec2 uGrid; uniform float uStep, uShow, uTime, uHot, uCalm; varying vec2 vP; varying float vL;
@@ -41,7 +41,7 @@ const FRAG = `uniform sampler2D uCells, uInk; uniform vec2 uGrid; uniform float 
 export function createTactical() {
   const root = new THREE.Group(), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aLayer', new THREE.InstancedBufferAttribute(Float32Array.from({ length: LAYERS }, (_, i) => i / (LAYERS - 1)), 1)); g.instanceCount = LAYERS;
   const board = (order) => {
-    const cells = new THREE.DataTexture(new Uint8Array(4), 1, 1), ink = new THREE.DataTexture(new Uint8Array(16 * 2 * 4).fill(255), 16, 2); ink.needsUpdate = true;
+    const cells = new THREE.DataTexture(new Uint8Array(4), 1, 1), ink = new THREE.DataTexture(new Uint8Array(INKS * 2 * 4).fill(255), INKS, 2); ink.needsUpdate = true;
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uCells: { value: cells }, uInk: { value: ink }, uGrid: { value: new THREE.Vector2(1, 1) }, uMid: { value: new THREE.Vector2() }, uStep: { value: 1 }, uReach: { value: 1 }, uHigh: { value: 0.1 }, uShow: { value: 0 }, uTime: { value: 0 }, uHot: { value: -1 }, uCalm: { value: 1 } } }));
     m.frustumCulled = false; m.renderOrder = order; m.visible = false; root.add(m); return m;
   };
@@ -52,7 +52,7 @@ export function createTactical() {
   function dot(p, map, gal, gap) { const at = plotLines(map, gal, gap), n = at.length / 2, pos = new Float32Array(n * 3), ink = new Float32Array(n * 3), of = map.sectors.map((o) => { const c = coloursOf(o).map(rgb); return [0, 1, 2].map((i) => (c[0][i] + c[1][i]) / 510 * 0.6 + 0.4); }); for (let i = 0; i < n; i++) { const x = at[i * 2], y = at[i * 2 + 1]; pos.set([x * UNIT, 0, y * UNIT], i * 3); ink.set(of[sectorAt(map, [x, y])], i * 3); } p.geometry.dispose(); p.geometry = new THREE.BufferGeometry(); p.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3)); p.geometry.setAttribute('aInk', new THREE.BufferAttribute(ink, 3)); }
   function lay(mesh, map) {
     const U = mesh.material.uniforms, n = map.rings * map.spokes; let t = U.uCells.value; if (t.image.width !== map.spokes || t.image.height !== map.rings) { t.dispose(); t = U.uCells.value = new THREE.DataTexture(new Uint8Array(n * 4), map.spokes, map.rings); }
-    for (let i = 0; i < n; i++) t.image.data[i * 4] = map.cells[i] + 1; t.needsUpdate = true; map.sectors.forEach((o, i) => coloursOf(o).forEach((c, k) => U.uInk.value.image.data.set([...rgb(c), 255], (k * 16 + i) * 4))); U.uInk.value.needsUpdate = true;
+    for (let i = 0; i < n; i++) t.image.data[i * 4] = map.cells[i] + 1; t.needsUpdate = true; map.sectors.forEach((o, i) => coloursOf(o).forEach((c, k) => U.uInk.value.image.data.set([...rgb(c), 255], (k * INKS + i) * 4))); U.uInk.value.needsUpdate = true;
     U.uGrid.value.set(map.rings, map.spokes); U.uMid.value.set(...map.mid); U.uStep.value = map.step; U.uReach.value = (map.rings + 1) * map.step; U.uHigh.value = map.step * UNIT * 1.0;
   }
   const war = {

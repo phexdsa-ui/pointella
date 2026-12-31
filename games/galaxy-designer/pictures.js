@@ -37,7 +37,7 @@ export function systemPicture(c, { star = 'yellow', layout = null, special = nul
 export function mapPicture(c, gal, { region = null } = {}) {
   const dot = start(c), all = region ? gal.systems.filter((s) => regionOf(s) === region) : gal.systems; if (!all.length) return;
   const xs = all.map((s) => s.x), ys = all.map((s) => s.y), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, k = 160 / Math.max(0.06, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  for (const s of all) { const x = (s.x - mx) * k, y = (s.y - my) * k, col = region ? STAR_COLOUR[s.star] : s.zone === 'core' ? '#cfd8ff' : s.zone === 'inner' ? C['mood-coral'] : TEAMS[s.arm].color, r = region ? 5 : 2.6; dot(x, y, r * 2, col, 0.18); dot(x, y, r, col); if (s.home != null) for (let i = 0; i < 10; i++) dot(x + Math.cos(i / 10 * TAU) * r * 2.6, y + Math.sin(i / 10 * TAU) * r * 2.6, 1.5, col); }
+  for (const s of all) { const x = (s.x - mx) * k, y = (s.y - my) * k, col = region ? STAR_COLOUR[s.star] : s.zone === 'core' ? '#cfd8ff' : s.zone === 'inner' ? C['mood-coral'] : s.zone === 'fair' ? '#a9c6ff' : TEAMS[s.arm].color, r = region ? 5 : 2.6; dot(x, y, r * 2, col, 0.18); dot(x, y, r, col); if (s.home != null) for (let i = 0; i < 10; i++) dot(x + Math.cos(i / 10 * TAU) * r * 2.6, y + Math.sin(i / 10 * TAU) * r * 2.6, 1.5, col); }
 }
 
 export function voidPicture(c, kind) {

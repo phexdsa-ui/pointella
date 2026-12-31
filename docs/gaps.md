@@ -103,6 +103,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.
 - The Ship designer ([ship-designer.md](ship-designer.md)) was tried by Phex on the phone in its first form ("nice", 2026-12-27). Not tried since: the ring and its dial, lifting a part off the shelf, the plan, two fingers and Centre, how fast a ship of 40 parts runs there (631,000 triangles, 174 draw calls with the largest parts). For Phex to judge: the look of
   the new parts, and which faction gets parts next. Not in it: taking existing ships of other fleets, a colour for one part alone.
+- The belts of ice, iron, crystal, ember, wreck and dust in the galaxy ([lms/star-system.md](lms/star-system.md#what-a-belt-is-made-of)) are not tried on a phone: how fast a crystal belt runs close up (`?fps`; its splinters are the costliest rock). For Phex to judge: which kind goes where. The ten shapes too: how fast a crescent or a triple ring runs (most rocks at once), and whether lairs in a necklace's rings are fun to reach. The System designer shows a shape but can't pick one.
 - The space behind a star system ([lms/star-system.md](lms/star-system.md#the-space-behind-it)) is not tried on a phone: how fast the map runs with it (`?fps`, against `?sky=off`), how the first seconds feel while it is painted, how long the System designer's dome takes. For Phex to judge: the ten kinds, how bright they are behind fleets and text. Shaped skies reach players only through `put-sky.mjs`.
 - The System designer ([system-designer.md](system-designer.md)) is not tried on a phone or with a real AI answer: the ring and its dial, dragging a planet, lifting a monster off the shelf, the map's fingers, how fast the belts' rocks and the planets' new surfaces run there, most of all close to a star. For Phex to judge: the seven belts, the seven comets and asteroids. The game does not read its files:
   whether and how shaped systems reach the players is Phex's word. Nor are the way over from the Galaxy designer (**Inside**) and opening a galaxy's file. Monsters that roam in the open are not in it, and a galaxy's file does not yet name the system files that belong to it (`inside`).
@@ -117,7 +118,9 @@ against the code, and what was closed is noted under [Solved](#solved).
   to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
 - Last Man Standing's logo ([lms/logo.md](lms/logo.md)): on a phone it stuttered while the start screen loaded; it now
   waits for a loading screen ([lms/start-screen.md](lms/start-screen.md)), which is not yet tried on a phone (smooth? too long a wait?). Confirm the choices marked there: the blocks' colours, the man in the ring, once a visit by itself.
-- Last Man Standing's start screen ([lms/start-screen.md](lms/start-screen.md)): not yet tried on a phone.
+- Last Man Standing's start screen: 52 frames a second on Phex's phone before the map behind it was held still (2026-12-31,
+  [lms/performance.md](lms/performance.md)); not measured there since. The panel's blur would be next.
+  Its design ([lms/start-screen.md](lms/start-screen.md)):
   Confirm the choices marked there: a faction decides your colour and island, what a move takes along,
   each game keeps its own side, chance picks the first one, the line about each faction.
 - Music ([music.md](music.md)): not yet heard on a phone (how loud it is against the voices, the round
@@ -315,6 +318,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   tried. Choices for Phex to confirm in [lms/galaxy.md](lms/galaxy.md#online-step-2)
   (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
   jump cost once exploring ends, discovery per team and its looks).
+- Last Man Standing's four fairs ([lms/fairs.md](lms/fairs.md)): not tried on a phone or in the built app (the three games' pages are in its APK now: size and first start). On the server 40 people at each of the four stations, standing still, took 0.8 ms a step (3 ms in one of twenty); how a phone draws that many ships at one station is not measured.
 - Last Man Standing's Depot and junk ([lms/depot.md](lms/depot.md)): not tried on a phone. Phex to confirm that 35% of the treasures hold junk, and the tabs. The keys to the trading post and Ivan's market and the Dot Coins at its top come with those.
 - Last Man Standing Wings ([lms/wings.md](lms/wings.md)): steps 1 to 4 built (Wings, Wing page and chat; the hall model and editor; the 15 hall places and the own-hall system, halls kept by the server and drawn, the teleporter, the Wing bank, the weekly ranking; treasures opened at the hall, looks kept by the server and seen by others, the Hangar), not tried on a phone or the real server. The Aerie's event board (step 5) and trophies earned (step 6) too. Not built: Wing points per event on the board, a way back to the galaxy after an event other than the start screen, Watch a hall, salutes, crest badge beside names, dragging works to slots, Wing members seeing the beam of an analysis, the vault trophy (waits on galaxy 4c).
 - Last Man Standing planets ([lms/planets.md](lms/planets.md)): the lair guard is not tried on a phone.

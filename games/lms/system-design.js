@@ -5,7 +5,7 @@
 //   tidySystem(x)            any object made safe: only what a design may hold, inside LIMITS; null when it is none
 //   placesAt(design, T)      where everything is at game time T, in the world's units: { id: { x, y, r } }
 //   checkSystem(design, s)   what is wrong with it, by the game's own numbers: [{ how: 'wrong' | 'look', what, at, fix? }];
-//                            s: { zone, aerie, hall, own } of the system, for what its zone allows
+//                            s: { zone, aerie, hall, own, fair } of the system, for what its zone allows
 //   fixed(design, finding)   the design with that one thing put right
 //   changesOf(was, now)      in words, what differs: [{ id, what }]
 //   briefFor(design, s, wish) the text for an AI: rules, format, the system, what the person wants
@@ -20,7 +20,8 @@
 //            its form (COMET_FORM): how large, how long a tail, half its way's length, how egg-shaped that is, minutes a round
 //   belts    [{ id, orb, turn?, kind?, wide?, full?, ... }]   kind: what it is made of (BELTS); its form (BELT_FORM): how wide, full, high,
 //            how large its rocks, how bunched, how many gaps and how large, how it leans (degrees) and which way. What is not there is as
-//            the game makes it; beltOf and cometOf give all of it. The first is the main belt: two bands of rocks with gaps that turn (turn: where they start);
+//            the game makes it; beltOf and cometOf give all of it. The first is the main belt: two bands of rocks with gaps that turn (turn: where they start), or
+//            shape and seed: another shape (belt-shapes.js);
 //            the others are loose rings of rocks
 //   things   [{ id, what, on, ... }]   what: a key of THINGS. on: a planet's or moon's id, 'comet', 'belt' (with at) or
 //            'open' (with orb and at)
@@ -29,6 +30,7 @@ import { buildSystem, BELT, COMET, STAR_KIND, SUN, TAU, cos, sin } from './syste
 import { planOf } from './system-plan.js';
 import { MONSTERS, TYPES, createGame, mapFor, rng } from './rules.js';
 import { SPECIALS, STARS } from './galaxy.js';
+import { SHAPES } from './belt-shapes.js';
 import { SKIES, SKY_FORM, SKY_SEEDS, skyFor, tidySky } from './system-looks.js';
 import { ZONE_PLAY, SPECIAL_PLAY } from './zones.js';
 
@@ -83,7 +85,7 @@ export function tidySystem(x) {
   const list = (l, n) => (Array.isArray(l) ? l.filter((o) => o && typeof o === 'object').slice(0, n) : []), look = (l) => (Object.hasOwn(LOOKS, l) ? l : 'ink');
   const planets = list(x.planets, LIMITS.planets).map((p, i) => ({ id: id(p.id, 'p'), name: words(p.name, LIMITS.name).trim() || `Planet ${i + 1}`, look: look(p.look), r: tidyNo(clamp(p.r, LIMITS.r, 220)), orb: tidyNo(clamp(p.orb, LIMITS.orb, 0.4)), at: tidyNo(turn(p.at)), lap: lapOf(p.lap, LIMITS.lap, 30), ringed: p.ringed === true, ...notes(p),
     moons: list(p.moons, LIMITS.moons).map((m) => ({ id: id(m.id, 'm'), look: look(m.look), r: tidyNo(clamp(m.r, LIMITS.moonR, 50)), d: tidyNo(clamp(m.d, LIMITS.d, 400)), at: tidyNo(turn(m.at)), lap: lapOf(m.lap, LIMITS.moonLap, 4), ...notes(m) })) }));
-  const belts = list(x.belts, LIMITS.belts).map((b, i) => ({ id: id(b.id, 'b'), orb: tidyNo(clamp(b.orb, LIMITS.orb, 0.52)), ...(i === 0 && Array.isArray(b.turn) && b.turn.length === 2 ? { turn: b.turn.map((v) => tidyNo(turn(v))) } : {}), ...kindOf(BELTS, b.kind, 'stone'), ...beltForm(b, i === 0), ...notes(b) }));
+  const belts = list(x.belts, LIMITS.belts).map((b, i) => ({ id: id(b.id, 'b'), orb: tidyNo(clamp(b.orb, LIMITS.orb, 0.52)), ...(i === 0 && Array.isArray(b.turn) && b.turn.length >= 1 && b.turn.length <= 3 ? { turn: b.turn.map((v) => tidyNo(turn(v))) } : {}), ...kindOf(BELTS, b.kind, 'stone'), ...(i === 0 && typeof b.shape === 'string' && b.shape !== 'double' && Object.hasOwn(SHAPES, b.shape) ? { shape: b.shape, seed: Number.isInteger(b.seed) && b.seed >= 0 && b.seed < 4294967296 ? b.seed : 1 } : {}), ...beltForm(b, i === 0), ...notes(b) }));
   if (!belts.length) belts.push({ id: id('b1', 'b'), orb: BELT.mid });   // the world always has its main belt
   const bodies = new Set(planets.flatMap((p) => [p.id, ...p.moons.map((m) => m.id)])), things = [];
   for (const o of list(x.things, LIMITS.things)) {
@@ -105,9 +107,9 @@ export function designOf(sys, more = {}) {
   sys.bodies.forEach((b, i) => {
     if (b.kind === 'planet') { ids[i] = `p${planets.length + 1}`; planets.push({ id: ids[i], name: b.name, look: b.look, r: b.r / k, orb: b.orb / sys.R, at: share(b.a0), lap: b.lapS / 60, ringed: b.ringed, moons: [] }); }
     else if (b.kind === 'moon') { const p = planets.find((q) => q.id === ids[b.parent]); ids[i] = `${p.id}m${p.moons.length + 1}`; p.moons.push({ id: ids[i], look: b.look, r: b.r / k, d: b.orb / k, at: share(b.a0), lap: b.lapS / 60 }); }
-    else { ids[i] = 'comet'; comet = { at: share(b.a0), turn: share(b.rot) }; }
+    else { ids[i] = 'comet'; comet = { at: share(b.a0), turn: share(b.rot), kind: sys.plan?.made?.comet }; }
   });
-  const belts = (sys.plan?.belts ?? [BELT.mid / 0.92]).map((b, i) => ({ orb: b * 0.92, ...(i ? {} : { turn: sys.bands.map((q) => share(q.a0)) }) }));
+  const belts = (sys.plan?.belts ?? [BELT.mid / 0.92]).map((b, i) => ({ orb: b * 0.92, kind: sys.plan?.made?.belts[i], ...(i ? {} : { turn: sys.bands.map((q) => share(q.a0)), shape: sys.shape, seed: sys.plan?.shapeSeed }) }));
   return tidySystem({ star: { kind: sys.sun.kind, size: 1 }, nebula: !!sys.plan?.cloud.length, sky: sys.plan?.sky, comet, planets, belts, stories: {}, ...more, things: more.things?.((i) => ids[i]) ?? [] });
 }
 export function systemFrom(gal, id) {
@@ -204,7 +206,7 @@ export function checkSystem(d, s = {}) {
   if (beltOf(d.belts[0], true).gaps < 1) put('wrong', 'The main belt has no gap: no fleet gets through', d.belts[0].id, { gaps: MAIN_GAPS });
   { const c = cometOf(d.comet), name = nameOf(d, 'comet'); if (c.a * (1 + c.e) > 0.985) put('wrong', `${name} leaves the map`, 'comet', { a: Math.max(COMET_FORM.a[0], Math.min(c.a, 0.95 / (1 + c.e))) }); else if (c.a * (1 - c.e) * R < sun.r + 60 * K * c.size) put('wrong', `${name} flies through the star`, 'comet', { e: Math.max(0, 1 - (sun.r + 60 * K * c.size + GAP * 2) / (c.a * R)) }); }
   // what there is to gather, and who guards it
-  const has = (what) => d.things.filter((t) => t.what === what), zone = s.zone ?? 'outer', calm = s.aerie != null || s.hall != null || s.own != null, places = d.things.filter((t) => THINGS[t.what].kind === 'place');
+  const has = (what) => d.things.filter((t) => t.what === what), zone = s.zone ?? 'outer', calm = s.aerie != null || s.hall != null || s.own != null || s.fair != null, places = d.things.filter((t) => THINGS[t.what].kind === 'place');
   for (const k of ['ore', 'energy']) if (!has(k).length) put('wrong', `There is no ${k}: nobody can build here`, 'system');
   for (const k of ['ice', 'gas']) if (!has(k).length) put('look', `There is no ${k} to gather here`, 'system');
   const may = (k) => (calm ? 0 : ZONE_PLAY[zone]?.deposits[k] ?? 0) + places.reduce((n, t) => n + (SPECIAL_PLAY[t.what]?.deposits?.[k] ?? 0), 0);
@@ -239,7 +241,7 @@ export function markedBy(was, now, by) {   // who touched it last, on everything
 }
 
 // ---- for an AI: everything it has to know in one text, and what it sent back
-const ZONE_WORDS = { rim: 'the home side of a team\'s island: safe, for beginners, no pirates', outer: 'the gate side of a team\'s island: some pirates', inner: 'a battle zone between two islands: teams fight here', wild: 'a team\'s wilds on its way to the core: dangerous, no fights between people', core: 'the core of the galaxy: the most dangerous, with ancient ruins' };
+const ZONE_WORDS = { rim: 'the home side of a team\'s island: safe, for beginners, no pirates', outer: 'the gate side of a team\'s island: some pirates', inner: 'a battle zone between two islands: teams fight here', wild: 'a team\'s wilds on its way to the core: dangerous, no fights between people', core: 'the core of the galaxy: the most dangerous, with ancient ruins', fair: 'a fair at the galaxy\'s edge, no team\'s own: calm, people come here for the games' };
 export function briefFor(d, s, wish = '', story = '') {
   const found = checkSystem(d, { ...s, story }), L = LIMITS;
   return `You help shape one star system of the space game Last Man Standing. A person looks at your answer, checks it and changes what they do not like.

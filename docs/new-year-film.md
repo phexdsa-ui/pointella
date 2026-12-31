@@ -59,6 +59,8 @@ Straight to it: *Dance as Ivan* on the films' shelf ([films.md](films.md)), `fil
 
 ## The sound
 
+The recorded video ends with the logo's own film (8 s, seen only there): it goes dark and lights up again, so the last shot is long enough for it to stand still, and the score takes the end of the logo's sound (`logo-sound.wav` in the project files).
+
 `media/films/newyear.mp3`: `tools/film/newyear-score.py` lays the music over the film's marks (quiet and far away before the reveal, its first drop there, its break for the count, its second drop at midnight) and adds
 the landing, whales, fireworks where they open, and a crowd made of voices. The music was made with Sogni (`ace_step_1.5_xl_turbo`, 120 beats a minute, F major: "Joyful nu-disco funk party anthem. Funky rhythm
 guitar, bouncing disco octave bass, four on the floor kick, handclaps, cheeky brass section, sparkling strings and a catchy whistle-like synth hook"). A changed shot list needs its sound made again; what is said is laid in from the shots' `lines`, and the music steps back under it.

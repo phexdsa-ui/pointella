@@ -18,6 +18,7 @@
 // phone's browser), these do not.
 
 import { t as txt } from '../../ui/text.js';
+import { layBelt } from './belt-shapes.js';
 export const TAU = Math.PI * 2;
 export const STEP_S = 5;          // the belt's rocks move in steps this long (the path grid follows)
 export const REF_R = 7590;               // sizes below are for this radius (the chill world at 10 a team)
@@ -48,6 +49,7 @@ export const SUN = { r: 520, corona: 1150 };
 // the inner one has 4 gaps, the outer one 3, so some gap of each is always within 15
 // degrees of one of the other and the corridor joins them: there is always a way through.
 // Where two line up, a straight lane opens, then closes again.
+// A galaxy system can have another shape instead (belt-shapes.js), in the same room.
 export const BELT = { mid: 0.52, half: 180, row: 110, inner: { gaps: 4, lap: 120 }, outer: { gaps: 3, lap: 180 }, gapHalf: 300, spacing: 150, rock: [95, 120] };
 export const COMET = { a: 0.58, e: 0.6, lap: 40 };
 
@@ -81,6 +83,11 @@ function planetsOf(plan, name, R, k) {
   return out;
 }
 
+// what a belt is called, by what it is made of (system-looks.js BELT_LOOK)
+export const BELT_NAMES = Object.freeze({ stone: txt('Stone belt'), ice: txt('Ice belt'), iron: txt('Iron belt'), crystal: txt('Crystal belt'), ember: txt('Ember belt'), wreck: txt('Wreck belt'), dust: txt('Dust belt') });
+// what the body on the comet's way is called, by what it is made of (system-looks.js COMET_LOOK)
+export const COMET_NAMES = Object.freeze({ ice: txt('Comet'), ember: txt('Fire comet'), venom: txt('Green comet'), twin: txt('Broken comet'), stone: txt('Asteroid'), iron: txt('Iron asteroid'), crystal: txt('Crystal asteroid') });
+
 export function buildSystem(R, rand, plan = null, name = '') {
   const k = R / REF_R, kind = plan ? STAR_KIND[plan.star] ?? STAR_KIND.yellow : STAR_KIND.yellow;
   const sys = { R, k, bodies: [], bands: [], rocks: [], lairs: [], items: [], plan, sun: { x: 0, y: 0, r: SUN.r * k * kind.r, corona: SUN.corona * k * kind.c, kind: plan?.star ?? 'yellow' } };
@@ -98,7 +105,7 @@ export function buildSystem(R, rand, plan = null, name = '') {
     }
   }
   sys.comet = B.length;
-  B.push({ kind: 'comet', name: txt('Comet'), look: 'ink', r: 60 * k, a: COMET.a * R, e: COMET.e, lapS: COMET.lap * 60, a0: rand() * TAU, rot: rand() * TAU, parent: -1 });
+  B.push({ kind: 'comet', name: COMET_NAMES[plan?.made?.comet] ?? COMET_NAMES.ice, look: 'ink', r: 60 * k, a: COMET.a * R, e: COMET.e, lapS: COMET.lap * 60, a0: rand() * TAU, rot: rand() * TAU, parent: -1 });
   sys.items.push({ on: sys.comet, off: 0, kind: 'mod' });
 
   // the belt's two bands: one ring of big rocks each, overlapping into a wall, with gaps
@@ -115,8 +122,15 @@ export function buildSystem(R, rand, plan = null, name = '') {
     }
   });
   sys.belt = { r0: sys.bands[0].d - 140 * k, r1: sys.bands[1].d + 140 * k, mid, half };
+  // another shape: its rocks instead of these, whose dice are thrown all the same, so the rest of the system stays where it was
+  const laid = plan?.shape ? layBelt(plan.shape, plan.shapeSeed, mid, k) : null;
+  if (laid) {
+    sys.shape = plan.shape; sys.ores = laid.ores; const a0 = sys.bands.map((b) => b.a0);
+    sys.bands = laid.laps.map((lap, b) => ({ id: `${plan.shape}${b}`, d: mid, lapS: lap * 60, a0: a0[b] ?? a0[0] + a0[1], gaps: [], gapHalf: 0 }));
+    sys.rocks = laid.rocks.map((o, i) => ({ belt: { b: o.b, a: o.a, d: o.d }, r: o.r, x: 0, y: 0, look: 1 + i * 7 % 24 }));
+  }
   // hive monsters live in the corridor and turn with the inner band
-  for (let h = 0; h < 3; h++) sys.lairs.push({ belt: { b: 0, a: (h + 0.5) * TAU / 3 + rand() * 0.4, d: mid }, kind: 'hive' });
+  for (let h = 0; h < 3; h++) { const a = (h + 0.5) * TAU / 3 + rand() * 0.4; sys.lairs.push({ belt: laid ? { ...laid.hives[h] } : { b: 0, a, d: mid }, kind: 'hive' }); }
   // the sun's core is a wall
   sys.rocks.push({ x: 0, y: 0, r: sys.sun.r, sun: true });
   // a galaxy system's other belts (a double belt, rubble): rings of loose rocks where the map shows them

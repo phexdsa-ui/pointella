@@ -28,7 +28,7 @@ import { fleetShipOf, flagshipOf, loadShipArt, shipPainter } from './ship-art.js
 import { beltRock, drawSystem } from './stars.js';
 import { worldPainter } from './world-gl.js';
 import { skyPainter } from './sky-gl.js';
-import { SKIES, skyFor, skyLook } from './system-looks.js';
+import { BELT_LOOK, SKIES, rockLook, skyFor, skyLook } from './system-looks.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
 import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
@@ -42,6 +42,8 @@ import { fxPainter } from './fx-gl.js';
 import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from './monster-fx.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
+import { drawFair } from './fair-art.js';
+import { FAIRS } from './fairs.js';
 import { drawGuard } from './guard-view.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, TEAM_LOOKS } from './looks.js';
 import { drawIcon, BONUS_ICON } from '../../ui/icons.js';
@@ -290,21 +292,23 @@ export function createView(canvas, g, opts = {}) {
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
     // rocks: lumpy lit Sand boulders (looks.js)
     // far out a rock is one plain dot: all of them in one path and one fill (Rift Breach's ridges are hundreds)
-    const farRocks = [], real = !!g.sys && !!ctx.glWorldsOn?.();   // real: in a star system they are lit by its star (world-gl.js)
+    const farRocks = new Map(), real = !!g.sys && !!ctx.glWorldsOn?.();   // real: in a star system they are lit by its star (world-gl.js)
     g.rocks.forEach((r, k) => {
       if (r.sun || r.edge || r.rift) return;   // the sun's core: drawn as the sun; the rift's edge and tear: by drawRift
       const q = r.belt ? g.sys.rideAt(r, g.T) : r;   // the belt turns smoothly here, in steps in the rules
       const [sx, sy] = S(q.x, q.y);
       if (!onScreen(sx, sy, r.r * P.z + 10)) return;
-      if (real && r.r * P.z > 2) { beltRock(ctx, sx, sy, r.r * P.z, q.x, q.y, r.look ?? k + 1); return; }
-      if (r.r * P.z < LOD) { farRocks.push(sx, sy, Math.max(1.2, r.r * P.z)); return; }
-      drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1);
+      if (real && r.r * P.z > 2) { beltRock(ctx, sx, sy, r.r * P.z, q.x, q.y, r.look ?? k + 1, rockLook(g.sys, r)); return; }
+      const of = g.sys ? rockLook(g.sys, r) : BELT_LOOK.stone;
+      if (r.r * P.z < LOD) { const l = farRocks.get(of) ?? []; if (!l.length) farRocks.set(of, l); l.push(sx, sy, Math.max(1.2, r.r * P.z)); return; }
+      drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1, of === BELT_LOOK.stone ? null : of);
     });
-    if (farRocks.length) { ctx.fillStyle = 'rgba(214,180,120,0.55)'; ctx.beginPath(); for (let i = 0; i < farRocks.length; i += 3) dotPath(farRocks[i], farRocks[i + 1], farRocks[i + 2]); ctx.fill(); }
+    for (const [of, l] of farRocks) { ctx.fillStyle = of === BELT_LOOK.stone ? 'rgba(214,180,120,0.55)' : `rgba(${of.b.map((v, i) => Math.round((v + of.a[i]) * 127))},0.6)`; ctx.beginPath(); for (let i = 0; i < l.length; i += 3) dotPath(l[i], l[i + 1], l[i + 2]); ctx.fill(); }
     lap?.('rocks');
     if (g.sys) drawWhales(ctx, g, { S, z: P.z, t: T, W, H });   // under all that can be tapped
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
+    if (g.toy) drawFair(ctx, g, { S, z: P.z, t: T, W, H, name: FAIRS[g.fair].name });   // a fair: its station or a big toy (fair-art.js)
     if (view.hall && g.sys) drawHallSite(ctx, g, view.hall, { S, z: P.z, t: T });   // a Wing hall place: the hall standing there (hall-site.js)
     if (g.bld && view.plan) view.planDrawn = drawPlan(ctx, g, { S, z: P.z, t: T, W, H }, view.plan);   // placing: its range
     // bonuses: a gem of turning dots

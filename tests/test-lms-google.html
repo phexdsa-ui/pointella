@@ -205,7 +205,8 @@ try {
 
   section('the page alone, and a server without Google');
   opened = [`x#${'f'.repeat(32)}`]; sign?.remove(); sign = document.createElement('iframe'); sign.id = 'sign'; sign.src = `../games/lms-signin.html?server=${SERVER}#${'f'.repeat(32)}`; document.body.append(sign);
-  await until(() => { if (sign.contentWindow) sign.contentWindow.WebSocket = FakeSocket; return /is over/.test(s$('say')?.textContent ?? ''); }, 8000);
+  // it asks three times more, 0.7 s apart, before it says so: 4 to 5 s on a busy computer, over 8 on GitHub's
+  await until(() => { if (sign.contentWindow) sign.contentWindow.WebSocket = FakeSocket; return /is over/.test(s$('say')?.textContent ?? ''); }, 25000);
   check('a ticket nobody has: it says so, no button', /is over/.test(s$('say').textContent) && !vis(s$('ask')), s$('say').textContent);
   forget(); lobby = createLobby({ seed: () => 5, disk: mapDisk() });
   await openGame();

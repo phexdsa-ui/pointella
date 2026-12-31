@@ -7,6 +7,7 @@
 //   jumpCost(gal, from, to, explore)  the energy a jump costs, null: no such lane
 //                               g.giveWing(pid, n): n ore out of your bank into your Wing bank (the server keeps it)
 //   teleportOf(gal, from, to)   the Aerie's teleporter goes there: your Aerie to your Wing halls and back, free
+//   ferryOf(gal, from, to)      the ferry goes there: any Aerie to any fair and back, and from fair to fair, free
 //   carryOf(p, T, g)            what a person takes along: their own bank, their treasures, their ship's points (levels.js), ships on their way home, their mercs (g.merc)
 //   systemRecord(g)             a sleeping system's changes from its fresh state from its seed
 //   wakeSystem(g, rec)          a fresh game from the seed, back to how it was put to sleep
@@ -37,9 +38,16 @@ export const teleportOf = (gal, from, to) => {
   return !!a && !!b && ((a.aerie != null && hall(b) && b.arm === a.aerie) || (b.aerie != null && hall(a) && a.arm === b.aerie));
 };
 
+// the ferry to the fairs (docs/lms/fairs.md; choice: free, so all four are as near for every team). No way past a wall or into another
+// team's island: it lands only at a fair or at an Aerie, and another team's Aerie is shut as ever (walls.js border)
+export const ferryOf = (gal, from, to) => {
+  const a = gal?.systems[from], b = gal?.systems[to], port = (s) => s.fair != null || s.aerie != null;
+  return !!a && !!b && from !== to && port(a) && port(b) && (a.fair != null || b.fair != null);
+};
+
 export const jumpCost = (gal, from, to, explore = false) => {
   if (!gal?.systems[from] || !gal.systems[to] || from === to) return null;
-  if (explore || teleportOf(gal, from, to)) return 0;
+  if (explore || teleportOf(gal, from, to) || ferryOf(gal, from, to)) return 0;
   if (!gal.near[from].includes(to)) return null;
   const a = gal.systems[from], b = gal.systems[to];
   return Math.round(JUMP.base + JUMP.perUnit * Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)));

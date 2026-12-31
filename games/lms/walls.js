@@ -15,7 +15,7 @@
 import { BARRIERS } from './galaxy.js';
 import { t as txt, lower } from '../../ui/text.js';
 
-const DEPTH = { rim: 0, outer: 1, inner: 2, wild: 2, core: 3 };   // the wilds: past the Warden at the tip, like a battle zone
+const DEPTH = { rim: 0, outer: 1, inner: 2, wild: 2, core: 3, fair: 0 };   // the wilds: past the Warden at the tip, like a battle zone
 
 // choice: the numbers and the words
 export const WALLS = Object.freeze({

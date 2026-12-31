@@ -190,11 +190,11 @@ here and in the staged fight (`games/fight.html`).
 - Choices made while building, for Phex to confirm: how loose the cape hangs; a color alone also brings back the first model.
 - Tests: `tests/test-brawl-ivan.html`.
 
-## In the Aerie
+## In the game
 
 Phex: "in the end seperate mode page and put it in the game in the aerie".
 
-- The Aerie's board in Last Man Standing has a Brawl row. It opens this page full screen over the game (`games/lms/brawl-door.js`,
+- It is at the Arena in Last Man Standing, one of the [four fairs](lms/fairs.md) (a free ferry goes there from the Aerie, where its row stood before). The Arena's board opens this page full screen over the game (`games/lms/brawl-door.js`,
   `?in=lms&me=<who>&wear=<outfit>`), starting with the menu; its ✕ goes back to the board. The galaxy goes on, but nothing of it is drawn meanwhile.
 - You are your commander, wearing the pieces they own. The rival wears none, and Looks has only the ships: gear is earned in the game.
 - The app downloads fighters and ships the first time they are needed, like the Hangar does.

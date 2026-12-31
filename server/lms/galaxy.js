@@ -38,7 +38,7 @@
 //   gx.decoOf(token)           what others see of them (null: none yet); gx.looks: the Map
 //   gx.hallsOf(team)           [[sys, tag, name], ...] the team's places that have a hall (the galaxy map)
 
-import { buildGalaxy } from '../../games/lms/galaxy.js';
+import { TAKES, buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
 import { STRUCT, kOf } from '../../games/lms/build.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
@@ -56,8 +56,8 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
   const records = new Map();   // system id -> { at, ...systemRecord }
   const people = new Map();    // token -> { team, sys, carry }
   // discovery (step 2, choice: per team, Phex's scout plan "reveals systems for team"): team -> Map system -> who found it
-  // home, its Aerie, the Wing hall places and the own-hall system (layout 6) known from the start
-  const found = TEAMS.map((t) => new Map([[gal.homes[t.id], null], ...(gal.aeries ? [[gal.aeries[t.id], null]] : []), ...(gal.halls?.[t.id] ?? []).map((i) => [i, null]), ...(gal.owns ? [[gal.owns[t.id], null]] : [])]));
+  // home, its Aerie, the Wing hall places, the own-hall system (layout 6) and the fairs (layout 7) known from the start
+  const found = TEAMS.map((t) => new Map([[gal.homes[t.id], null], ...(gal.aeries ? [[gal.aeries[t.id], null]] : []), ...(gal.halls?.[t.id] ?? []).map((i) => [i, null]), ...(gal.owns ? [[gal.owns[t.id], null]] : []), ...(gal.fairs ?? []).flat().map((i) => [i, null])]));
   const prizes = new Map(), war = TEAMS.map(() => 0);   // sys -> the team that holds it; each team's war score (step 4b)
   // the walls each team has opened: team -> Map wall -> who opened it (Phex: openings count for newcomers)
   const opened = TEAMS.map(() => new Map());
@@ -214,10 +214,10 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       }
       return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war], wings: wings.copy(), looks: [...looks], commanders: [...commanders], ids: ids.copy() };
     },
-    // a phone's copy: only for this galaxy and its layout (a copy of the spiral arms is not taken); what is newer here stays (choice: also across rules versions,
+    // a phone's copy: only for this galaxy and its layout, or one that only had fewer systems (TAKES; a copy of the spiral arms is not taken); what is newer here stays (choice: also across rules versions,
     // a record is only structures, banks and deposits)
     take(c, awake = () => false) {
-      if (!c || c.galaxy !== seed || c.layout !== gal.layout || !Array.isArray(c.systems) || !Array.isArray(c.people)) return false;
+      if (!c || c.galaxy !== seed || !TAKES.includes(c.layout) || !Array.isArray(c.systems) || !Array.isArray(c.people)) return false;
       for (const e of c.systems) {
         if (!Array.isArray(e) || !Number.isInteger(e[0]) || !gal.systems[e[0]] || !e[1] || typeof e[1] !== 'object') continue;
         const [id, r] = e, have = records.get(id);

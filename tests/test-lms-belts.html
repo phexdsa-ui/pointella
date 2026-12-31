@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing belts and comets test</title>
+<!--
+  What the belts and the comet of each system in the galaxy are made of (games/lms/system-looks.js madeFor; docs/lms/star-system.md, "What a belt is made of"):
+    1. every system keeps its kinds: the same on every visit and in every version, all kinds are out there, each where it belongs
+    2. looks only: the rules' rocks, bodies and dice are the same as without
+    3. the painter: every kind of rock looks different, embers glow at night
+    4. the page: jump to an ice, an ember and an iron asteroid's system; the map, the galaxy's card and the 3D view's plan show it; ?gl=0 too
+  How fast it is on a phone: for Phex to see (headless has no real GPU).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 430px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 412px; height: 700px; border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
+import { glDots } from '../games/lms/gl-dots.js';
+import { worldPainter } from '../games/lms/world-gl.js';
+import { BELT_LOOK, COMET_LOOK, beltLook, madeFor, rockLook } from '../games/lms/system-looks.js';
+import { BELT_NAMES, COMET_NAMES, buildSystem } from '../games/lms/system.js';
+import { BELTS, COMETS, designOf } from '../games/lms/system-design.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { planOf } from '../games/lms/system-plan.js';
+import { rng } from '../games/lms/rules.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+try {
+  section('a system keeps its belts and its comet');
+  const gal = buildGalaxy(1), made = gal.systems.map((s) => planOf(s).made), mains = made.map((m) => m.belts[0]), count = (l) => Object.entries(l.reduce((o, k) => ({ ...o, [k]: (o[k] ?? 0) + 1 }), {})).map((e) => e.join(' ')).join(', '), all = (f, ok) => { const l = gal.systems.map((s, i) => [s, made[i]]).filter(([s]) => f(s)); return l.length > 0 && l.every(([s, m]) => ok(m, s)); };
+  check('every belt and every comet has a kind', gal.systems.length > 500 && gal.systems.every((s, i) => made[i].belts.length === planOf(s).belts.length && made[i].belts.every((k) => Object.hasOwn(BELT_LOOK, k)) && Object.hasOwn(COMET_LOOK, made[i].comet)));
+  check('all seven kinds of belt are out there', Object.keys(BELTS).every((k) => mains.filter((m) => m === k).length >= 10), count(mains));
+  check('…and all seven comets and asteroids', Object.keys(COMETS).every((k) => made.filter((m) => m.comet === k).length >= 10), count(made.map((m) => m.comet)));
+  check('the same again', same(made, buildGalaxy(1).systems.map((s) => madeFor(s, planOf(s).belts))));
+  // pinned: whoever changes how a kind is picked gives players other belts
+  const print = [0, 1, 2, 100, 250, 400, 507].map((i) => `${made[i].belts.join('+')}/${made[i].comet}`).join(' '); check('and in every version of the game', print === 'stone+crystal+iron/iron crystal+wreck/ice stone+wreck+stone/ice ember/ember ember/ember wreck/venom iron/ice', print);
+  check('frozen systems have ice, molten ones embers, ship graveyards wrecks', all((s) => s.layout === 'frozen' && s.special !== 'graveyard', (m) => m.belts[0] === 'ice') && all((s) => s.layout === 'molten' && s.special !== 'graveyard', (m) => m.belts[0] === 'ember') && all((s) => s.special === 'graveyard', (m) => m.belts[0] === 'wreck'));
+  check('a red dwarf melts nothing, by a blue giant there is no ice', all((s) => s.star === 'red' && s.layout !== 'molten', (m) => !m.belts.includes('ember')) && all((s) => s.star === 'blue' && s.layout !== 'frozen', (m, s) => m.belts.every((k, i) => k !== 'ice' || planOf(s).belts[i] > 0.84)));
+  check('crystal only where there is crystal to mine', all((s) => ['rim', 'outer'].includes(s.zone) && s.special !== 'ruin', (m) => !m.belts.includes('crystal') && m.comet !== 'crystal'));
+  check('two belts beside each other differ; a loose ring is never of dust alone', all((s) => planOf(s).belts.length > 1, (m) => m.belts.every((k, i) => !i || (k !== m.belts[i - 1] && k !== 'dust'))));
+  check('a home and a comet storm have a comet with a tail', all((s) => s.home != null || s.special === 'comets', (m) => COMET_LOOK[m.comet].tail[0] > 0.5));
+  check('each has a name', Object.keys(BELTS).every((k) => BELT_NAMES[k]) && Object.keys(COMETS).every((k) => COMET_NAMES[k]));
+
+  section('looks only');
+  const world = (s, plan = planOf(s)) => { const rand = rng(s.seed), sys = buildSystem(7590, rand, plan, s.name); return { sys, next: rand() }; }, bare = (w) => [w.sys.rocks, w.sys.bodies.map(({ name, ...o }) => o), w.sys.bands, w.sys.lairs, w.sys.items, w.next];
+  check('rocks, bodies, lairs and the dice are the same as without it', gal.systems.filter((s, i) => i % 9 === 0).every((s) => same(bare(world(s)), bare(world(s, { ...planOf(s), made: undefined })))));
+  { const s = gal.systems.find((q) => planOf(q).belts.length === 3), { sys } = world(s), m = planOf(s), got = m.belts.map((b, i) => sys.rocks.filter((r) => !r.sun && (i ? !r.belt && Math.abs(Math.hypot(r.x, r.y) / sys.R - b * 0.92) < 0.0109 : r.belt))), edge = sys.rocks.filter((r) => !r.belt && !r.sun && Math.hypot(r.x, r.y) > sys.R * 0.9);
+    check('three belts: each one\'s rocks are of its kind, those at the edge of stone', got.every((l, i) => l.length > 20 && l.every((r) => rockLook(sys, r) === BELT_LOOK[m.made.belts[i]])) && edge.length > 10 && edge.every((r) => rockLook(sys, r) === BELT_LOOK.stone), m.made.belts.join());
+    const d = designOf(sys); check('the 3D view and the System designer get the same kinds', same(d.belts.map((b) => b.kind ?? 'stone'), m.made.belts) && (d.comet.kind ?? 'ice') === m.made.comet); }
+  { const sys = buildSystem(7590, rng(4)); check('without a galaxy: stone and ice, as before', beltLook(sys) === BELT_LOOK.stone && sys.bodies[sys.comet].name === 'Comet' && !designOf(sys).belts[0].kind); }
+
+  section('the painter');
+  const W = 200, HH = 200, glc = document.createElement('canvas'), c2 = document.createElement('canvas'); for (const c of [glc, c2]) { c.width = W; c.height = HH; }
+  const gd = glDots(glc), real = c2.getContext('2d'), ctx = gd.wrap(real), gl = gd.gl; gd.setWorlds(worldPainter); await until(() => ctx.glWorldsOn(), 15000); check('its shaders are made', ctx.glWorldsOn());
+  const shot = (fn) => { real.setTransform(1, 0, 0, 1, 0, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); gd.begin(W, HH, 1, '#000000'); fn(); gd.end(); const p = new Uint8Array(W * HH * 4); gl.readPixels(0, 0, W, HH, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+  const mean = (p, x0 = 0, x1 = W) => { const s = [0, 0, 0]; let n = 0; for (let y = 0; y < HH; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 4; n++; for (let k = 0; k < 3; k++) s[k] += p[i + k]; } return s.map((v) => v / n); }, apart = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length; };
+  const rock = (P, lx = -1, over = {}) => shot(() => ctx.glRock({ x: 100, y: 100, r: 75, seed: 0.3, a: P.a, b: P.b, n: P.n, lx, ly: 0, ...over })), six = [0, 1, 2, 3, 4, 5].map((n) => rock(BELT_LOOK.stone, -1, { n }));
+  check('every kind shows', six.every((p) => mean(p).reduce((a, b) => a + b) > 25), six.map((p) => mean(p).map(Math.round)).join(' | '));
+  { const near = Math.min(...six.flatMap((a, i) => six.slice(i + 1).map((b) => apart(a, b)))); check('…and none looks like another, even in one colour', near > 0.8, near.toFixed(2)); }
+  // against the same colours on plain stone, so it does not hang on how bright a graphics card draws
+  { const night = (over) => mean(rock(BELT_LOOK.ember, -1, over), 110, 180), e = night({}), s = night({ n: 0 }); check('embers glow on their night side', e[0] > s[0] * 1.3 && e[0] - e[2] > (s[0] - s[2]) * 1.4, `${e.map((v) => v.toFixed(1))} / ${s.map((v) => v.toFixed(1))}`); }
+
+  section('the page');
+  const fr = document.createElement('iframe'); document.body.append(fr); let L, doc;
+  const open = async (more = '') => { fr.src = `../games/lms.html?test&galaxy${more}`; await until(() => fr.contentWindow?.location.search.endsWith(`galaxy${more}`) && fr.contentWindow.__lms?.galView?.isOpen, 20000); L = fr.contentWindow.__lms; doc = fr.contentDocument; doc.documentElement.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(fr.contentWindow); };
+  const jump = async (s) => { if (!L.galView.isOpen) { await tap(doc.getElementById('cam-galaxy')); await until(() => L.galView.isOpen, 5000); } L.galView.pick(s.id); await wait(100); const about = L.galView.caption.about; await tap(doc.getElementById('gk-visit')); await until(() => L.g.sys?.plan && same(L.g.sys.plan.belts, planOf(s).belts) && L.view, 10000); L.speed = 0; return about; };
+  // the mean colour of a rock of its main belt, close up
+  const belt = async () => { const r = L.g.rocks.find((q) => q.belt?.b === 0); Object.assign(L.view.cam, { x: r.x, y: r.y, z: 0.6 }); await wait(700); const g = L.g.sys.rideAt(r, L.g.T), at = L.view.toScreen(g.x, g.y); return { at, r }; };
+  const sys = (f) => gal.systems.find((s) => !s.heart && f(planOf(s).made)), plain = (s) => ['red', 'yellow', 'blue'].includes(s.star);
+  await open(); const dots = () => doc.getElementById('mapgl').__glDots;
+  for (const kind of ['ice', 'ember', 'crystal', 'wreck']) { const s = gal.systems.find((q) => !q.heart && plain(q) && planOf(q).made.belts[0] === kind), about = await jump(s); check(`${s.name}: the galaxy's card says it has an ${kind} belt`, about.includes(BELT_NAMES[kind]), about);
+    await until(() => dots().worldArt?.ready(), 20000); await belt(); check('…its rocks are drawn, all of that kind', dots().rocks > 3 && beltLook(L.g.sys) === BELT_LOOK[kind], dots().rocks); }
+  { const s = sys((m) => m.comet === 'iron'); await jump(s); const c = L.g.sys.at(L.g.sys.comet); check('an asteroid is called one', L.g.sys.bodies[L.g.sys.comet].name === COMET_NAMES.iron); Object.assign(L.view.cam, { x: c.x, y: c.y, z: 0.6 }); await wait(500); check('…and is drawn', dots().rocks >= 1); }
+  await open('&gl=0'); await jump(sys((m) => m.belts[0] === 'ice')); { const { at } = await belt(), px = doc.getElementById('map'), k = px.width / px.getBoundingClientRect().width, d = px.getContext('2d').getImageData((at.x - 15) * k, (at.y - 15) * k, 30 * k, 30 * k).data, m = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) m[i % 4] += d[i]; check('?gl=0: the plain dots are ice blue too', m[2] > m[0] * 1.1, m.join()); }
+  check('no errors in the page', !(fr.contentWindow.caught ?? []).length, JSON.stringify(fr.contentWindow.caught ?? [])); fr.remove();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+restore(); t.done();
+</script>

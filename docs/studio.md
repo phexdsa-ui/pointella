@@ -28,7 +28,7 @@ created, and give it a human touch. Phex said "go" to [the mock-up](mocks/studio
 
 ## The galaxy in it
 
-The [Galaxy designer](galaxy-designer.md) with the same nine tools. The world has its 13 regions and the void; an open region shows its systems.
+The [Galaxy designer](galaxy-designer.md) with the same nine tools. The world has its 17 regions and the void; an open region shows its systems.
 
 | Tool | On a system | On a region | On a thing in the void |
 | --- | --- | --- | --- |
