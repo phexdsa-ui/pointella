@@ -16,7 +16,7 @@ import { loadMore } from '../../chars/moves/load-more.js';
 import { bake, clamp, createLights, createSparks, dots, ease, hold as shake, mix, mix3, SCALE, seeded, span } from '../intro/kit.js';
 import { createPeople } from '../intro/people.js';
 import { createFireworks } from '../party/fireworks.js';
-import { createConfetti, createLamps, pick, textDots } from '../party/lamps.js';
+import { createConfetti, createLamps, pick } from '../party/lamps.js';
 import { buildTextured } from '../../chars/cast/build-textured.js';
 import { createActor } from '../../chars/moves/play.js';
 import { createHall, PLAN } from './hall.js';
@@ -85,11 +85,10 @@ export async function createConcert(stage, { film, light = false, step = async (
     for (const s of [-1, 1]) add(au, 9, 2.4, L + 16, s * (W + 5), 99, z); for (const e of [PLAN.back - 5, PLAN.front + 5]) add(au, 2 * W + 18, 2.4, 9, 0, 99, e);
     const lamps = []; for (let i = 0; i < 90; i++) { const z0 = mix(PLAN.back - 10, PLAN.front + 10, i / 89); for (const s of [-1, 1]) lamps.push({ p: [s * (W + 9.6), 101.4, z0], c: [3, 1.9, 0.8], s: 1.7 }, { p: [s * (W + 23), -4.6, z0], c: [3, 1.9, 0.8], s: 1.5 }); if (i < 40) { const x = (i / 39 - 0.5) * (2 * W + 20); for (const e of [PLAN.back - 9, PLAN.front + 9]) lamps.push({ p: [x, 101.4, e], c: [3, 1.9, 0.8], s: 1.7 }); } } g.add(createLamps(lamps)); out.add(g); return g; })();
   const whales = await Promise.all([['whale', 150, 0], ['whale-calf', 58, 1], ['whale-elder', 210, 2]].map(async ([id, s, n]) => { const m = pieceMesh(await loadPiece(id), { beast: id, haze: [0.01, 0.02, 0.07], fade: 0.0003 }); m.scale.setScalar(s * 1.2); m.frustumCulled = false; out.add(m); return { m, n, s }; }));
-  const D = [], KIND = ['ball', 'willow', 'double', 'palm', 'ring', 'crackle'], shot = (t, x, y, z, kind, c, s, more) => D.push({ t, p: [x, y, z], kind, c: pick(c), c2: pick(c + 2 + (c % 3)), size: s, rise: false, ...more }), G = [1.1, 0.62, 0.16];
+  const D = [], KIND = ['ball', 'willow', 'double', 'palm', 'ring', 'crackle'], shot = (t, x, y, z, kind, c, s, more) => D.push({ t, p: [x, y, z], kind, c: pick(c), c2: pick(c + 2 + (c % 3)), size: s, rise: false, ...more });
   // over the ceiling, where one sees them from the hall, and round the house for whoever looks from outside
   for (let i = 0, t = M.go + 0.02; t < M.last + 3; t += i < 14 ? 0.13 : 0.24 + 0.2 * rnd(), i++) { const over = i % 3 < 2; shot(t, (i % 2 ? 1 : -1) * (over ? 6 + rnd() * 50 : 170 + rnd() * 190), over ? 165 + rnd() * 50 : 120 + rnd() * 190, over ? -66 + ((i * 47) % 130) : -40 + ((i * 97) % 260), KIND[i % 6], i, over ? 62 + rnd() * 30 : 95 + rnd() * 50); }
   for (let i = 0, t = M.mend; t < END - 8; t += i < 10 ? 0.12 : 0.22 + 0.18 * rnd(), i++) shot(t, (i % 2 ? 1 : -1) * (i % 3 ? 20 + rnd() * 90 : 170 + rnd() * 280), 175 + rnd() * 190, -160 + ((i * 97) % 350), KIND[(i * 5) % 6], i, 80 + rnd() * 70);
-  D.push({ t: M.mend + 4.2, p: [0, 290, 40], kind: 'shape', dots: textDots('2027', { h: 1, step: 5 }), c: G, c2: [1.1, 0.5, 0.1], size: 190, life: 4.6, dot: 5, fat: 1, rise: false });
   const BOOMS = D.map((b) => ({ t: b.t, x: b.p[0], power: b.kind === 'shape' ? 1.4 : b.size / 130, kind: b.kind, rise: false })), works = createFireworks(D); out.add(works.points); const confetti = createConfetti(light ? 1400 : 3200, [0, PLAN.floor, 30, 104, 94, 190]); root.add(confetti);
   // the triangle's sound, to be seen: rings of dots that run out from it
   const RING = 260, waves = createLamps(Array.from({ length: RING * 3 }, () => ({ p: [0, 0, 0], c: [1.3, 1.45, 1.9], s: 0.17 }))); waves.visible = false; root.add(waves);
@@ -175,7 +174,7 @@ export async function createConcert(stage, { film, light = false, step = async (
     together: { at(t, T) { const k = ease(t / 4.4); return { facing: true, folk: all(T, { vesper: vesper(T, { yaw: PI }) }), paper: 0.4, eye: [mix(40, 22, k), mix(34, 40, k), mix(100, 84, k)], look: [0, 6, mix(-10, -20, k)], fov: 54, film: { ...FILM, focus: 4000 } }; } },
     crew: { at(t, T) { const k = ease(t / 4.4), a = mix(-0.4, 0.45, k); return { folk: all(T), paper: 0.4, eye: [Math.sin(a) * 26, mix(9, 14, k), -6 - Math.cos(a) * 6], look: [0, 10, -52], fov: 48, film: { ...FILM, focus: 60 } }; } },
     last: { at(t, T) { const k = ease(t / 5); return { facing: true, folk: all(T, { vesper: vesper(T, { yaw: PI, power: 1, face: glad(T, 1) }) }), paper: T > M.mend - 0.05 ? 1 : 0.3, eye: [0, mix(9, 14, k), mix(26, 46, k)], look: [0, mix(9, 15, k), -20], fov: 54, film: { ...FILM, focus: 4000 } }; } },
-    home: { at(t, T) { const k = ease(t / 11); return { folk: k < 0.5 ? all(T) : [], where: 'out', paper: 1, eye: [mix(0, -70, k), mix(150, 300, k), mix(120, 640, k)], look: [0, mix(20, 120, k), mix(-10, 0, k)], fov: mix(56, 52, k), film: { ...FILM, focus: 4000, light: 1.05 }, whales: [[mix(-280, -160, t / 11), 110 + 12 * Math.sin(t * 0.7), 160], [mix(-330, -210, t / 11), 160 + 8 * Math.sin(t + 1), 190], [330, 170, -160 + t * 8]] }; } },
+    home: { at(t, T) { const k = ease(t / 11); return { folk: k < 0.5 ? all(T) : [], where: 'out', paper: 1, eye: [mix(0, -70, k), mix(150, 300, k), mix(120, 640, k)], look: [0, mix(20, 215, k), mix(-10, 0, k)], fov: mix(56, 52, k), film: { ...FILM, focus: 4000, light: 1.05 }, whales: [[mix(-280, -160, t / 11), 110 + 12 * Math.sin(t * 0.7), 160], [mix(-330, -210, t / 11), 160 + 8 * Math.sin(t + 1), 190], [330, 170, -160 + t * 8]] }; } },
   };
 
   // ================================ the drawing

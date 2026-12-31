@@ -5,7 +5,7 @@ should also be in". So there are three ways to the same films: the page, the app
 
 ## The page and the app
 
-`games/films.html` is a shelf with five cards: the New Year film, **Dance as Ivan**, Last Man Standing's opening, the first battle and the pirates. Each says how long it is and what it
+`games/films.html` is a shelf with six cards: the New Year film, **Dance as Ivan**, the [New Year's concert](concert-film.md), Last Man Standing's opening, the first battle and the pirates. Each says how long it is and what it
 downloads the first time. One tap and it plays, no second question. At its end, with Skip or with the phone's back key the shelf is there again.
 
 - **Dance as Ivan** goes straight to the end of the New Year film, where the player dances ([new-year-film.md](new-year-film.md#your-turn)). There Ivan is in your hands at once: the stick,

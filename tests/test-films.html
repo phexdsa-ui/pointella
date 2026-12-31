@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="../test-errors.js"></script>
 <title>Pointella: the films on their shelf, test</title>
-<!-- The page with all our films (games/films.html, docs/films.md), which is the Pointella Films app too, with touches and a made-up window.Tool: five cards, a film that plays at once and comes back to the shelf at its end or with the phone's back key,
+<!-- The page with all our films (games/films.html, docs/films.md), which is the Pointella Films app too, with touches and a made-up window.Tool: six cards, a film that plays at once and comes back to the shelf at its end or with the phone's back key,
   straight to the dance, lighter characters; and that the app packs every file the films ask for. A film itself: test-film.html, test-new-year.html. -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -24,7 +24,7 @@ const plays = async () => { await until(() => C(), 20000); safeCapture(F()); F()
 try {
   section('the shelf');
   check('it opens', await open()); const all = () => [...D().querySelectorAll('.film')];
-  check('five cards: four films and the dance', all().map((b) => b.dataset.film).join() === 'newyear,dance,opening,battle,pirates' && Object.keys(FILMS).every((id) => card(id)));
+  check('six cards: five films and the dance', all().map((b) => b.dataset.film).join() === 'newyear,dance,concert,opening,battle,pirates' && Object.keys(FILMS).every((id) => card(id)));
   check('each with its picture', await until(() => all().every((b) => b.querySelector('img').naturalWidth === 960), 10000));
   check('what it costs, before a tap', all().every((b) => /\d+ MB/.test(b.querySelector('small').textContent)), all().map((b) => b.textContent).join(' | '));
   for (const [w, h] of [[420, 210], [320, 568], [390, 780], [844, 390], [1280, 720]]) {

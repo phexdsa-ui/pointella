@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: the New Year's concert test</title>
+<!--
+  The concert film (games/film.html?film=concert, docs/concert-film.md): its cuts lie on the music, the sound is as long as the picture, a section moves only when it has notes; who must be seen is seen; both hands are at
+  the instrument; Ivan's one note comes when the music has it, with open eyes; nobody stands in another. Lighter characters, so that it loads fast. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 440px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 420px; height: 210px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="film"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, frameErrors, safeCapture, until, wait } from './test-touch.js';
+import { FILMS } from '../src/story/shots.js';
+import { END as LOGO_END } from '../games/lms/logo.js';
+import { CONCERT, CONCERT_BEAT } from '../src/story/concert/shots.js';
+import N from '../src/story/concert/notes.js';
+import { bar, clapAt, END, I, M, march, partOf, W1, W2 } from '../src/story/concert/score.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
+const W = () => frame.contentWindow, S = () => W().__cut;
+try {
+  section('the shot list');
+  const from = CONCERT.map((s, i) => CONCERT.slice(0, i).reduce((n, x) => n + x.beats * CONCERT_BEAT, 0)), start = (id) => from[CONCERT.findIndex((s) => s.id === id)], beats = [...I, ...W1, ...W2, ...Array.from({ length: 120 }, (_, i) => march(i))];
+  check('every shot has a length', CONCERT.every((s) => s.beats > 0.5), CONCERT.map((s) => s.beats.toFixed(1)).join(' '));
+  { const off = CONCERT.map((s, i) => [s.id, from[i]]).filter(([id, a]) => ((a > M.intro + 0.1 && a < M.stop - 0.1) || (a > M.go + 0.1 && a < M.last) || (a > M.march && a < M.mend)) && !beats.some((b) => Math.abs(b - a) < 0.02)); check('while the music plays, every cut lies on a beat', !off.length, off.join(' ')); }
+  check('the one note falls into its own shot, the waltz comes back with a cut', start('ding') < M.ding && start('wave') > M.ding && Math.abs(start('go') - M.go) < 0.02);
+  check('the logo has time to stand still', CONCERT.at(-1).logo && CONCERT.at(-1).beats * CONCERT_BEAT + 0.6 > LOGO_END + 1 - 1.5, `${CONCERT.at(-1).beats}`);
+  { const a = new Audio('../media/films/concert.mp3'); a.preload = 'metadata'; await until(() => a.duration > 0 || a.error, 15000); check('its sound is as long as the picture', Math.abs(a.duration - END) < 0.5, `${a.duration} s, ${END} s`); }
+
+  section('who plays what');
+  { const bad = []; for (const part of Object.keys(N.notes)) for (let x = 0; x < END; x += 0.37) { const [p, up] = partOf(part, x); if (!(p >= 0 && p <= 1 && up >= 0 && up <= 1)) bad.push(`${part} ${x.toFixed(1)}`); } check('every section has a place for its hands at every second', !bad.length, bad.slice(0, 5).join()); }
+  { const moved = (part, a, b) => { let n = 0, last = partOf(part, a)[0]; for (let x = a; x < b; x += 0.05) { const p = partOf(part, x)[0]; n += Math.abs(p - last); last = p; } return n; }, w = W2[9]; check('bows move in the waltz', moved('violin1', w, w + 5) > 1.5, moved('violin1', w, w + 5).toFixed(2)); check('and are still when all wait for Ivan', ['violin1', 'cello', 'bass'].every((p) => moved(p, M.stop + 2.5, M.ding - 0.3) < 0.2), ['violin1', 'cello', 'bass'].map((p) => moved(p, M.stop + 2.5, M.ding - 0.3).toFixed(2)).join()); }
+  check('hands meet on the beat of the march, and are apart between', [8, 9, 20].every((b) => { const a = march(b); return a < M.soft || (clapAt(a)[0] > 0.95 && clapAt((a + march(b + 1)) / 2)[0] < 0.75); })); check('nobody claps into the silence', clapAt(M.ding - 0.5)[1] === 0);
+  check('three beats in the waltz, two in the march', bar(W1[7]).beats === 3 && bar(march(9)).beats === 2);
+
+  section('the film');
+  frame.src = '../games/film.html?px=0.3&film=concert&mute=1&still=1&light=1'; await until(() => S(), 20000); check('it loads', await until(() => S().ready || S().error, 280000) && !S().error, S().error); safeCapture(W());
+  const film = S(), P = film.intro.people, cam = film.stage.cam, v = cam.position.clone(), on = (who, bone = 'Head') => { v.set(...P.spot(who, bone)).project(cam); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1 && P.who[who].home.visible; };
+  const go = async (id, k = 0.5, n = 0) => { const s = film.cut.shots.filter((x) => x.id === id)[n]; film.paint(s.from + s.secs * k, 0.05); await wait(0); return s; };
+  check('no dance keys here: nobody takes over', !film.cut.shots.some((s) => s.play) && W().document.getElementById('hud').hidden);
+  for (const [id, who] of [['baton', 'femme-fatale'], ['horn', 'polar-bear'], ['concertmaster', 'delinda'], ['harp', 'future'], ['snare', 'doge'], ['eyes', 'warrior'], ['rings', 'warrior'], ['clapping', 'femme-fatale']]) { await go(id); check(`${id}: ${who} is in the picture`, on(who)); }
+  { await go('crew'); const ids = ['femme-fatale', 'warrior', 'delinda', 'future', 'polar-bear', 'doge'], near = []; for (const [i, a] of ids.entries()) for (const b of ids.slice(i + 1)) { const p = P.spot(a, 'Hip'), q = P.spot(b, 'Hip'); if (Math.hypot(p[0] - q[0], p[2] - q[2]) < 4) near.push(`${a} ${b}`); } check('nobody stands in another', !near.length, near.join()); }
+  { const s = await go('waits', 0.5), [[a, id, text]] = s.lines; check('Ivan says why he is here, with a voice, before the cut', id === 'warrior' && film.voices[text] && a + film.voices[text].dur < s.secs, `${film.voices[text]?.dur}`); }
+  { const s = film.cut.shots.find((x) => x.id === 'ding'), hands = (x) => { film.paint(x, 0.05); const l = P.spot('warrior', 'L_Hand'), r = P.spot('warrior', 'R_Hand'); return Math.hypot(...l.map((q, i) => q - r[i])); }, far = hands(M.ding - 0.28), hit = hands(M.ding); check('Ivan\'s hand comes to the triangle when the music has the note', hit < far - 0.3 && M.ding > s.from, `${far.toFixed(2)} to ${hit.toFixed(2)}`); check('with his head up, the hand over his shoulder', P.spot('warrior', 'L_Hand')[1] > P.spot('warrior', 'L_Upperarm')[1] || P.spot('warrior', 'R_Hand')[1] > P.spot('warrior', 'R_Upperarm')[1]); }
+  { const faces = []; for (const id of ['silence', 'eyes']) { const s = film.cut.shots.find((x) => x.id === id); faces.push(film.intro.party.chapters[id].at(s.secs * 0.97, s.from + s.secs * 0.97).folk.find((f) => f.id === 'warrior').face.eyeClose ?? 0); } check('Ivan opens his eyes before it', faces[0] > 0.9 && faces[1] < 0.1, faces.join()); }
+  { let n = 0; await go('hall'); film.stage.scene?.traverseVisible?.((o) => { if (o.isMesh && o.geometry.instanceCount < 1e6) n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * o.geometry.instanceCount; }); check('orchestra and guests cost less than 1.5 million triangles', n < 1.5e6, Math.round(n)); }
+  for (let i = 0; i < film.cut.shots.length; i++) { const s = film.cut.shots[i]; film.paint(s.from + s.secs * 0.4, 0.05); await wait(0); } check('every shot can be drawn, one after the other', true);
+  check('no errors', !frameErrors(frame).length, frameErrors(frame).join(' | '));
+} catch (e) { check('no exception', false, e.stack ?? e); }
+frame.src = 'about:blank'; t.done();
+</script>

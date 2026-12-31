@@ -35,7 +35,7 @@ html.studio .vw-top, html.studio #shelf { display: none; } html:not(.studio) #ro
   <div class="vw-stage"><div id="shelf"></div><div id="room"><div id="wait"><button class="pt-btn game" id="load" type="button">Open the film</button></div></div></div>
 </div>
 <script type="module">
-// ?in=studio: the studio's Films tool (games/studio/film.js)   &film=opening|pirates|battle|newyear   ?px=<n> pixels fixed and ?mute=1 go on to the film   Tests read window.__films.
+// ?in=studio: the studio's Films tool (games/studio/film.js)   &film=opening|pirates|battle|newyear|concert   ?px=<n> pixels fixed and ?mute=1 go on to the film   Tests read window.__films.
 import '../ui/viewer.js';
 import { FILMS } from '../src/story/shots.js';
 import { clock, isFilm, lengthOf } from '../src/story/film-file.js';
@@ -45,7 +45,7 @@ import { createDoor } from './lms/brawl-door.js';
 import { toolApp } from './game-app.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), KEEP = 'pointella.films.light', page = document.querySelector('.vw'), studio = q.get('in') === 'studio', more = Object.fromEntries(['px', 'mute', 'warm'].filter((k) => q.has(k)).map((k) => [k, q.get(k)]));
-const SHELF = [{ id: 'newyear' }, { id: 'newyear', dance: true, title: 'Dance as Ivan', about: 'You steer him at the New Year party: walk, tap a dance, stay on the beat' }, { id: 'opening' }, { id: 'battle' }, { id: 'pirates' }];
+const SHELF = [{ id: 'newyear' }, { id: 'newyear', dance: true, title: 'Dance as Ivan', about: 'You steer him at the New Year party: walk, tap a dance, stay on the beat' }, { id: 'concert' }, { id: 'opening' }, { id: 'battle' }, { id: 'pirates' }];
 const kept = recall(KEEP), S = window.__films = { light: kept ? kept.on : matchMedia('(pointer: coarse)').matches, asApp: () => { S.app = toolApp(); return S.app; }, ready: false, get door() { return door; } };
 const poster = (f) => `../thumbs/films/${f.dance ? 'dance' : f.id}.webp`, size = (id) => `${S.light && FILMS[id].lightMb || FILMS[id].mb} MB the first time`;
 const urlOf = (id, how) => `film.html?${new URLSearchParams({ in: 'films', film: id, light: S.light ? '1' : '0', ...how, ...more })}`;

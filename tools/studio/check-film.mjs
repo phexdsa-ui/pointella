@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { FILMS } from '../../src/story/shots.js';
 import { MARKS, checkFilm, clock, isFilm, readFilm, shotsOf } from '../../src/story/film-file.js';
 
-const [path, film] = process.argv.slice(2), stop = (text) => { console.error(text); process.exit(2); }, LIST = (id) => (id === 'newyear' ? 'NEWYEAR in src/story/party/shots.js' : `${{ opening: 'SHOTS', pirates: 'PIRATES', battle: 'BATTLE' }[id]} in src/story/shots.js`), say = (s) => `${s.n}  ${clock(s.from)}, ${s.secs.toFixed(1)} s  ${s.title} (${s.is})${s.says.map((t) => `  "${t}"`).join('')}`;
+const [path, film] = process.argv.slice(2), stop = (text) => { console.error(text); process.exit(2); }, LIST = (id) => ({ newyear: 'NEWYEAR in src/story/party/shots.js', concert: 'CONCERT in src/story/concert/shots.js' }[id] ?? `${{ opening: 'SHOTS', pirates: 'PIRATES', battle: 'BATTLE' }[id]} in src/story/shots.js`), say = (s) => `${s.n}  ${clock(s.from)}, ${s.secs.toFixed(1)} s  ${s.title} (${s.is})${s.says.map((t) => `  "${t}"`).join('')}`;
 if (!path) stop('Which file? node tools/studio/check-film.mjs <file.json>, or --brief <film>');
 if (path === '--brief') {
   if (!isFilm(film)) stop(`Which film? ${Object.keys(FILMS).join(', ')}`);

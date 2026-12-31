@@ -8,7 +8,7 @@ const LIST = [
   [w1(0), 'cellos'], [w1(4), 'leads'], [w1(8), 'whales'], [w1(12), 'concertmaster'], [w1(15), 'over'], [w1(18), 'still'], [w1(21), 'harp'], [w1(23), 'swell'],
   [M.stop, 'silence'], [M.stop + 2.1, 'eyes'], [M.stop + 4.2, 'brow'], [M.stop + 5.4, 'lifts'], [M.ding - 1.1, 'ding'], [M.ding + 0.62, 'wave'], [M.bell - 0.05, 'bell'],
   [M.go, 'go'], [w2(3), 'outside'], [w2(6), 'proud'], [w2(9), 'storm'], [w2(12), 'brass'], [w2(15), 'tutti'], [w2(18), 'finish'], [M.last + 0.9, 'thanks'],
-  [M.march, 'snare'], [m(2), 'fanfare'], [m(4), 'clapping'], [m(6), 'guests'], [m(8), 'winds'], [m(10), 'hall'], [m(12), 'rings'], [m(14), 'together'], [m(16), 'crew'], [m(18), 'last'], [M.mend + 2.4, 'home', { title: ['Happy New Year', '2027'], gold: true, close: 0.8 }],
+  [M.march, 'snare'], [m(2), 'fanfare'], [m(4), 'clapping'], [m(6), 'guests'], [m(8), 'winds'], [m(10), 'hall'], [m(12), 'rings'], [m(14), 'together'], [m(16), 'crew'], [m(18), 'last'], [M.mend + 2.4, 'home', { title: ['Happy New Year', '2027'], gold: true, high: true, close: 0.8 }],
   [END - 8, null, { black: true, logo: true }],
 ];
 export const CONCERT_BEAT = 1;
