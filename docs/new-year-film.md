@@ -34,6 +34,7 @@ Who is where, what they dance, and that Ivan is the grumpy one are choices made 
 | `player.js` | the end: the dancer a player steers, and the hand that plays him in the film |
 
 - **Everything follows from the film's time**; only cloth is worked out step by step, and gets a moment to settle after a jump. Ivan's hair is far firmer here than on the Characters page (`party.js`; Phex: "hairs need fixing"): softer, it slid round his neck, jumped to the other side and frayed where he turned his head.
+- **Confetti** shrinks away within 9 units of the camera (`createConfetti`): a piece right before the lens hid a face.
 - **On the ramp** each foot stands on the ground under it and tips with the slope, the body as high as the lower foot needs it (`tread`, for whoever has `ground` in a scene; Phex: "feet are sinking too deep in the floor"): with one height for the whole body they stood up to 1.8 units in it.
 - **Guests**: only who can be in the picture is drawn, whole when nearer than 40 units, else with a sixth of the triangles; in the floor's mirror always so. `gap: [x, z, r]` in a scene or shot keeps a circle free of them.
 - **No strobe**: light swells on the beat, twice a second at most, so that nobody's eyes or health suffer.
