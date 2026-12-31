@@ -11,7 +11,7 @@ more". Phex picked "One attraction each" and said "go" to the plan's other sugge
 | **Market** | Amber, Lilac | [Relic dealer](../relic.md) | Ivan | The Lucky Coin, The Crate, Rubber Duck |
 | **Stadium** | Lilac, Mint | [the dice table](../dice-table.md) | Vesper | The Big Die, Disco Ball, The Doughnut |
 
-*The names, looks, icons and what stands where are choices made while building: Phex picks from pictures.* All of it is one list, `FAIRS` in
+Phex saw the names, hosts and looks in pictures on 2026-12-31: "fine". All of it is one list, `FAIRS` in
 `games/lms/fairs.js`.
 
 ## Rules

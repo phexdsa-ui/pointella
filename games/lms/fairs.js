@@ -12,7 +12,7 @@
 import { t as txt } from '../../ui/text.js';
 
 export const FAIR = Object.freeze({ each: 8, r: 0.92, size: 0.095, gap: 0.045 });   // (choice)
-// Names, hosts and what stands where are choices; "One attraction each" is Phex's.
+// "One attraction each" is Phex's; names, hosts and looks: Phex, "fine".
 export const FAIRS = Object.freeze([
   { id: 'arena', name: txt('Arena'), about: txt('Fights for fun'), icon: 'punch', host: 'polar-bear', says: txt('Gloves on, friend. Nobody gets hurt for long.'),
     games: [{ id: 'brawl', name: txt('Brawl'), icon: 'punch' }],
