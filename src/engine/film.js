@@ -22,13 +22,15 @@ const TAPS = 28, STEPS = 6; // points in a disc of blur; how often the glow is h
 export const FILM = { focus: 10, reach: 14, blur: 0.012, glow: 0.12, from: 1, light: 1, tint: [1, 1, 1], pale: 0, dark: 0.35, grain: 0.035, shade: [0, 0, 0] };
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-const HALF = `uniform sampler2D tPic; uniform highp sampler2D tDepth; uniform vec2 uPixel, uEye; uniform float uFocus, uReach; varying vec2 vUv;
+// light that is no number (a shader that divided by nothing, one pixel in one frame): spread by the glow it would black out half the picture
+const BROKEN = 'bool broken(vec3 c) { return isnan(c.r) || isnan(c.g) || isnan(c.b); }';
+const HALF = `${BROKEN} uniform sampler2D tPic; uniform highp sampler2D tDepth; uniform vec2 uPixel, uEye; uniform float uFocus, uReach; varying vec2 vUv;
   float soft(vec2 at) { float d = texture2D(tDepth, at).x, z = uEye.x * uEye.y / (uEye.y - d * (uEye.y - uEye.x)); return smoothstep(uFocus, uFocus + uReach, z); }
   void main() { // four pixels into one, each with how soft it is to be; a very bright one counts less, so it does not flash
     vec3 sum = vec3(0.0); float all = 0.0, least = 1.0;
     for (int i = 0; i < 4; i++) { vec2 at = vUv + uPixel * (vec2(float(i % 2), float(i / 2)) - 0.5);
-      vec3 c = min(texture2D(tPic, at).rgb, vec3(40.0)); float k = 1.0 / (1.0 + max(c.r, max(c.g, c.b))); sum += c * k; all += k; least = min(least, soft(at)); }
-    gl_FragColor = vec4(sum / all, least); }`;
+      vec3 c = texture2D(tPic, at).rgb; least = min(least, soft(at)); if (broken(c)) continue; c = clamp(c, 0.0, 40.0); float k = 1.0 / (1.0 + max(c.r, max(c.g, c.b))); sum += c * k; all += k; }
+    gl_FragColor = vec4(sum / max(all, 1e-4), least); }`;
 const DISC = `uniform sampler2D tPic; uniform vec2 uRound; varying vec2 vUv;
   void main() { // points on a sunflower's spiral; one that is sharper than it lies far takes no part, so nobody's outline smears into what is behind
     vec4 mid = texture2D(tPic, vUv); vec3 sum = mid.rgb; float all = 1.0;
@@ -46,12 +48,12 @@ const UP = `uniform sampler2D tPic; uniform vec2 uPixel; uniform float uPart; va
   void main() { vec3 c = texture2D(tPic, vUv).rgb * 4.0;
     for (int i = 0; i < 4; i++) { vec2 d = vec2(float(i % 2), float(i / 2)) * 2.0 - 1.0; c += texture2D(tPic, vUv + uPixel * d).rgb; c += texture2D(tPic, vUv + uPixel * (i < 2 ? vec2(d.x, 0.0) : vec2(0.0, d.x))).rgb * 2.0; }
     gl_FragColor = vec4(c / 16.0 * uPart, 1.0); }`;
-const DEVELOP = `uniform sampler2D tPic, tSoft, tGlow; uniform float uGlow, uLight, uDark, uWide, uOn; uniform vec3 uShade, uTint; uniform float uPale; varying vec2 vUv;
+const DEVELOP = `${BROKEN} uniform sampler2D tPic, tSoft, tGlow; uniform float uGlow, uLight, uDark, uWide, uOn; uniform vec3 uShade, uTint; uniform float uPale; varying vec2 vUv;
   vec3 aces(vec3 v) { v = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * v;
     v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
     return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * v, 0.0, 1.0); }
   void main() {
-    vec3 c = texture2D(tPic, vUv).rgb;
+    vec3 c = texture2D(tPic, vUv).rgb; if (broken(c)) c = uOn > 0.5 ? texture2D(tSoft, vUv).rgb : vec3(0.0); c = min(c, vec3(1000.0));
     if (uOn > 0.5) { vec4 s = texture2D(tSoft, vUv); c = mix(c, s.rgb, smoothstep(0.02, 0.2, s.a)); c += texture2D(tGlow, vUv).rgb * uGlow; }
     if (uOn > 0.5) { vec2 q = (vUv - 0.5) * vec2(min(1.0, uWide), 1.0); c *= 1.0 - uDark * smoothstep(0.1, 0.75, length(q) * 1.25); c += uShade; }
     c = aces(c * uTint * uLight / 0.6); float v = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, vec3(v) * mix(vec3(1.0), uTint, 0.5), uPale * smoothstep(0.02, 0.6, v)); c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
