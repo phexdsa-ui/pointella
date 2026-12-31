@@ -175,10 +175,15 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
 - Together, eight heavy shots on a phone's setting: 15.0 to 10.8 ms of processor a picture in a headless browser (2026-12-31). A phone is slower by itself, and a quicker picture also needs fewer steps of cloth.
 - **Cloth keeps to five small steps a picture.** The film took 90: it told `fit()` a character's size in every picture, and that hung the cloth anew each time (78 ms instead of 8).
   `fit()` now does nothing when nothing changed.
+- **A bone's turn is written once, and without its angles.** three.js works out `.rotation` (three angles) each time a `.quaternion` changes, and a cloth point's bone was turned four times a picture. The turn is worked out beside the bone, and
+  `turnsOnly(bones)` (`src/engine/once.js`) stops the angles for a skeleton nobody asks for them. A seventh less for cloth, to the last digit the same.
 - **A late picture must not make the next one late.** The film ran the cloth up for over a second after every jump, the sound went on meanwhile, so it jumped again, for ever. Played live there is no run-up (`party.quick`).
 - **A cut costs nothing.** Phex: "there are massive FPS losses at scene changes". Cloth that comes to a new place hangs anew, up to 90 small steps for each dressed character in one picture. Every shot is now drawn once before the film
   starts (`party.warm`), how the cloth hangs there is kept (`keep()` in `src/chars/swing.js`), and at the cut it is put there without a step (`rest(kept)`): 62 to 4 ms a cut in a headless browser.
-- **Further away, cloth takes turns**: whoever stands nearer than 17 units, and Ivan, swings in every picture, of the others one a picture (`later` in `party.js`). Only live.
+- **Further away, cloth takes turns**: whoever stands nearer than 17 units, and Ivan, swings in every picture, of the others one a picture (`later` in `party.js`). Whoever is smaller
+  than a fifth of the picture (`TINY`), Ivan too, takes turns and swings at half the speed, which is half the small steps: in the wide shots with the fireworks cloth was still half of the processor's work. A choice made while building. Only live.
+- **On Phex's phone** (2026-12-31, before the last two): 33 to 80 pictures a second instead of 21, sharpness 1.6 to 2.0 instead of 0.8, the processor still the limit (11 to 27 ms). Next would be the cloth in a worker of its own.
+- **A shader's `pow` never gets less than nothing**: `pow(1.0 - v, ...)` at an edge, where v can come out a hair over 1, is no number on some graphics cards, and bloom makes a black and white dotted line of it (a laser sheet's far edge). Write `pow(max(0.0, 1.0 - v), ...)`.
 - **Further away, fewer triangles** (`src/engine/coarser.js`): `addSteps(mesh, [0.045, 0.09])` joins up a model's corners anew at load, for two coarser ways to draw it, without another file. The coarser one is taken when its
   cells are about a dot of the screen wide; shadows and the floor's mirror always take the coarsest. Smaller triangles nobody sees, they only glitter.
 - **Measured wrong, twice**: a page that waits for a test (`?still=1`) takes another way than one that plays, and an average over a shot says nothing about its first picture. Measure what plays, and each cut by itself.
