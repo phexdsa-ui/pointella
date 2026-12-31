@@ -114,6 +114,8 @@ Nyx (punk woman, sharp and sarcastic), Vesper (femme fatale, sultry contralto, F
 defiant edge, written from Phex's story: "she is a princess and psionic. rebelic daughter of the leader of an
 elite human faction").
 
+Future (2026-12-31): clear, warm and calm, with a quiet strength that can turn firm, a light British accent.
+
 The four space raiders (2026-12-24, [characters.md](characters.md)), each with a rasp for the undead: Grimm (very low, hollow, slow and dry,
 Scandinavian), Echo (cool, breathy and quick, American), Viktor (thin, hoarse and mocking, Russian), Rivet (deep, cracked and
 blunt, Northern English).

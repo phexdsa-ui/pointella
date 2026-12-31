@@ -38,6 +38,11 @@ try {
     const hard = step(0), soft = step(0.9); check('blended weights have no step between neighbours', hard[0] === 1 && soft[0] < 0.15, `largest step ${soft[0].toFixed(2)}, with the nearest only ${hard[0].toFixed(2)}`);
     check('and each end still goes with its own bone', soft[1] < 0.05 && soft[2] > 0.95, soft.map((x) => x.toFixed(2)).join(' '));
   }
+  { // two thighs a hair's breadth apart, each on its own bone: a fine point on one takes nothing of the other (Future: a flap of her inner thigh stayed with the wrong leg)
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.05, 0, 0, 0, 1, 0, 0.05, 1, 0], 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute([1, 0, 0, -1, 0, 0, 1, 0, 0, -1, 0, 0], 3)); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], 4)); G.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4));
+    const a = new THREE.Bone(), b = new THREE.Bone(), mesh = new THREE.SkinnedMesh(G, new THREE.MeshBasicMaterial()); a.add(b); mesh.add(a); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton([a, b]));
+    const { index, weight } = bindToSkin(mesh, Float32Array.of(0.01, 0.1, 0), Float32Array.of(1, 0, 0), 0.4); let other = 0; for (let k = 0; k < 4; k++) if (index[k] === 1) other += weight[k];
+    check('skin takes nothing of skin that faces it: one thigh does not hold the other', other < 0.01, other.toFixed(2)); }
   section('a part over another one');
   { // two rows of threads behind a hip, the outer one 0.3 further back; wind from behind blows the light outer one into the inner one
     const blown = (over) => {

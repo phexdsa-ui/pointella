@@ -30,6 +30,15 @@ export async function checkCharacter(t, id) {
   const names = new Set(mesh.skeleton.bones.map((b) => b.name));
   check(`its skeleton has the bones the moves use (${mesh.skeleton.bones.length} bones)`, BONES.every((n) => names.has(n)), BONES.filter((n) => !names.has(n)).join(' '));
   t.note(`${res.shape}: ${Math.round(tris)} triangles`);
+  { let bare = 0; rigged.traverse((o) => { if (o.isMesh && !o.geometry.attributes.normal) bare++; }); check(`${res.rigged} has normals (without them the talking frame's Model view is black)`, !bare); }
+  if (f.worn) await worn(f.worn, names, '');
+  // her other looks: each with its own body and skeleton, and pieces that hang on it
+  for (const look of Object.keys(RIGGED[id].looks ?? {})) { const l = filesOf(id, undefined, look), get = async (p) => { try { return await loadGlb(p); } catch (e) { return null; } }, own = await get(l.rigged), body = await get(l.texture); let m = null, n = 0;
+    own?.traverse((o) => { if (o.isSkinnedMesh && !m) m = o; }); body?.traverse((o) => { if (o.isMesh) n++; });
+    check(`look ${look}: its body and its skeleton load`, !!m && n > 0 && BONES.every((b) => m.skeleton.bones.some((x) => x.name === b))); if (m && l.worn) await worn(l.worn, new Set(m.skeleton.bones.map((b) => b.name)), `look ${look}: `); }
+  // a piece hangs on her bones, on its own points, or on those of another piece she wears with it (Future's pleats: one edge goes with the skirt's cloth)
+  async function worn(urls, bones, what) { const all = await Promise.all(urls.map((u) => loadGlb(u).then((s) => s.userData ?? {}, () => ({})))), own = all.flatMap((D) => D.swing ? [`${D.swing.name}_`] : []);
+    all.forEach((D, i) => check(`${what}${base(urls[i])} loads, with the bones it hangs on`, !!D.swing && D.bones?.length > 0 && D.bones.every((n) => bones.has(n) || own.some((p) => n.startsWith(p))), D.bones?.join(' '))); }
 
   section(`${res.name}: placed`);
   const G = place(shape), R = place(rigged), box = new THREE.Box3().setFromObject(G), size = box.getSize(new THREE.Vector3());

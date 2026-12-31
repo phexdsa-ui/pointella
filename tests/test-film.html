@@ -22,6 +22,7 @@
 <script type="module">
 import { drag, createChecks, tap, until, wait, frameErrors, safeCapture, keepStorage } from './test-touch.js';
 import { FILMS, BEAT } from '../src/story/shots.js';
+import { notNeeded } from '../src/story/film-needs.js';
 import { hasVoice, voiceUrl, VOICES } from '../src/chars/voice.js';
 import { createStoryDoor, storyKey, ALWAYS_KEY } from '../games/lms/story-door.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage(), visited = sessionStorage.getItem('lms.film.visit');
@@ -71,7 +72,7 @@ try {
     const files = () => W().performance.getEntriesByType('resource').filter((r) => /\.(glb|bin|mp3|ogg)$/.test(new URL(r.name).pathname)); check('nothing big is loaded before it', files().length === 0, files().map((r) => r.name).join());
     W().performance.setResourceTimingBufferSize(2000); await tap(el('play'), { win: W() }); check('it loads and plays', await until(() => S().playing || S().error, 200000) && !S().error && el('card').hidden, S().error);
     W().performance.getEntriesByType('resource').forEach((r) => { const m = r.name.match(/examples\/jsm\/([^/]+)\/(\w+)/); if (m) addons.add(`${m[1]} ${m[2]}`); }); const names = W().performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin); names.forEach((u) => asked.add(u.pathname.slice(new URL('..', location.href).pathname.length)));
-    const mb = W().performance.getEntriesByType('resource').reduce((n, r) => n + (new URL(r.name).origin === location.origin ? r.decodedBodySize : 0), 0) / 1e6 + (await (await fetch(`../media/films/${name}.mp3`)).blob()).size / 1e6; asked.add(`media/films/${name}.mp3`); check('about as big as it says', mb < F.mb + 4 && mb > F.mb * 0.6, `${mb.toFixed(1)} MB, says ${F.mb}`);
+    const mb = W().performance.getEntriesByType('resource').reduce((n, r) => n + (new URL(r.name).origin === location.origin ? r.decodedBodySize : 0), 0) / 1e6 + (await (await fetch(`../media/films/${name}.mp3`)).blob()).size / 1e6; asked.add(`media/films/${name}.mp3`); { const m = notNeeded([...asked]); check('the Films app packs all it asks for', !m.length, m.join()); } check('about as big as it says', mb < F.mb + 4 && mb > F.mb * 0.6, `${mb.toFixed(1)} MB, says ${F.mb}`);
     await until(() => S().frames > 2, 20000); await tap(el('wide'), { win: W() }); check('a tap shows the keys', el('keys').classList.contains('on')); await tap(el('pause'), { win: W() }); { const was = S().t; await wait(300); check('Pause holds it', !S().playing && S().t === was && was > 0); }
 
     { // looking around: a drag turns the camera, on pause too; when the film plays on it glides back

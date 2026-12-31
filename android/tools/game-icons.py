@@ -3,7 +3,7 @@
 # All in dots on the night ground, like Pointella's own: Brawl a fist that hits, Racer a dart flying through its gates,
 # Relic Dealer an old amphora with a crack that glows. The tools stand in a ring of dots with a bright grip on it, like the dial
 # a thing in hand has in a workshop (ui/workshop.js): a ship, a dressed figure, a galaxy, a star system, a captain's chair,
-# two people talking, a face with its points, lips. And Pointella Assets (android/store): a stack of three rounds.
+# two people talking, a face with its points, lips, a piece of film. And Pointella Assets (android/store): a stack of three rounds.
 import math, os, sys
 from PIL import Image, ImageDraw
 root = sys.argv[1]
@@ -234,9 +234,19 @@ def lips(p):
         return mix(ROSE, WHITE, 0.45 if 0.07 < y < 0.11 and a < 0.12 else 0.0) if y > 0 else mix(ROSE, LILAC, 0.35)
     p.fill(mouth, 0.0315, 0.0138)
 
+def films(p):
+    dial(p, col=AMBER)
+    def strip(x, y):                         # a piece of film with a play sign in it
+        a, b = abs(x), abs(y)
+        if a > 0.29 or b > 0.2: return None
+        if b > 0.135: return WHITE if round((x + 0.29) / 0.033) % 3 == 1 and b < 0.185 else mix(BLUE, NIGHT, 0.35)
+        if -0.085 <= x <= 0.12 and b <= 0.115 * (0.12 - x) / 0.205: return AMBER if x > -0.05 else mix(AMBER, WHITE, 0.45)
+        return mix(SKY, BLUE, 0.35 + a * 2)
+    p.fill(strip, 0.033, 0.0143)
+
 dens = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 for game, draw in (('brawl', brawl), ('race', race), ('relic', relic), ('ship', ship), ('character', character), ('galaxy', galaxy), ('system', system),
-        ('interior', interior), ('scene', scene), ('face', face), ('lips', lips), ('../../store/src/main', store)):
+        ('interior', interior), ('scene', scene), ('face', face), ('lips', lips), ('films', films), ('../../store/src/main', store)):
     for name, m in dens.items():
         at = os.path.join(root, game, 'res', 'mipmap-' + name); os.makedirs(at, exist_ok=True)
         for file, size, disc in (('ic_launcher.png', 48, True), ('ic_launcher_foreground.png', 108, False)):

@@ -14,12 +14,15 @@
   iframe { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
 </style>
 <pre id="out">running…</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
+import { Vector3 } from 'three';
 import { mine } from './parts.js';
 import { createChecks, wait, until, safeCapture, tap, keepStorage } from './test-touch.js';
 import { CREW_STORIES, TELLERS } from '../src/story/crew-stories.js';
 import { cleanTales, mergeTales, contactToday, talkedTo, waiting, levelOf, dayOf } from '../games/lms/tales.js';
 import { TALES_KEY } from '../games/lms/crew-view.js';
+import { createCallers } from '../src/station/callers.js';
 import { hasVoice, voiceUrl } from '../src/chars/voice.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), J = JSON.stringify;
@@ -77,6 +80,10 @@ try {
   await until(() => L.insideDoor.frame?.contentWindow?.__interior?.ready, 60000); const R = L.insideDoor.frame.contentWindow, bubble = () => R.document.querySelector(`#callers [data-who="${FIRST}"]`);
   check('who waits comes aboard first, also when their chair is not there yet', (await until(() => R.__interior.station.people.list.length, 60000), R.__interior.station.people.list[0].id === FIRST && R.__interior.level === 1));
   await until(() => shown(bubble()), 40000); check('a bubble over the one who waits, with words for a screen reader', shown(bubble()) && bubble().getAttribute('aria-label') === 'Talk to Ivan', bubble()?.outerHTML);
+  { // no room above or below a name on a low screen: to the side (it stayed on the name)
+    const host = document.createElement('div'); document.body.append(host); const F = { left: 8, top: 64, right: 632, bottom: 200 }, at = (names, P = [400, 140]) => { const B = createCallers({ host, people: { list: [{ id: 'a', ground: 0, group: { visible: true, position: new Vector3() } }] }, toScreen: () => ({ x: P[0], y: P[1], seen: true }), free: () => F, taken: () => names }); B.set([{ id: 'a', label: 'A' }]); B.place(); const [x, y] = host.lastChild.firstChild.style.transform.match(/-?\d+/g).map(Number); host.lastChild.remove(); return { x, y, on: names.some((r) => x < r.x + r.w && x + 48 > r.x && y < r.y + r.h && y + 48 > r.y), inside: x >= F.left && x + 48 <= F.right && y >= F.top && y + 48 <= F.bottom }; };
+    const low = [{ x: 330, y: 80, w: 120, h: 90 }], side = at(low), alone = at([]), up = at([{ x: 330, y: 125, w: 120, h: 30 }]), two = at([...low, { x: 452, y: 64, w: 60, h: 136 }]); host.remove();
+    check('a name with no room above or below it: the bubble steps to its nearest side', !side.on && side.inside && side.x > 450 && side.x < 460, J(side)); check('…to the other side when that one is taken', !two.on && two.inside && two.x < 330, J(two)); check('…and stays over the head when nothing is in the way, or goes up when there is room', alone.x === 376 && alone.y === 92 && up.x === 376 && !up.on && up.y < 92, J([alone, up])); }
   for (const [W, H] of [[360, 640], [412, 800], [640, 360]]) { fr.style.width = `${W}px`; fr.style.height = `${H}px`; await wait(700); await until(() => R.__interior.resting() && shown(bubble()), 15000); const b = bubble().getBoundingClientRect(), over = [...R.document.querySelectorAll('#tags button, #head button, #bar button, #ways button, #deck')].filter((x) => shown(x)).filter((x) => { const r = x.getBoundingClientRect(); return b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom; });
     check(`${W} by ${H}: the bubble is big enough, on the screen, on no name and no key`, shown(bubble()) && b.width >= 44 && b.height >= 44 && b.left >= 0 && b.top >= 0 && b.right <= W && b.bottom <= H && !over.length, J([b.left, b.top, over.map((x) => x.id || x.dataset.room)])); }
   fr.style.width = fr.style.height = ''; await wait(700); await until(() => shown(bubble()), 15000); await tap(bubble());

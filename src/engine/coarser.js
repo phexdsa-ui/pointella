@@ -6,6 +6,7 @@
 //     S.parts       [{ start, count }]: whole, then one for each cell
 //     S.pick(n)     from here on it is drawn so (0: whole)        S.now
 //     S.shadow = n  its shadow is drawn from that one, or a coarser one
+//   thin(mesh, cell)           it keeps only the coarser one, before it is drawn for the first time: a phone that never gets the whole model
 //   stepFor(cells, dots)       which one will do when a unit of the world is `dots` dots of the screen wide
 import * as THREE from 'three';
 
@@ -33,3 +34,10 @@ export function addSteps(mesh, cells) {
   const S = mesh.userData.steps = { cells, parts, now: 0, shadow: 0, pick(k) { S.now = k; geo.setDrawRange(parts[k].start, parts[k].count); } }; S.pick(0);
   mesh.onBeforeShadow = () => { const p = parts[Math.max(S.now, S.shadow)]; geo.setDrawRange(p.start, p.count); }; mesh.onAfterShadow = () => S.pick(S.now); return S;
 }
+
+export function thin(mesh, cell) {
+  mesh.updateWorldMatrix(true, false); const old = mesh.geometry, L = joined(old, cell / mesh.matrixWorld.getMaxScaleOnAxis()), geo = new THREE.BufferGeometry();
+  for (const [name, A] of Object.entries(old.attributes)) { const w = A.itemSize, from = name.startsWith('uv') ? L.own : L.place, raw = A.isInterleavedBufferAttribute ? A.data.array : A.array, B = new THREE.BufferAttribute(new raw.constructor(from.length * w), w, A.normalized), at = (i, k) => (A.isInterleavedBufferAttribute ? raw[i * A.data.stride + A.offset + k] : raw[i * w + k]); let o = 0; for (const i of from) for (let k = 0; k < w; k++) B.array[o++] = at(i, k); B.gpuType = A.gpuType; geo.setAttribute(name, B); }
+  geo.setIndex(new THREE.BufferAttribute(from16(L.index, L.place.length), 1)); geo.userData = old.userData; mesh.geometry = geo; old.dispose(); return geo;
+}
+const from16 = (index, n) => (n > 65535 ? new Uint32Array(index) : new Uint16Array(index));

@@ -36,6 +36,7 @@ export const VOICES = {
   delinda: { name: 'Delinda', desc: 'Female, about 25, Delinda Sheridan, a rebellious princess with psionic powers, daughter of the leader of an elite human faction. Clear, refined mezzo-soprano, poised and self-assured with a defiant edge, a quiet intensity, soft neutral accent.' },
   'polar-bear': { name: 'Bärchen', desc: 'Male, a huge polar-bear man. Extremely deep, booming bass voice, growly and rumbling like a bear, slow and warm, with a slight German accent.' },
   doge: { name: 'Doge', desc: 'Male, about 30, a Shiba Inu dog man, a gamer who got rich with investments. Light, soft, slightly nasal tenor, warm and innocent, full of wonder, very sure of himself, speaks in short, unhurried phrases, American accent.' },
+  future: { name: 'Future', desc: 'Female, about 30, a woman in white and gold armour. Clear, warm, luminous mezzo-soprano, kind and calm with a quiet strength that can turn firm and commanding, unhurried and precise, with a light, elegant British accent.' },
   // the four space raiders, undead (docs/characters.md)
   grimm: { name: 'Grimm', desc: 'Male, about 50, a huge undead space raider. Very low, hollow, rasping bass voice like gravel in a steel drum, slow and heavy, dry humour, with a slight Scandinavian accent.' },
   echo: { name: 'Echo', desc: 'Female, about 30, an undead space raider scout. Cool, breathy, low mezzo voice with a dry whispery rasp, quiet, quick and precise, American accent.' },

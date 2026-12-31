@@ -72,7 +72,7 @@ Phex (2026-12-28): "so people see it's in game ... can we let them take control 
 two fingers (or the wheel) bring it closer, the arrow keys work too. The film goes on; 1.4 seconds after the last finger the camera glides back to where the
 director had it. On pause it stays as long as the finger wants. How far: a good way round in space, less in the halls, on the deck and the bridge, so nobody
 looks through a wall or the floor. The big hologram turns too. "Drag to look around" stands in the first calm scene, for six seconds, until somebody does.
-A tap still shows the keys. `src/story/look.js`; the lengths and limits are choices.
+A tap still shows the keys. `src/story/look.js`; the lengths and limits are choices. A shot can have a `turn` of its own there (sideways, up or down, nearer), set by eye in the studio's Films tool ([studio.md](studio.md#a-film-in-it)).
 
 ## How it is made
 

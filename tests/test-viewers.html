@@ -123,7 +123,8 @@ try {
   await sizes('characters in dots', boxesApart);
 
   section('story scene');
-  check('it loads', await open('games/scene.html?fs=0&voice=0', () => W().__scene?.ready, 180000)); // ten models: without a graphics card their pictures alone take long to pack
+  check('it loads', await open('games/scene.html?fs=0&voice=0', () => W().__scene?.ready, 300000)); // ten models and two people (with Future more than 180 s on GitHub): without a graphics card their pictures alone take long to pack
+  { const P = Object.values(W().__scene.people), low = P.find((p) => p.who === 'future'); check('only head and shoulders show there: Future comes with her curls and jewels, without belt and skirt', !low || low.worn.join() === 'hair,jewels', P.map((p) => `${p.who} ${p.worn}`).join(' | ')); }
   await sizes('story scene');
   }
 

@@ -23,6 +23,8 @@ the human touch.
   shows: ask the person to press it; what it found is told to you with their next message.
 - A face is points, moods and how far it opens in talk. `node tools/studio/check-face.mjs --brief` prints the form and what each mood is for everyone,
   `node tools/studio/check-face.mjs .studio/piece.json` checks it. Work on the moods; the points are set by eye, change them only when asked.
+- A film's file is what the person saw in it: marks, notes and turned cameras, shot by shot. `node tools/studio/check-film.mjs .studio/piece.json` prints what is left to do and what goes
+  into `src/story/shots.js`, `--brief <film>` its shots. The film itself is code: change it only when asked to, then take away the marks that are done.
 - A galaxy's file holds only what was changed, by numbers. Do not write those by hand: `node tools/studio/check-galaxy.mjs .studio/piece.json --brief
   [region]` shows the systems by name and how an idea is written; put your ideas in a file under `.studio/`, then `--take <that file>` puts them
   into the piece, or `--take <that file> .studio/mock-ups/a.json "<title>"` into a mock-up. The regions are island0 to 3, wild0 to 3, front0 to 3 and core.

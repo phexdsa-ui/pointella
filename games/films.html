@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Films · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* Our films on one shelf (docs/films.md): tap one and it plays, or go straight to the dance. The page is an app too (Pointella Films), and the studio's Films tool. */
+.vw, .vw * { box-sizing: border-box; }
+html .vw { display: flex; } /* also on a phone on its side: there are no controls for a column of their own */
+.vw-top { padding: max(10px, var(--in-t)) max(12px, var(--in-r)) 8px max(12px, var(--in-l)); }
+#head { display: flex; align-items: center; gap: 10px; } #head h1 { flex: 1 1 0; min-width: 0; margin: 0; font: 400 22px/1.1 var(--font-display); }
+#light { flex: none; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 6px 4px 14px; border: 1px solid var(--rim); border-radius: 99px; background: var(--night-700); color: var(--ink); font: 500 14px/1.1 var(--font-text); cursor: pointer; }
+#shelf { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; align-content: start; grid-auto-rows: max-content; padding: 4px max(12px, var(--in-r)) max(16px, var(--in-b)) max(12px, var(--in-l)); }
+.film { position: relative; display: block; width: 100%; aspect-ratio: 2; padding: 0; border: 1px solid var(--rim); border-radius: 18px; overflow: hidden; background: #000; color: #fff; text-align: left; cursor: pointer; }
+.film img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.film div { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 14px 11px; background: linear-gradient(transparent, rgba(5, 7, 15, .92) 62%); }
+.film b { display: block; font: 400 18px/1.15 var(--font-display); } .film small { display: block; margin-top: 4px; font: 500 13px/1.3 var(--font-text); color: #c9d6f2; }
+.film:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; } .film:active { scale: .985; }
+.film.dance { border-color: var(--dot); box-shadow: var(--glow-dot); }
+.game-door { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 8; background: #000; }
+html.in-app:has(#upd:not(.later)) .vw-stage { margin-top: 78px; } /* as an app: the update bubble has its own room under the head */
+/* in the studio: only the film */
+html.studio .vw-top, html.studio #shelf { display: none; } html:not(.studio) #room { display: none; }
+#room { position: absolute; inset: 0; background: #000; } #room iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; } #room[data-way=move] { cursor: ew-resize; }
+#wait { position: absolute; inset: 0; margin: auto; width: min(100%, 200vh); aspect-ratio: 2; max-height: 100%; background: #000 center / cover; display: flex; align-items: center; justify-content: center; } #wait[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="vw">
+  <div class="vw-top"><div id="head"><h1>Films</h1><button id="light" type="button" role="switch"><span>Lighter characters</span><i class="pt-switch" aria-hidden="true"></i></button></div></div>
+  <div class="vw-stage"><div id="shelf"></div><div id="room"><div id="wait"><button class="pt-btn game" id="load" type="button">Open the film</button></div></div></div>
+</div>
+<script type="module">
+// ?in=studio: the studio's Films tool (games/studio/film.js)   &film=opening|pirates|battle|newyear   ?px=<n> pixels fixed and ?mute=1 go on to the film   Tests read window.__films.
+import '../ui/viewer.js';
+import { FILMS } from '../src/story/shots.js';
+import { clock, isFilm, lengthOf } from '../src/story/film-file.js';
+import { enterFull } from '../ui/fullscreen.js';
+import { recall, store } from '../ui/desk.js';
+import { createDoor } from './lms/brawl-door.js';
+import { toolApp } from './game-app.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), KEEP = 'pointella.films.light', page = document.querySelector('.vw'), studio = q.get('in') === 'studio', more = Object.fromEntries(['px', 'mute', 'warm'].filter((k) => q.has(k)).map((k) => [k, q.get(k)]));
+const SHELF = [{ id: 'newyear' }, { id: 'newyear', dance: true, title: 'Dance as Ivan', about: 'You steer him at the New Year party: walk, tap a dance, stay on the beat' }, { id: 'opening' }, { id: 'battle' }, { id: 'pirates' }];
+const kept = recall(KEEP), S = window.__films = { light: kept ? kept.on : matchMedia('(pointer: coarse)').matches, asApp: () => { S.app = toolApp(); return S.app; }, ready: false, get door() { return door; } };
+const poster = (f) => `../thumbs/films/${f.dance ? 'dance' : f.id}.webp`, size = (id) => `${S.light && FILMS[id].lightMb || FILMS[id].mb} MB the first time`;
+const urlOf = (id, how) => `film.html?${new URLSearchParams({ in: 'films', film: id, light: S.light ? '1' : '0', ...how, ...more })}`;
+
+// ---- the shelf
+let now = null; const door = createDoor({ id: 'film', title: 'Film', url: () => urlOf(now.id, { start: 'play', ...(now.dance ? { from: 'dance' } : {}) }), said: 'film', onClose: closed });
+const words = (f) => (f.dance ? `As long as you like · ${size(f.id)}` : `${clock(lengthOf(f.id))} · ${size(f.id)}`);
+function draw() {
+  $('light').ariaChecked = String(S.light); $('light').lastChild.classList.toggle('on', S.light);
+  if (!$('shelf').children.length) $('shelf').append(...SHELF.map((f) => { const b = document.createElement('button'), i = document.createElement('img'), d = document.createElement('div'), t = document.createElement('b'), s = document.createElement('small'); b.type = 'button'; b.className = `film${f.dance ? ' dance' : ''}`; b.dataset.film = f.dance ? 'dance' : f.id; i.src = poster(f); i.alt = ''; t.textContent = f.title ?? FILMS[f.id].title; b.title = f.about ?? FILMS[f.id].about; d.append(t, s); b.append(i, d); b.onclick = () => watch(f); return b; }));
+  SHELF.forEach((f, i) => { $('shelf').children[i].querySelector('small').textContent = words(f); });
+}
+$('light').onclick = () => { S.light = !S.light; store(KEEP, { on: S.light }); draw(); };
+// The phone's back key ends a film: it is an entry of its own in the page's history (in the app: ToolActivity)
+function watch(f) {
+  if (door.isOpen) return; now = f; page.classList.add('open'); enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); window.Tool?.watching?.(true);
+  history.pushState(null, '', '#open'); door.open();
+}
+function closed() { page.classList.remove('open'); try { screen.orientation?.unlock?.(); } catch { /* it never was locked */ } window.Tool?.watching?.(false); if (location.hash === '#open') history.back(); $('shelf').querySelector(`[data-film="${now.dance ? 'dance' : now.id}"]`)?.focus({ preventScroll: true }); }
+addEventListener('popstate', () => { if (location.hash !== '#open') door.close(); });
+if (location.hash === '#open') history.replaceState(null, '', location.pathname + location.search); // loaded anew while a film was on
+
+// ---- in the studio: one film in the room, nothing loaded before somebody wants it
+async function room() {
+  document.documentElement.classList.add('studio'); let film = isFilm(q.get('film')) ? q.get('film') : null, frame = null, coming = null;
+  const R = { get film() { return film; }, more, get light() { return S.light; }, cut: () => { const c = frame?.contentWindow?.__cut; return c?.ready ? c : null; }, win: () => frame?.contentWindow ?? null, room: $('room'), get loading() { return !!coming && !R.cut(); },
+    show(id) { if (film === id && frame) return; film = id; R.away(); }, away() { frame?.remove(); frame = null; coming = null; $('wait').hidden = false; $('wait').style.backgroundImage = `url("${poster({ id: film })}")`; },
+    setLight(on) { S.light = on; store(KEEP, { on }); const was = !!frame; R.away(); return was; },
+    // resolves with the film once it can be used, null when another one was picked meanwhile
+    load() { return coming ??= (async () => { const f = frame = document.createElement('iframe'); f.title = FILMS[film].title; f.allow = 'autoplay'; f.src = urlOf(film, { start: 'hold' }); $('wait').hidden = true; $('room').append(f); for (;;) { await new Promise((r) => setTimeout(r, 80)); if (frame !== f) return null; const c = f.contentWindow.__cut; if (c?.error) throw new Error(c.error); if (c?.ready) return c; } })(); },
+  };
+  const { plug } = await import('./studio/film.js'); const T = plug(R); $('load').onclick = () => T.option('load'); S.room = R; S.tool = window.studioTool = T;
+}
+if (studio) await room(); else { draw(); S.asApp(); }
+S.ready = true;
+</script>
+</body>
+</html>

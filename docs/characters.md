@@ -82,7 +82,7 @@ lifts the mouth line's corners; breathing lifts everything a little.
 
 Phex named them (2026-12-21), the names the pages show: Ivan (warrior), Nova (mechanic), Jade
 (green-haired man), Marek (navy captain), Rook (raider), Spike (punk man), Nyx (punk woman),
-Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later Delinda (Delinda Sheridan, a friend's character Phex sent) and Doge (`doge`), and the four space raiders Grimm, Echo, Viktor and Rivet. The folders keep their old ids.
+Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later Delinda (Delinda Sheridan, a friend's character Phex sent), Doge (`doge`) and Future (`future`), and the four space raiders Grimm, Echo, Viktor and Rivet. The folders keep their old ids.
 
 | Name | Model | State |
 | --- | --- | --- |
@@ -93,6 +93,7 @@ Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later De
 | Delinda | Delinda Sheridan, Phex: "she is a princess and psionic. rebelic daughter of the leader of an elite human faction". Made with Tripo from a picture Phex sent (a friend's character), its mouth redone on the Tripo website to part the lips | In `models/delinda/`, like the five above, textured; face lines measured, `jawWidth` 0.26 for the loose strands beside her face. Her voice is described in `src/chars/voice.js`; its files come from the voices render. |
 | Warrior | Made with Hyper3D Rodin from Phex's picture (a blond barbarian in gold plates and fur, bare-chested, empty hands), hair, skin, eyes and boot lights painted by us; Tripo's model of him with cape, cross and gun was used until 2026-12-23 | Models: `warrior.glb` (rigged), `warrior-low.glb`, `warrior-high.glb` (1 million faces), `warrior-tex.glb`; views and face lines in `models/warrior/views/`. On the rigged characters page ("Models made with Rodin", below). |
 | Doge | A humanoid Shiba Inu, gamer and investor (Phex: "a humanoid doge face dog", "He is a gamer and big investor"), Relic dealer's first customer. Picture by Sogni, model and skeleton by Hyper3D Rodin through its connector, nothing painted over | In `models/doge/`, like the mechanic; `muzzle: true`; `guest: true` keeps him out of Brawl's roster, which is two full rows without him. No gear and no commander yet (no colour map). |
+| Future | The Aerie's queen, an AI (Phex: "her place as queen is fine"). A woman with a unicorn's horn in white and gold armour, a lighthouse on her belt. Body by Tripo from Phex's pictures, curls by Hyper3D Rodin, horn, circlet and earrings built by script | In `models/future/`, like the mechanic; The armour is her form for battles (Phex: "she will also be a targeting assistant in battles. just in her other form"); two more looks, **Peace** (the white suit, long open skirt) and **Queen** (her gown): "Future's other looks" below. `guest: true` keeps her out of Brawl for now, whose roster is full. `worn` in her own entry: curls that swing and jewels she always has on ("What swings"). No gear (no colour map). |
 | Grimm, Echo, Viktor, Rivet | The space raiders (below): pictures by Sogni, models and skeletons by Hyper3D Rodin through its connector, eyes painted by us | In `models/<id>/` (`grimm`, `echo`, `viktor`, `rivet`), like the mechanic; `undead` and `guest` in `rigged.js`: grey skin, not in Brawl. |
 | Mechanic | Made with Hyper3D Rodin from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation), her eyes painted by us; Tripo's model of her was used until 2026-12-23 | Models: `mechanic.glb` (rigged), `mechanic-low.glb`, `mechanic-high.glb` (1 million faces), `mechanic-tex.glb`; views and face lines in `models/mechanic/views/`. On the rigged characters page ("Models made with Rodin", below). |
 | Captain, Raider, Punk man, Punk woman, Femme fatale | Made with Tripo from Phex's pictures with the face rules (step 0 below: A-pose, neutral face, lips slightly parted, a dot-ring badge of our own) | In `models/<id>/` (`captain`, `raider`, `punk-man`, `punk-woman`, `femme-fatale`): `<id>-high.glb` (about 1 million faces), `<id>-low.glb`, `<id>.glb` (rigged), `<id>-tex.glb` (Tripo's texture from the four views at 4K, shrunk like the mechanic's); views and face lines in `views/`. On the rigged characters page and the talking frame, textured. Face lines measured on a front render of each head with a grid in world units round the nose (nose = the nostrils' height, as on the mechanic); `marks` in `face.json` and `texFace` in `rigged.js` carry the chin and, where needed, `chinFade` 0 (the jaw ends at the chin) and `jawWidth` (the raider: her loose strands beside the face stay still). |
@@ -390,6 +391,10 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   her chest: hair never gets before them. Wind from behind is cut for it, it bends less sharply, and when she is turned round between two pictures it hangs anew
   (it wound itself round her head in the run backwards). Over 97 moves it hung before her in about 40 % of the pictures, now in about 3 %.
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
+- **Pieces someone always wears**, without a second look: `worn` (and `bars`) in the character's own entry in `rigged.js`, files in its folder. Future's curls and
+  her horn, circlet and earrings are such pieces. A piece that does not swing is made the same way with no rows of points: all of it hangs on the head.
+  Her short skirt is made in three: `belt.glb` (belt and stiff plates, on hip and thighs), `skirt.glb` (the cloth in front and behind, swings) and `pleats.glb`
+  (the cloth beside it, one edge swinging, the other fixed under the plates; no stop behind it, or the thigh pushes it out through the plates).
 
 **Clothes in layers: Ivan's skirt and cape** (key **Cape**; he comes up in it by himself on the Characters page, `first` in `rigged.js`, Phex 2026-12-30: "yes"; `?coat=0` or a tap: his other look, which also shows when he has gear on, because gear only fits that one; he fights in it too ([brawl.md](brawl.md#ivans-skirt-and-cape)); the game, the scenes and the promo keep the other look; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
 Phex, on a coat that went through the skirt: "extremely overlapping", "it was more a cape than a coat".
@@ -409,6 +414,17 @@ Phex, on a coat that went through the skirt: "extremely overlapping", "it was mo
 - The buffers are seen and changed in the Character designer ([designer.md](designer.md#buffers)).
 - `gun: true` on a look gives it the revolver (Vesper only); the key has the look's own `title`.
 - Checks: `tests/test-outfit.html`.
+
+**Future's other looks** (2026-12-31): Peace (`?who=future&coat=1`) and Queen (`?who=future&coat=gown`). READMEs in `models/future/coat/` and `gown/`. New for them:
+
+- **A second look key.** `looks` may hold `gown` beside `coat`; the Characters page shows a key for each. A tap on the lit one brings the first look back.
+- **Pieces shared between looks**: `../hair.glb` in a look's `worn` is the file in the character's own folder.
+- **One head on several bodies**: `tools/model-kit/join-head.mjs` puts a finished head (face, eyes, lips) on another body and packs both pictures into one, so the
+  face points stay true for every look.
+- **`soft` leaves out skin that faces the other way** (`binding` in `src/chars/skin.js`): a flap of one inner thigh stayed with the other leg.
+- **`below`** in a character's entry names worn pieces from the waist down: `buildTextured({ bust: true })` leaves them away where only head and shoulders show
+  (the story scene; with her belt it loaded too long on GitHub's slow machines).
+- `outfit.mjs`: `train`, for a skirt that lies on the floor.
 
 **New Year looks: Nova, Delinda and Nyx** (2026-12-30, for the New Year film; Phex: "a few more AAA characters, give them full details"; bodies by Tripo,
 clothes and hair by Rodin, Phex's split). Nova: blue satin coat and big curls (`?who=mechanic&coat=1`). Delinda: midnight blue ball gown and long hair
@@ -521,6 +537,9 @@ where the last one ended, facing the way it faced (`turn` in `made.js`), on the 
 The New Year party (Phex: "The party must feel alive. We need dancing") brought eleven more: down a ship's ramp (`rampDown`, and `rampWow`, amazed), five
 dances (`disco`, `wild`, `hiphop`, `waving`, `jump`), `cheer`, `sulk` (Ivan, arms crossed, nearly dances), `fireworks` (points up), `highfive`. After the
 folder in the command, `=as` leaves a take as Kimodo made it, `=dance` finds the liveliest stretch whose end fits its beginning and makes it go round.
+`=wave` is `=dance` plus a swing of the raised arms and the body from side to side and a bounce in the knees, feet staying where they are: Kimodo holds
+raised arms nearly still, or drops them. The first `waving` (Phex: "its definately problematic with all") hung its arms at the hips and took them up through
+chest and coat; on Kimodo's thin body that looks fine, so look at a take on our characters.
 A key must be new in `more.js` too: `made.js` wins over it without a word.
 
 How one is made: build github.com/localai-org/kimodo.cpp (Release, without Vulkan; no graphics card needed), its models from LocalAI-io on
@@ -648,6 +667,9 @@ along (Vesper's second head, 0.5).
 wide, 45 before), and on it a white, an iris, a pupil and a lash line that fit the lids. `node eyes.mjs in.glb out.glb face.js <nose x,y> [r,g,b of the iris]`, before the clothes are put on.
 Lashes that are modelled (Nova's stand 0.03 over the lid) get dark with `x 0.03` after the iris, and the old eye's white beside the lids becomes skin.
 
+Lashes that fan out beside the eye (Future) are found by their shape and painted dark too; the last number says how bright the skin is that covers left-over white:
+0.5 for smoky eyes, 0.85 for plain skin.
+
 **Shape and paint can disagree.** Tripo paints a face a little off its own shape: on Nova the line between the lips lay 0.027 too high, a second mouth once she
 talks. So lids and lips are measured on the bare grey shape, not on the colours, and `tools/model-kit/lip-paint.mjs` moves the painted lips onto the modelled ones.
 Delinda's mouth was even painted open, with teeth, on closed lips: its last height tells where the painted upper lip ends. It also takes blemishes off a face
@@ -655,7 +677,8 @@ Delinda's mouth was even painted open, with teeth, on closed lips: its last heig
 
 **Silver and gold.** Tripo's delighting turns silver white and gold a pale cream, close to skin. `tripo-gold.mjs in.glb out.glb <neck height> silver` makes bright grey below
 the neck metal (sequins, boots) and leaves black cloth matt; `gold` in its place makes the cream gold again, also on a headband and a collar, never in the face.
-Pieces can be added: `silver,leather` for glossy black, `sequins:0.62:3` paints sequins on white cloth between those heights (Nyx's top came out plain white). The order for a Tripo body: `tripo-body.mjs`, `tripo-gold.mjs`, `lip-paint.mjs`, `eyes.mjs`.
+Pieces can be added: `silver,leather` for glossy black, `sequins:0.62:3` paints sequins on white cloth between those heights (Nyx's top came out plain white),
+`gold:27.5:32,pearl` for white and gold armour (Future: the two numbers are the hues between which gold begins, above skin and brown leather). The order for a Tripo body: `tripo-body.mjs`, `tripo-gold.mjs`, `lip-paint.mjs`, `eyes.mjs`.
 Views Tripo draws itself are looked at before the shape is made: it gave Delinda a hair bun that her long hair could not have covered.
 Then look at it with `tests/face-shots.mjs`: shut without white, half shut, aside, every mood. Marks moved afterwards: run it again on the file without eyes.
 
