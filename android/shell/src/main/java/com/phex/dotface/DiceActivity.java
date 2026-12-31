@@ -207,6 +207,9 @@ public class DiceActivity extends Activity {
         SelfUpdate.run(this, tag, apk, appName(), progress);
     }
 
+    /** The pages of a branch, to try them before they are merged (the Films app); the steps go to the page as an update's do. */
+    protected void tryBranch(String tag) { SelfUpdate.runBranch(this, tag, progress); }
+
     /**
      * R.bool.dice_immersive (Last Man Standing): the status and navigation bars
      * hide, a swipe from an edge shows them for a moment. Again whenever the

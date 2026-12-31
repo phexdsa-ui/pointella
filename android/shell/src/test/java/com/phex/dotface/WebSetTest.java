@@ -165,6 +165,26 @@ public class WebSetTest {
         for (int i = 0; i < 9; i++) assertTrue(new WebSet.Store(root).loading(20));
     }
 
+    @Test public void aBranchIsTriedAndLeftAgain() throws Exception {
+        assertTrue(WebSet.isPreview("preview-project-thread-0zveqt"));
+        for (String t : new String[] { null, "", "films", "preview-", "preview-a/../films", "preview-a b", "xpreview-a" }) assertFalse(String.valueOf(t), WebSet.isPreview(t));
+        WebSet.Store st = new WebSet.Store(root);
+        JSONObject l = list(30, "a.js", "branch");
+        st.put(new WebSet.Set(l.toString()), l.toString(), new ByteArrayInputStream(bundle), "preview-x");
+        st = new WebSet.Store(root); // after a restart too
+        assertEquals("preview-x", st.from);
+        assertEquals(30, st.open(10, apk()).build);
+        assertTrue(st.leave());
+        st = new WebSet.Store(root);
+        assertNull("the app's own pages", st.open(10, apk()));
+        assertEquals("nothing is held against it", 0, st.bad);
+        assertEquals("", st.from);
+        put(st, list(20, "a.js", "main")); // main's own, though it is older than the branch's
+        assertEquals("", new WebSet.Store(root).from);
+        assertFalse("nothing to leave", new WebSet.Store(root).leave());
+        assertEquals(20, new WebSet.Store(root).open(10, apk()).build);
+    }
+
     @Test public void anOldPageSaysNothingAboutANewerSet() throws Exception {
         WebSet.Store st = new WebSet.Store(root);
         put(st, list(20, "a.js", "1"));

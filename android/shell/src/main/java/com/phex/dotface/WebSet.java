@@ -168,19 +168,21 @@ final class WebSet {
      * The sets on the phone: root/<build>/ with its files and its list
      * (.list), and root/state.json: { build: the one in use (0 = the APK's own
      * pages), ok: its page started once, tries: page loads without that,
-     * bad: the last one that was dropped }.
+     * bad: the last one that was dropped, from: the branch's preview release
+     * it was tried from, empty for a regular one }.
      */
     static final class Store {
         private final File root;
         long build, bad;
         boolean ok;
         int tries;
+        String from = "";
 
         Store(File root) {
             this.root = root;
             try {
                 JSONObject o = new JSONObject(Packs.read(new File(root, "state.json")));
-                build = o.optLong("build"); ok = o.optBoolean("ok"); tries = o.optInt("tries"); bad = o.optLong("bad");
+                build = o.optLong("build"); ok = o.optBoolean("ok"); tries = o.optInt("tries"); bad = o.optLong("bad"); from = o.optString("from");
             } catch (IOException | JSONException e) { /* none yet */ }
         }
 
@@ -188,7 +190,7 @@ final class WebSet {
             root.mkdirs();
             File to = new File(root, "state.json"), tmp = new File(root, "state.new");
             try (OutputStream out = new FileOutputStream(tmp)) {
-                out.write(new JSONObject().put("build", build).put("ok", ok).put("tries", tries).put("bad", bad).toString().getBytes(StandardCharsets.UTF_8));
+                out.write(new JSONObject().put("build", build).put("ok", ok).put("tries", tries).put("bad", bad).put("from", from).toString().getBytes(StandardCharsets.UTF_8));
             } catch (JSONException e) { throw new IOException(e); }
             if (!tmp.renameTo(to)) throw new IOException("the state could not be kept");
         }
@@ -207,13 +209,16 @@ final class WebSet {
                 s.dir = dir;
                 if (why(s, info, apk) == null) return s;
             } catch (IOException | JSONException e) { /* half gone: not used */ }
-            build = 0; ok = false; tries = 0;
+            build = 0; ok = false; tries = 0; from = "";
             trySave();
             return null;
         }
 
         /** Unpacks a set beside the one in use and makes it the one in use from the next open() on. */
-        void put(Set s, String list, InputStream bundle) throws IOException {
+        void put(Set s, String list, InputStream bundle) throws IOException { put(s, list, bundle, ""); }
+
+        /** The same for a set of a branch (tag: its preview release). */
+        void put(Set s, String list, InputStream bundle, String tag) throws IOException {
             File tmp = new File(root, ".new"), dir = new File(root, String.valueOf(s.build));
             try {
                 unpack(bundle, s, tmp);
@@ -224,9 +229,9 @@ final class WebSet {
                 Packs.deleteAll(tmp);
             }
             synchronized (this) {
-                long was = build; boolean wasOk = ok; int wasTries = tries;
-                build = s.build; ok = false; tries = 0;
-                try { save(); } catch (IOException e) { build = was; ok = wasOk; tries = wasTries; throw e; }
+                long was = build; boolean wasOk = ok; int wasTries = tries; String wasFrom = from;
+                build = s.build; ok = false; tries = 0; from = tag;
+                try { save(); } catch (IOException e) { build = was; ok = wasOk; tries = wasTries; from = wasFrom; throw e; }
             }
         }
 
@@ -249,8 +254,16 @@ final class WebSet {
         /** Drops the set in use: the APK's own pages from the next open() on. */
         synchronized void back(long which) {
             if (build != which) return;
-            bad = build; build = 0; ok = false; tries = 0;
+            bad = build; build = 0; ok = false; tries = 0; from = "";
             trySave();
+        }
+
+        /** Enough of a branch: the APK's own pages. Nothing is held against that build, so main's own comes next though it may be older. */
+        synchronized boolean leave() {
+            if (build <= 0 || from.isEmpty()) return false;
+            build = 0; ok = false; tries = 0; from = "";
+            trySave();
+            return true;
         }
 
         /** Sets no longer in use go. */
@@ -291,6 +304,9 @@ final class WebSet {
     /** The newest build this phone has had: a set that was dropped is not offered again. */
     static synchronized long known(Context c, long apk) { long b = build(c, apk); return store != null ? Math.max(b, store.bad) : b; }
 
+    /** The build that did not start and was dropped, or 0. */
+    private static synchronized long dropped() { return store != null ? store.bad : 0; }
+
     /** The newest build there is, and the release that has it. */
     static final class Newest {
         final String tag;
@@ -311,7 +327,7 @@ final class WebSet {
     /** Looks for the newest build (see pick). Off the main thread. */
     static Newest newest(Context c, String usual) throws IOException {
         active(c);
-        String own = info == null ? "" : info.optString("tag");
+        String own = !trial(c).isEmpty() ? trial(c) : info == null ? "" : info.optString("tag");
         if (own.startsWith("preview-")) {
             try {
                 Newest n = pick(usual, -1, own, ReleaseCheck.latest(own), known(c, ReleaseCheck.versionCode(c)));
@@ -336,7 +352,8 @@ final class WebSet {
             if (!signed(list, sig, key(KEY))) throw new IOException("the set's list is not signed by us");
             String json = new String(list, StandardCharsets.UTF_8);
             Set s = new Set(json);
-            String why = why(s, info, known(c, ReleaseCheck.versionCode(c)));
+            // a branch is tried because somebody asked for it: it may be older than main's set here, not than the APK
+            String why = why(s, info, isPreview(tag) && s.build != dropped() ? ReleaseCheck.versionCode(c) : known(c, ReleaseCheck.versionCode(c)));
             if (why != null) { Log.i(TAG, "set " + s.build + ": " + why); return false; }
             if (s.bundleSize > MAX_BUNDLE) throw new IOException("the set is too big");
             long shown = ReleaseCheck.build(s.build);
@@ -348,7 +365,7 @@ final class WebSet {
             });
             if (!Packs.sha256(bundle).equals(s.bundleSha)) throw new IOException("the set did not arrive whole");
             p.step(SelfUpdate.step("install", shown, -1, null));
-            store.put(s, json, new java.io.ByteArrayInputStream(bundle));
+            store.put(s, json, new java.io.ByteArrayInputStream(bundle), isPreview(tag) ? tag : "");
             p.step(SelfUpdate.step("uptodate", shown, -1, null));
             switchNow(c);
             return true;
@@ -356,6 +373,18 @@ final class WebSet {
             Log.w(TAG, "no set, the APK then", e);
             return false;
         }
+    }
+
+    /** A branch's preview release, as the workflow names it. */
+    static boolean isPreview(String tag) { return tag != null && tag.matches("preview-[A-Za-z0-9._-]{1,100}"); }
+
+    /** The branch's preview release whose pages show (SelfUpdate.runBranch), or empty. */
+    static synchronized String trial(Context c) { return active(c) != null && store != null ? store.from : ""; }
+
+    /** Back from a branch to the app's own pages; main's newest is then an update like any other. */
+    static void leave(Context c) {
+        active(c);
+        if (store != null && store.leave()) switchNow(c);
     }
 
     /** From now on every file comes from what the store says; the pages load again. */

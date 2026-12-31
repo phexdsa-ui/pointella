@@ -11,12 +11,33 @@ downloads the first time. One tap and it plays, no second question. At its end, 
 - **Dance as Ivan** goes straight to the end of the New Year film, where the player dances ([new-year-film.md](new-year-film.md#your-turn)). There Ivan is in your hands at once: the stick,
   four dances, the beat. It loads the same files as the film, but gets only that scene ready.
 - **Lighter characters** is one switch for all of them. It is on at first on a touch screen, off with a mouse, and kept.
-- A film plays in a frame of `games/film.html?in=films` (its parameters are written at the top of its script). The shelf knows nothing about a film but `src/story/shots.js`.
-- **A new film**: its entry in `FILMS`, a line in `SHELF` in the page, its picture `thumbs/films/<id>.webp` (960 x 480, taken from the film).
+- A film plays in a frame of `games/film.html?in=films` (its parameters are written at the top of its script). The shelf shows what `games/films.json` says.
+- **A new film**: its entry in `FILMS`, its line in `games/films.json` (`node tests/check-lists.mjs` prints the line that is missing), its picture `thumbs/films/<id>.webp` (960 x 480, taken from the film).
 
 **Pointella Films** (`pointella-films.apk`, release `films`) is that page as an app, built like the other tools ([game-apps.md](game-apps.md)). What it does that a web page can't: while a film
 runs it turns the phone sideways (either way up), keeps the screen on and asks for the fastest picture rate the screen has at this size (`FastScreen` in `android/shell`; `Tool.watching`). Files come one
 at a time as a film asks for them, then it plays offline. `src/story/film-needs.js` names them, from the same lists the films use, so a new character or a new line comes along by itself.
+
+## The list on the site
+
+Phex, 2026-12-31: "can the film app simply read a list to extend easy? hosted on the server". The list is `games/films.json`; its order is the shelf's. It is in the app, and the app also reads the
+site's copy at each start (and when it comes back to the front after ten minutes). `src/story/film-list.js` puts the two together. *The rest of this section is a choice made while building.*
+
+- A film the app does not have yet stands on the shelf with a dotted rim, as **New**. One tap gets it: the app takes its own signed update ([resources.md](resources.md#pages-and-scripts)), which carries
+  the film's code, voices and picture, loads again, and the film starts by itself. No new APK, unless the Android part changed since.
+- Merged a few minutes ago, the site can be ahead of the app's build: the card then says that it comes in a few minutes.
+- Only plain words and numbers are taken from the list, never an address or code. No net, or nonsense: the shelf stays as it is. In a browser nothing is asked, the page is the newest there anyway.
+
+## A film from a branch
+
+Phex, 2026-12-31: "could code run from a branch?" Yes, from the branch's signed preview build, never from raw files: the app runs only what our key signed. *How is a choice made while building.*
+
+1. Run the Android APK workflow by hand on the branch. Its release is `preview-<branch without claude/>`. The branch needs the same Android part as the app, so merge main first.
+2. On main, give the film a line in `games/films.json` with `"branch": "preview-..."`. The films' app shows it as **To try**. On the branch itself the line has no `branch`.
+3. A tap takes that build's pages (`Tool.branch`, `SelfUpdate.runBranch`), and the film starts. While a branch is on, **Back to the regular films** stands first on the shelf (`Tool.leave`).
+4. Merged: take `branch` out of the line. `tests/check-lists.mjs` fails until it is.
+
+A branch may be older than the pages the app has, not older than its APK. When main has a newer build, its update is offered as always and ends the try.
 
 ## In the studio
 
@@ -25,4 +46,4 @@ The Films tool: [studio.md](studio.md#a-film-in-it).
 ## Tests
 
 `tests/test-films.html` (the shelf, a film, the back key, the dance, with touches, and that the app packs what the films ask for; `test-film.html` checks that for the others),
-`tests/test-studio-film.html`, `tests/test-tool-apps.html`, and `FastScreenTest` for the choice of the picture rate.
+`tests/test-studio-film.html`, `tests/test-tool-apps.html`, `WebSetTest` (a branch tried and left again), and `FastScreenTest` for the choice of the picture rate.

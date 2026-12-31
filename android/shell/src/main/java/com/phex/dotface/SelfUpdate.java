@@ -120,6 +120,25 @@ final class SelfUpdate {
         }, "self-update").start();
     }
 
+    /**
+     * Tries a branch before it is merged: the signed pages of its preview
+     * release (WebSet), nothing else of it, and never its APK. They must fit
+     * this app and be newer than what it has. WebSet.leave goes back.
+     */
+    static void runBranch(Context app, String tag, Progress p) {
+        Context ctx = app.getApplicationContext();
+        if (busy || !WebSet.isPreview(tag)) return;
+        busy = true;
+        tell(p, step("check", 0, -1, null));
+        new Thread(() -> {
+            try {
+                if (!WebSet.update(ctx, tag, p)) tell(p, step("fail", 0, -1, "This branch does not fit the app"));
+            } finally {
+                busy = false;
+            }
+        }, "self-update").start();
+    }
+
     /** Connected, headers set first (they can't be set once it is connected). */
     static HttpURLConnection open(String url, String accept) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
