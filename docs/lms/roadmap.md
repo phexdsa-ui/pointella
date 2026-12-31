@@ -113,6 +113,7 @@ For all of them:
 
 - "feed the whales"
 - "collect resources"
+- "talk to someone": Phex, 2026-12-31, on the crew's stories. *There already:* the day of the last talk is kept (`talked`, [crew.md](crew.md))
 - "..." (Phex left the list open)
 
 ### 9. Weekly missions

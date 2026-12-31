@@ -71,6 +71,8 @@
 //   net.translate(m)    a line somebody wrote, in this language: { n, to, text } (translate.js); false: not connected; onTranslated({ n, text, from | same | no });
 //                       onTranslator(yes) at every connection: this server has a translator
 //   net.calendar(m)     the events (docs/lms/events.md): {} asks for them, else { do, ... }; onCalendar({ now, leads, list, done, said })
+//   net.tales(have, ask)   the crew's stories (tales.js): what this phone knows; ask: the day's first time. Then onTales({ kept, tales, fresh }).
+//                       onOther(): this phone is another person now, or a stranger
 //   net.erase()         everything the server has of you goes; then onErased(), a stranger from the next connection on
 //   net.hall            the Wing hall in this system (docs/lms/wings.md step 3): { id, name, tag, crest, n, tier, level,
 //                       recipe, place } or null; net.halls: [[sys, tag, name]] your team's places; onHall(net) when either changes
@@ -96,7 +98,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, onTales = () => {}, onOther = () => {}, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -114,7 +116,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
   const players = createPlayers(new URL(url).host, disk);
   // from now on this phone plays with this key
   function become(key, name, others = false) {
-    net.close(); try { localStorage.setItem(KEY, key); localStorage.removeItem(NEXT); } catch { onSay(txt('This phone keeps nothing: the code works in a normal window')); return; } hold(null); onRecovered(name, others);
+    net.close(); try { localStorage.setItem(KEY, key); localStorage.removeItem(NEXT); } catch { onSay(txt('This phone keeps nothing: the code works in a normal window')); return; } hold(null); if (!others) onOther(); onRecovered(name, others);
   }
   const NEXT = `${KEY}.next`;   // a new key the server gave, until it is the one in use
   const next = () => { try { return localStorage.getItem(NEXT); } catch { return null; } };
@@ -170,7 +172,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     translated: (m) => onTranslated(m),
     calendar: (m) => onCalendar(m),
     mailed: (m) => onMailed(m.to),
-    erased() { net.close(); players.gone(token()); try { for (const k of [KEY, NEXT, GAL]) localStorage.removeItem(k); } catch { /* private mode */ } hold(null); onErased(); },
+    erased() { net.close(); players.gone(token()); try { for (const k of [KEY, NEXT, GAL]) localStorage.removeItem(k); } catch { /* private mode */ } hold(null); onOther(); onErased(); },
     recovered(m) { become(m.token, m.name, !!m.others); },
     welcome(m) {
       const back = m.who === undefined ? null : players.arrived(m.who, m.token);
@@ -197,6 +199,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     },
     wtick(m) { if (net.watched?.match === m.match) net.watched.rep.take(m); },
     opened(m) { if (!net.opened || net.g?.P(net.pid)?.team !== m.team || net.opened.has(m.wall)) return; net.opened.add(m.wall); onOpened(m); },
+    tales: (m) => onTales(m),
     looks(m) { net.looks = m.looks ?? null; onLooks(m); },
     analyse(m) { onAnalysed(m); },
     events(m) { onEvents(m); },
@@ -260,6 +263,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     treasure(m = null) { say({ t: 'treasure', ...(m ?? {}) }); },
     commander(m) { say({ ...m, t: 'commander' }); },
     me() { say({ t: 'me' }); },
+    tales(have, ask = false) { say({ t: 'tales', have, ask }); },
     people(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'people' }); return up; },
     mail(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'mail' }); return up; },
     translate(m) { const up = ws?.readyState === 1; say(m); return up; },

@@ -58,6 +58,7 @@ import { shutWhy } from '../../games/lms/walls.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
+import { cleanTales, mergeTales, contactToday, dayOf } from '../../games/lms/tales.js';
 import { createSocial } from './social.js';
 import { createMail, MAIL } from './mail.js';
 import { createGroups } from './groups.js';
@@ -821,6 +822,12 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         // sign out my other phones: a new key for this one, every other phone's opens nothing (docs/lms/google.md)
         others() { if (!people) { mine.me(); return; } keying = { was: token, to: id(16), live: true }; say({ t: 'newkey', token: keying.to }); },
         code() { if (!people) { mine.me(); return; } say({ t: 'code', code: people.newCode(token) }); },
+        // the crew's stories (games/lms/tales.js, docs/lms/crew.md): have is what this phone knows; ask: the day's first time one of the crew contacts them
+        tales(m) {
+          if (!people) { say({ t: 'tales', kept: false }); return; }
+          const day = dayOf(now()), s = mergeTales(cleanTales(people.touch(token).tales), cleanTales(m.have), day), fresh = m.ask === true ? contactToday(s, day) : null;
+          people.tales(token, s); say({ t: 'tales', kept: true, tales: s, fresh });
+        },
         // friends and the blacklist (social.js): do undefined asks for the page, look for one person
         people(m) {
           if (!people) { say({ t: 'people', kept: false }); return; }
