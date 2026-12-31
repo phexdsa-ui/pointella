@@ -44,7 +44,7 @@ export function harpAt(t) {
   const out = { fist: {} }; for (const h of ['L', 'R']) {
     let at = 0, off = 0; for (const [d, w] of BELL) { const x = handAt(HARP[h], t + d); at += x[0] * w / SUM; off += x[1] * w / SUM; }
     // a finger reaches for its string, pulls it and lets go
-    const f = [0.2, 0.26, 0.3, 0.34, 0.42]; for (const g of HARP[h]) { if (g.from > t + 0.5 || g.to < t - 0.8) continue; for (const [n, i] of g.notes) { const u = t - n, pull = ease((u + 0.05) / 0.13) * (1 - ease((u - 0.1) / 0.5)), wait = ease((u + 0.34) / 0.2) * (1 - ease((u + 0.05) / 0.1)); f[i] += 0.5 * pull * (1 - c01((f[i] - 0.34) * 2)) - 0.16 * wait; } }
+    const f = [0.2, 0.26, 0.3, 0.34, 0.42]; for (const g of HARP[h]) { if (g.from > t + 0.5 || g.to < t - 0.8) continue; for (const [n, i] of g.notes) { const u = t - n, pull = ease((u + 0.14) / 0.26) * (1 - ease((u - 0.12) / 0.65)), wait = ease((u + 0.48) / 0.3) * (1 - ease((u + 0.18) / 0.3)); f[i] += 0.38 * pull - 0.09 * wait; } }
     out[h] = { at, off }; out.fist[h] = f.map(c01);
   } return out;
 }
