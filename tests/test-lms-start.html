@@ -27,6 +27,7 @@
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
 import { TEAM_FLEETS } from '../games/lms/fleets.js';
 import { HOW } from '../games/lms/how.js';
+import { COVERS } from '../games/lms/covers.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -143,6 +144,18 @@ try {
     const rests = await until(() => L.behindStill, 40000), T0 = L.g.T, k = await quiet();
     check('behind the ? menu its picture rests too, and the match goes on', L.menuOpen && rests && k === 0 && L.g.T > T0, `${rests} ${k} ${L.g.T - T0}`);
     L.closeMenu(); n = 0; check('…closed, it is drawn again', await until(() => n > 5, 5000) && !L.behindStill, n);
+    if (gl) {
+      for (const id of COVERS.filter((c) => c !== '#start')) {   // every other full screen view, as it is opened: by hidden
+        let e = d.querySelector(id), own = !e; if (own) { e = d.createElement('section'); e.id = id.slice(1); d.body.append(e); }
+        e.hidden = false; const ok = await until(() => L.behindStill, 40000), k2 = await quiet(), T1 = L.g.T; await wait(200);
+        check(`…behind ${id} too, and the match goes on`, ok && k2 === 0 && L.g.T > T1, `${ok} ${k2}`);
+        if (own) e.remove(); else e.hidden = true;
+      }
+      L.ownWin.open(); fr.style.height = '640px'; check('…behind your own window where it fills the screen', await until(() => L.behindStill, 40000));
+      fr.style.width = '1280px'; fr.style.height = '900px'; await wait(100); check('…not where the map shows round it', await until(() => !L.behindStill && (n = 0, true), 3000) && await until(() => n > 2, 3000), n);
+      L.ownWin.close(); fr.style.width = '';
+      n = 0; check('all closed: the map is drawn', await until(() => n > 5, 5000) && !L.behindStill, n);
+    }
     fr.style.height = '';
   }
 

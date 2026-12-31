@@ -238,6 +238,16 @@ our apps (full screen already) or where the browser has none. Where it sits (**c
    allowed overlap goes in `LAP`; a part that may lie over the rest in `OVER`.
 5. Look at it: `tests/hud-shots.mjs` writes pictures of every size and state.
 
+## A view over the whole map
+
+Phex, 2026-12-31: "why is the game even drawn when we are in a practically full screen menu?" and "there will be more (nearly) fullscreen
+views who shall work that way". So while a view covers the map, or nearly, the map is not drawn: its last picture stays and the match goes on.
+
+- A new full screen view gets a line in `COVERS` in `games/lms/covers.js`; `tests/check-lists.mjs` fails until it stands in one of the lists there.
+- A window that fills the screen only on a phone goes in `NEARLY`: it counts while it fills three quarters of the screen (choice).
+- It opens and closes by `hidden`. What it needs every frame it draws in its own loop.
+- The Overview and the chat are drawers at the side: the map beside them goes on.
+
 ## Behaviour that repeats
 
 - **Build once, update every frame cheaply.** A control's elements are made

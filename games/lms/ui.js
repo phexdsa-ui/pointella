@@ -54,6 +54,7 @@ import { createDepot } from './depot.js';
 import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned, packCommander, portraitOf, saveCommander } from './commander.js';
 import { fleetOk, loadPicks, savePicks } from './fleets.js';
 import { loadFleet, loadShipArt, shipArt } from './ship-art.js';
+import { mapCovered } from './covers.js';
 import { bootScreen } from './boot.js';
 import { createNews } from './news-tab.js';
 import { NEWS } from './calendar.js';
@@ -725,14 +726,14 @@ function drawBetween(draw) {
   try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } gl.forEach((q, i) => { [q.x, q.y] = was[i]; }); }
 }
 let boot = null;   // the loading screen (below)
-// Behind the start screen (its panel covers the map but for a rim) the map is drawn only until all of it is there, then its
-// picture stays: every frame of it, sky and planets, cost more than the start screen itself (docs/lms/performance.md). Anything
-// that changes it (another faction, game or size, a ship that loaded) draws it again. Behind the ? menu too: the match goes on, only its picture waits.
+// Behind a view over the whole map (covers.js: the start screen, the ? menu, the Wing page ...) the map is drawn only until all of it
+// is there, then its picture stays and the match goes on: every frame of it, sky and planets, cost more than the start screen itself
+// (docs/lms/performance.md). Anything that changes it (another faction, game or size, a ship that loaded) draws it again.
 const behind = { key: [], drawn: 0, still: false };
 const BEHIND_S = 1.5, BEHIND_MAX = 15;   // seconds it is drawn after the last change; at most, when the sky never comes
 addEventListener('visibilitychange', () => { behind.drawn = 0; });   // a phone may drop the picture of a page it hid
 function behindStill(dt) {
-  if ($('start').hidden || opening?.isOn) { behind.drawn = 0; return (behind.still = false); }
+  if (opening?.isOn || !mapCovered(document, innerWidth, innerHeight)) { behind.drawn = 0; return (behind.still = false); }
   const gd = $('mapgl').__glDots, sky = gd?.sky, c = view.cam, key = [g, innerWidth, innerHeight, devicePixelRatio, c.x, c.y, c.z, g.P(ME)?.team, ui.shipPicks.join(), shipArt.ready, shipArt.n, shipArt.got, systemPage.plays, systemPage.ready, !!gd?.worldArt?.ready(), !!gd?.lost];
   if (key.some((v, i) => v !== behind.key[i])) { behind.key = key; behind.drawn = 0; }
   behind.still = behind.drawn > BEHIND_MAX || (behind.drawn > BEHIND_S && (!sky || !sky.wanted || sky.shown >= 1));
@@ -775,7 +776,7 @@ function loop(now) {
   else if (systemPage.isOpen && !systemPage.plays) { net?.stepWatch?.(); g.events.length = 0; systemPage.frame(dt); }   // a watched system in 3D covers the map
   else if (systemPage.plays && !systemPage.ready) g.events.length = 0;   // yours in 3D: on its way
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
-  else if (behindStill(dt)) { g.events.length = 0; drawTiles(now / 1000); }
+  else if (behindStill(dt)) { g.events.length = 0; drawTiles(now / 1000); warTab.tick(now, overview.isOpen && overview.tab === 'war'); overview.tick(now); }
   else {
     drawBetween(() => {
       const t0 = fps ? performance.now() : 0;
