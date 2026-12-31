@@ -51,6 +51,8 @@ const gownBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_
   { from: 'Hip', to: 'Spine02', r: 0.62, r2: 0.6, for: 'coat' }, { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.78, for: 'hair' }, { from: 'Spine02', to: 'Head', r: 0.78, r2: 0.42, for: 'hair' }];
 // Future's curls keep off her shoulder plates, her arms and her back, her short skirt off her thighs
 const futureBars = [...gownBars.filter((x) => x.for === 'hair'), ...['L', 'R'].map((S) => ({ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.48, r2: 0.42, for: 'coat' }))];
+// her gown's hanging sleeves keep off forearms, hips and legs
+const queenBars = [...gownBars, ...['L', 'R'].flatMap((S) => [{ from: `${S}_Forearm`, to: `${S}_Hand`, r: 0.26, r2: 0.2, for: `sleeve${S}` }, { from: 'Hip', to: 'Spine02', r: 0.8, r2: 0.7, for: `sleeve${S}` }, { from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.8, r2: 0.9, for: `sleeve${S}` }])];
 const ivanBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.66, r2: 0.52, for: 'coat' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.56, r2: 0.44, for: 'coat' }]),
   { from: 'Hip', to: 'Spine02', r: 0.72, r2: 0.8, for: 'coat' }, ...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.95, r2: 0.8, for: 'cape' }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.7, r2: 0.5, for: 'cape' }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.58, r2: 0.48, for: 'cape', way: [0, 0, -1] }, { from: `${S}_Forearm`, to: `${S}_Hand`, r: 0.5, r2: 0.36, for: 'cape', way: [0, 0, -1] }]), { from: 'Hip', to: 'Spine02', r: 1.5, r2: 1.3, for: 'cape' }, // the cape hangs outside the skirt
   { from: 'Spine02', to: 'NeckTwist01', r: 0.6, r2: 0.36, for: 'hair' }, { from: 'NeckTwist01', to: 'Head', r: 0.34, r2: 0.4, for: 'hair' }];
@@ -72,7 +74,8 @@ export const RIGGED = {
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
   // the Aerie's queen, an AI. Her curls and jewels are pieces she always wears (`worn`); `guest` for now: no colour map, so no gear, and Brawl's roster is full
   future: { title: 'Future', made: 'Tripo', guest: true, texture: 'future-tex.glb', tune: future, shape: 'future-high.glb', rigged: 'future.glb', lines: 'future-low.glb', worn: ['hair.glb', 'jewels.glb', 'belt.glb', 'skirt.glb', 'pleats.glb'], bars: futureBars, soft: 0.12, angle: 1.0, minLen: 2, tint: ['120,200,240', '220,180,90'],
-    looks: { coat: { title: 'Peace', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['../hair.glb', '../jewels.glb', 'skirt.glb'], bars: gownBars, soft: 0.12, tune: future } } },
+    looks: { coat: { title: 'Peace', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['../hair.glb', '../jewels.glb', 'skirt.glb'], bars: gownBars, soft: 0.12, tune: future },
+      gown: { title: 'Queen', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['../hair.glb', '../jewels.glb', 'skirt.glb', 'sleeve-l.glb', 'sleeve-r.glb'], bars: queenBars, soft: 0.12, tune: future } } },
   // the space raiders (docs/characters.md, "The space raiders")
   echo: { title: 'Echo', made: 'Rodin', guest: true, undead: true, texture: 'echo-tex.glb', tune: echo, shape: 'echo-high.glb', rigged: 'echo.glb', lines: 'echo-low.glb', angle: 1.0, minLen: 2, tint: ['130,200,40', '90,110,140'] },
   viktor: { title: 'Viktor', made: 'Rodin', guest: true, undead: true, texture: 'viktor-tex.glb', tune: viktor, shape: 'viktor-high.glb', rigged: 'viktor.glb', lines: 'viktor-low.glb', angle: 1.0, minLen: 2, tint: ['210,50,45', '110,90,140'] },
