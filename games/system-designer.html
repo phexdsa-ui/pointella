@@ -55,6 +55,7 @@
 // window.__systems. ?in=studio: the preview of the studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/system.js. A changed system is kept on this device until Reset. Nothing here changes the game.
 import * as THREE from 'three';
 import { BELTS, BELT_FORM, COMETS, COMET_FORM, LAIRS, LIMITS, LOOKS, R, THINGS, beltOf, beltSpan, changed, changesOf, briefFor, checkSystem, cometOf, cometTo, fixed, freeId, markedBy, nameOf, partOf, placesAt, planetOf, readAnswer, roomFor, sunOf, systemFrom, tidySystem, without } from './lms/system-design.js';
+import { SHAPES } from './lms/belt-shapes.js';
 import { STARS, buildGalaxy } from './lms/galaxy.js';
 import { carryShape, shapeGalaxy, tidyShape } from './lms/galaxy-shape.js';
 import { TEAMS } from './lms/rules.js';
@@ -180,7 +181,7 @@ const TIMES = (min) => (Math.abs(min) >= 90 ? `${(Math.abs(min) / 60).toFixed(1)
 function whereIs(id) {
   const w = partOf(state.design, id), o = w?.o; if (!w) return ''; if (w.type === 'sun') return `${STARS[state.design.star.kind].name}: everything goes round it`; if (w.type === 'comet') { const c = cometOf(o); return `${COMETS[c.kind]} on a way of its own: out to ${share(c.a * (1 + c.e))}, in to ${share(c.a * (1 - c.e))}, a round takes ${TIMES(c.lap)}`; }
   if (w.type === 'sky') return `${SKIES[o.kind]}, the space behind it all${o.kind === 'plain' ? '' : Number.isFinite(o.hue) ? ', in a colour of its own' : ', in its star\'s colour'}`;
-  if (w.type === 'planet') return `${LOOKS[o.look]}, ${share(o.orb)} of the way out, a round takes ${TIMES(o.lap)}`; if (w.type === 'moon') return `${nameOf(state.design, id)}, a round takes ${TIMES(o.lap)}`; if (w.type === 'belt') return w.main ? `${BELTS[beltOf(o, true).kind]}: two bands with gaps, and a way between them` : `${BELTS[beltOf(o).kind]}: a loose ring, ${share(o.orb)} of the way out`;
+  if (w.type === 'planet') return `${LOOKS[o.look]}, ${share(o.orb)} of the way out, a round takes ${TIMES(o.lap)}`; if (w.type === 'moon') return `${nameOf(state.design, id)}, a round takes ${TIMES(o.lap)}`; if (w.type === 'belt') return w.main ? `${BELTS[beltOf(o, true).kind]}: ${o.shape ? SHAPES[o.shape].toLowerCase() : 'two bands with gaps, and a way between them'}` : `${BELTS[beltOf(o).kind]}: a loose ring, ${share(o.orb)} of the way out`;
   return o.on === 'belt' ? 'In the main belt, it turns with the rocks' : o.on === 'open' ? 'Out in the open, it stays where it is' : `At ${nameOf(state.design, o.on)}`;
 }
 

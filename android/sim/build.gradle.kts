@@ -17,7 +17,7 @@ val copyWeb by tasks.registering(Sync::class) {
                 "games/lms/fight-page.js", "games/lms/fight-rings.js", "games/lms/fight-victory.js", "games/lms/fights.js", "games/lms/fleet-state.js", "games/lms/fleets.js", "ui/fullscreen.js", "games/lms/galaxy.js", "games/lms/guard.js", "games/lms/wings.js",
                 "games/lms/gauges.js", "games/lms/hud.css", "games/lms/hud.js", "ui/icons.js", "ui/text.js", "games/lms/words.js", "ui/window.js", "games/lms/looks.js", "games/lms/mercs.js",
                 "games/lms/formation.js", "games/lms/marks.js", "games/lms/monsters.js", "games/lms/pirates.js", "games/lms/places.js", "games/lms/rally.js", "games/lms/repair.js", "games/lms/rift.js", "games/lms/ring.js",
-                "games/lms/fairs.js", "games/lms/levels.js", "games/lms/rules.js", "games/lms/ship-art.js", "games/lms/shots.js", "games/lms/own-skies.js", "games/lms/system-looks.js", "games/lms/system-plan.js", "games/lms/system.js", "games/lms/travel.js",
+                "games/lms/belt-shapes.js", "games/lms/fairs.js", "games/lms/levels.js", "games/lms/rules.js", "games/lms/ship-art.js", "games/lms/shots.js", "games/lms/own-skies.js", "games/lms/system-looks.js", "games/lms/system-plan.js", "games/lms/system.js", "games/lms/travel.js",
                 "games/lms/walls.js", "games/lms/war.js", "games/lms/zones.js", "src/beasts/beasts.js", "src/engine/*.js", "src/core/rng.js", "src/core/paint2d.js",
                 "src/res/keep.js", "src/res/steady.js", "src/ships/light-mesh.js")
         // the update bubble, shared with the other apps

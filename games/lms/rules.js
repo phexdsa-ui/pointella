@@ -98,7 +98,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 46;   // 46: the fairs, where nobody builds (fairs.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 46;   // 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -615,9 +615,13 @@ export function createGame(opts = {}) {
       const d = Math.hypot(f.x, f.y);
       // inside the band's wall: out to its nearer side, along the way from the sun
       if (d > a0 && d < a1 && g.inRock(f.x, f.y, 14)) {
-        const band = sys.bands.reduce((a, b) => (Math.abs(b.d - d) < Math.abs(a.d - d) ? b : a));
-        const to = band.d + (d < band.d ? -1 : 1) * (160 * sys.k + 14);
-        f.x *= to / (d || 1); f.y *= to / (d || 1);
+        if (sys.shape) {   // another shape than the double ring: the nearest free spot in or out
+          for (let s = 40; s <= 480; s += 40) { const to = [d + s, d - s].find((q) => !g.inRock(f.x * q / d, f.y * q / d, 14)); if (to !== undefined) { f.x *= to / d; f.y *= to / d; break; } }
+        } else {
+          const band = sys.bands.reduce((a, b) => (Math.abs(b.d - d) < Math.abs(a.d - d) ? b : a));
+          const to = band.d + (d < band.d ? -1 : 1) * (160 * sys.k + 14);
+          f.x *= to / (d || 1); f.y *= to / (d || 1);
+        }
       }
       if (d > a0 - 400 && d < a1 + 400) rockGrid.each(f.x, f.y, MAXROCK + 14, (r) => {
         const q = Math.hypot(f.x - r.x, f.y - r.y);

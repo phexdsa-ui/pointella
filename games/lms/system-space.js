@@ -20,6 +20,7 @@ import { BRAND } from '../../ui/brand.js';
 import { BELT, TAU } from './system.js';
 import { BELT_LOOK, COMET_LOOK, HOLE_SIZE, SUNS, WORLD, moonSeed, planetSeed, skyLook, starKind } from './system-looks.js';
 import { createDome } from './sky-dome.js';
+import { layBelt } from './belt-shapes.js';
 import { R, beltOf, cometAt, cometOf, sunOf } from './system-design.js';
 import { LOOK } from './stars.js';
 import { H } from '../../src/core/paint2d.js';
@@ -134,6 +135,15 @@ export function createSpace(group, { unit }) {
     const L = [0, 1, 2].map(() => ({ way: [], rock: [], col: [], spot: [] })), rock = (l, way, r, seed, n, of, a, b) => { l.way.push(...way); l.rock.push(r, seed, n, of); l.col.push(...a); l.spot.push(...b); };
     d.belts.forEach((b0, k) => {
       const b = beltOf(b0, !k), of = number(b.id), bad = wrong.has(b.id), P = BELT_LOOK[b.kind], tone = (c) => (bad ? c.map((x, i) => x * 0.35 + CORAL[i] * 0.65) : c), [A1, A2, haze] = [P.a, P.b, P.haze].map(tone), mid = b.orb * R, part2 = (BELT.half + BELT.row) * K * b.wide, lean = Math.sin(b.lean * Math.PI / 180);
+      const laid = !k && b.shape ? layBelt(b.shape, b.seed, mid, K) : null;
+      if (laid) {   // another shape than the double ring: the game's own rocks, and everything smaller beside them
+        const l = laid.rocks, big = b.shape === 'field' || b.shape === 'clumps' ? 0.88 : 0.7, high = 38 * K * b.high, at = (i, far, S) => { const o = l[Math.floor(H(i * 1.31 + S) * l.length)]; if (!o) return null; const y = (H(i * 7.7 + S) + H(i * 8.3 + S) - 1) * high * (0.6 + far * 0.7); return [(mid + (o.d - mid) * b.wide + (H(i * 3.3 + S) + H(i * 5.9 + S) - 1) * 170 * far * K) * U, (o.a + (H(i * 2.7 + S) - 0.5) * 360 * far * K / o.d) / TAU + (b0.turn?.[o.b] ?? 0), per(laid.laps[o.b]), y * U]; };
+        l.forEach((o, i) => rock(L[0], [(mid + (o.d - mid) * b.wide) * U, o.a / TAU + (b0.turn?.[o.b] ?? 0), per(laid.laps[o.b]), (H(i * 7.7) - 0.5) * high * 0.6 * U], o.r * big * K * U * b.size, H(i * 4.7 + 3), P.n, of, A1, A2));
+        const some = (n, far, S, fn) => { for (let i = 0; i < Math.min(9000, n); i++) { const w = at(i, far, S); if (w) fn(w, i); } }, amount = b.full * P.more[0], dusty = b.full * P.more[1];
+        some(420 * amount, 0.8, 3, (w, i) => rock(L[1], w, (18 + H(i * 2.9) * 24) * K * U * b.size, H(i * 6.1), P.n, of, A1, A2)); some(900 * amount, 1.2, 5, (w, i) => rock(L[1], w, (7 + H(i * 3.7) * 10) * K * U * b.size, H(i * 5.3), P.n, of, A1, A2));
+        some(2800 * dusty, 1.5, 7, (w, i) => put(none, w[0], w[1], { rate: w[2], y: w[3], size: 0.016 + H(i * 2.3) * 0.024, col: i % 5 ? haze : A2, a: 0.75 })); some(260 * Math.min(2, b.full), 1, 9, (w, i) => put(none, w[0], w[1], { rate: w[2], y: w[3], size: 0.3 + H(i * 3.1) * 0.35, col: haze, a: 0.12 * Math.min(1.7, P.more[1]) }));
+        return;
+      }
       for (const [q, dist, G, rate] of k ? [[0, mid, b.gaps, 0]] : [[0, mid - part2, b0.gaps ?? BELT.inner.gaps, per(BELT.inner.lap)], [1, mid + part2, b.gaps, per(BELT.outer.lap)]]) {
         const half = BELT.gapHalf * K * b.gap / dist, from = b0.turn?.[q] ?? 0, round = dist * TAU / K, spread = (k ? 120 : 135) * K * b.wide, S = k * 53 + q * 17 + 3, high = 38 * K * b.high;
         const open = (a) => { for (let g = 0; g < G; g++) if (Math.abs(((a * TAU - g * TAU / G + Math.PI * 3) % TAU) - Math.PI) < half) return true; return false; };
@@ -141,7 +151,7 @@ export function createSpace(group, { unit }) {
         const thick = (a) => { const w = 0.5 + 0.5 * Math.sin(a * TAU * (3 + S % 3) + S) * Math.sin(a * TAU * 2 + S * 1.7); return 1 - b.clump + b.clump * 2.2 * w * w * w; };
         const at = (i, n, wide) => { const a = (i + H(i * 1.31 + S)) / n; if (open(a) || H(i * 9.7 + S) > thick(a)) return null; const u = H(i * 3.3 + S) + H(i * 5.9 + S) - 1, D = (dist + u * spread * wide) * U, y = ((H(i * 7.7 + S) + H(i * 8.3 + S) - 1) * high * (0.6 + wide * 0.7)) * U + D * lean * Math.cos((a + from - b.to) * TAU); return [D, a + from, rate, y]; };
         const some = (step, wide, fn, much) => { const n = Math.min(9000, Math.round(round / step * much)); for (let i = 0; i < n; i++) { const w = at(i, n, wide); if (w) fn(w, i); } };
-        some(k ? 230 : 150, k ? 0.8 : 0.6, (w, i) => rock(L[0], w, (k ? 44 : 52) * (1 + H(i * 2.1 + S) * H(i * 1.9 + S) * 1.3) * K * U * b.size, H(i * 4.7 + S), P.n, of, A1, A2), b.full * P.more[0]);
+        some(k ? 230 : 150, k ? 0.8 : 0.6, (w, i) => rock(L[0], w, (k ? 44 : 52) * (1 + H(i * 2.1 + S) * H(i * 1.9 + S) * 1.3) * K * U * b.size, H(i * 4.7 + S), P.n, of, A1, A2), b.full * (k ? P.more[0] : Math.max(1, P.more[0])));   // the main belt's are walls in the game: never fewer
         some(95, 1.1, (w, i) => rock(L[1], w, (18 + H(i * 2.9 + S * 2) * 24) * K * U * b.size, H(i * 6.1 + S), P.n, of, A1, A2), b.full * P.more[0]);
         some(40, 1.6, (w, i) => rock(L[1], w, (7 + H(i * 3.7 + S) * 10) * K * U * b.size, H(i * 5.3 + S), P.n, of, A1, A2), b.full * P.more[0]);
         some(11, 2, (w, i) => { const lane = Math.sin(w[0] / U / (34 * K * b.wide) + S); if (lane < -0.35) return; put(none, w[0], w[1], { rate, y: w[3], size: 0.016 + H(i * 2.3) * 0.024, col: i % 5 ? haze : A2, a: 0.62 + 0.38 * lane }); }, b.full * P.more[1]);
