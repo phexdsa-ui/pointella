@@ -50,4 +50,18 @@ Read `docs/opening-film.md` and `docs/intro.md` in the pointella repo first. The
 3. Run `tests/test-film.html`. Who must be seen is in its `SEEN` list.
 4. Send Phex the film with the story in a few sentences, what was not heard or not tried on a phone, and one question.
 
+For a video, also look at the finished file at three pictures a second or more, not only at stills: a camera flew through the ship between two of them, and hair that jumps shows only in motion.
+
+## 7. Before it goes to a phone
+
+Phex got the New Year film at one picture every three seconds, after all tests had passed. What was missing (the how is in `docs/engine.md`, "What runs where"):
+
+1. Time it the way it is played, not with `?still=1`: a still lets cloth run up and draws everybody, so it hides some costs and invents others.
+2. Time the first picture of every shot by itself. An average hides a cut that stands still.
+3. Count the graphics memory first (`stage.cost`): 414 MB is what the lighter version takes, 900 MB hung Phex's phone. One character in whole clothes at most; offer a lighter version and the full one.
+4. Count the triangles of the fullest shot, and who they belong to. Small figures at the back were the dearest thing in the picture.
+5. A part that goes on for ever keeps its clock running. Set back, it takes every dance with it; its music is a file of its own that loops.
+6. Hats, sticks and the like: look at each kind of character alone, close up, from the front, the side and behind.
+7. Ask Phex for a picture with `?fps=1`: it says how fast it runs, what the processor takes and how sharp it is drawn.
+
 Then docs and tests in the same pull request.
