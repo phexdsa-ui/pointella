@@ -7,10 +7,10 @@
 //     S.pick(n)     from here on it is drawn so (0: whole)        S.now
 //     S.shadow = n  its shadow is drawn from that one, or a coarser one
 //   thin(mesh, cell)           it keeps only the coarser one, before it is drawn for the first time: a phone that never gets the whole model
-//   stepFor(cells, dots)       which one will do when a unit of the world is `dots` dots of the screen wide
+//   stepFor(cells, dots, most) which one will do when a unit of the world is `dots` dots of the screen wide; most: how many dots wide a cell may be (a phone: more, its dots are small)
 import * as THREE from 'three';
 
-export const stepFor = (cells, dots) => { let n = 0; cells.forEach((c, i) => { if (c * dots <= 1.3) n = i + 1; }); return n; };
+export const stepFor = (cells, dots, most = 1.3) => { let n = 0; cells.forEach((c, i) => { if (c * dots <= most) n = i + 1; }); return n; };
 
 const FINE = 128; // corners whose places on the picture lie further apart than this part of it stay two
 export function joined(geo, cell) { // { place, own: for each new corner the old one its place comes from, and the one its uv comes from; index: three new corners each }
