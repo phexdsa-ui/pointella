@@ -174,7 +174,7 @@ export function createSkills(ui) {
     if (brkPid === null) return;
     const t = ui.g.P(brkPid), me = ui.g.P(ui.ME);
     if (!t || !t.shieldOn || t.defeated || ui.g.over) { closeBrk(); return; }
-    const left = Math.max(0, me.breakerReady - ui.g.T), b = $('brk'), p = ui.view.toScreen(t.x, t.y);
+    const left = Math.max(0, me.breakerReady - ui.g.T), b = $('brk'), p = ui.view.toScreen(t.x, t.y, 0);
     b.disabled = left > 0;
     b.querySelector('span').textContent = left > 0 ? `${Math.ceil(left)} s` : txt('Break');
     b.style.left = `${Math.round(p.x)}px`; b.style.top = `${Math.round(p.y - Math.max(46, RULES.msR * ui.view.cam.z + 34))}px`;

@@ -181,6 +181,12 @@ export function drawPlan(g, game, v, plan) {
   const reach = plan && reachOf(plan.kind);
   if (!reach) return false;
   const { S, z, t } = v, kc = KIND_COLOUR[plan.kind], bad = C['mood-coral'];
+  if (v.lens) {   // in 3D: the same rings on the floor
+    for (const s of game.structs ?? []) if (s.kind === plan.kind && s.team === plan.team) v.lens.ring(s.x, s.y, reach.r, kc, { step: 11, size: 1.5, a: 0.3, spin: -t * 0.05 });
+    const col = plan.bad ? bad : kc; v.lens.ring(plan.x, plan.y, reach.r, col, { step: 9, size: 1.9, a: 1, spin: t * 0.08 });
+    if (plan.dep) { v.lens.ring(plan.dep.x, plan.dep.y, 70, col, { step: 12, size: 1.8, spin: -t * 0.8 }); v.lens.line(plan.x, plan.y, plan.dep.x, plan.dep.y, col, { a: 0.7 }); }
+    return true;
+  }
   // your team's others of this kind, with their ranges, dimmer: how the new one covers next to them
   for (const s of game.structs ?? []) {
     if (s.kind !== plan.kind || s.team !== plan.team) continue;
