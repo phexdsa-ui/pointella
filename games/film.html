@@ -30,19 +30,21 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
 .always { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 6px 4px 14px; border: 0; border-radius: 99px; background: rgba(10, 14, 31, .72); color: #eaf0ff; font: 500 15px/1.1 'Fredoka', sans-serif; cursor: pointer; } .always[hidden], #card:not([hidden]) ~ #keys .always { display: none; }
 #card h2 { margin: 0; font: 400 clamp(26px, 7vmin, 60px)/1.1 'Bungee', sans-serif; color: #fff; }
 #card p { margin: 0; max-width: 32em; font: 500 17px/1.4 'Fredoka', sans-serif; color: #c9d6f2; } #card .bad { color: #ff9a8a; } #size { font-size: 15px !important; color: #8fa3cc !important; }
+#ask small { font: 500 12px/1 'Fredoka', sans-serif; }
+#rate { position: absolute; left: 1%; top: 1%; padding: 4px 10px; border-radius: 99px; background: rgba(10, 14, 31, .72); color: #eaf0ff; font: 500 13px/1.3 'Fredoka', sans-serif; pointer-events: none; }
 #ask { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
 #steps { display: flex; gap: 8px; } #steps i { width: 9px; height: 9px; border-radius: 50%; background: #7cc0ff; opacity: .2; } #steps i.on { opacity: 1; box-shadow: 0 0 10px #7cc0ff; }
 </style>
 </head>
 <body>
 <div id="wide"><canvas id="view"></canvas><canvas id="sign"></canvas><div id="dark"></div><div id="say"></div><div id="hud" hidden><div id="turn">Your turn</div><div id="combo"></div><div id="stick"><i></i></div><div id="moves"></div></div><div id="tip"><i></i><span>Drag to look around</span></div></div>
-<div id="card"><h2 id="name"></h2><p id="about"></p><p id="size"></p><div id="steps" hidden></div><div id="ask"><button class="pt-btn game" id="play" type="button">Watch</button><button class="pt-btn" id="later" type="button">Not now</button></div><button class="always" type="button" role="switch" hidden><span>Play at every start</span><i class="pt-switch" aria-hidden="true"></i></button></div>
+<div id="card"><h2 id="name"></h2><p id="about"></p><p id="size"></p><div id="steps" hidden></div><div id="ask"><button class="pt-btn game" id="play" type="button">Watch</button><button class="pt-btn game" id="other" type="button" hidden></button><button class="pt-btn" id="later" type="button">Not now</button></div><button class="always" type="button" role="switch" hidden><span>Play at every start</span><i class="pt-switch" aria-hidden="true"></i></button></div>
 <div id="keys"><button class="always" type="button" role="switch" hidden><span>Play at every start</span><i class="pt-switch" aria-hidden="true"></i></button><button class="pt-disc sm" id="pause" type="button" aria-label="Pause">❚❚</button><button class="pt-disc sm" id="full" type="button" aria-label="Fullscreen">⛶</button><button class="pt-disc sm" id="skip" type="button" aria-label="Skip the film">▶▏</button></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // ?film=opening|pirates|battle|newyear   ?in=lms: over the game (games/lms/story-door.js): it asks before it loads anything, and leaves by itself at the end
 // &start=play: the game's start, it loads and plays at once, with Skip; &start=ask: it asks first. Both have the switch "Play at every start"
-// ?px=<n> pixels fixed   ?still=1 loads at once and waits: window.__cut.paint(t, dt) draws any second (recording, tests)   ?mute=1 no sound   ?play=1 without a tap   ?light=1 the lighter people a phone gets (light=0: not)   ?warm=0 without drawing each scene once before the start (tests)
+// ?px=<n> pixels fixed   ?still=1 loads at once and waits: window.__cut.paint(t, dt) draws any second (recording, tests)   ?mute=1 no sound   ?fps=1 how fast it runs   ?play=1 without a tap   ?light=1 the lighter people a phone gets (light=0: not)   ?warm=0 without drawing each scene once before the start (tests)
 import { BEAT, FILMS } from '../src/story/shots.js';
 import { readVoice, VOICES } from '../src/chars/voice.js';
 import { keepFetch } from '../src/res/keep.js';
@@ -52,7 +54,7 @@ import { fullKey, enterFull } from '../ui/fullscreen.js';
 import { createStoryDoor } from './lms/story-door.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), k01 = (x) => Math.max(0, Math.min(1, x)), STEPS = 12;
-const LIGHT = q.has('light') ? q.get('light') !== '0' : matchMedia('(pointer: coarse)').matches; // a phone gets lighter people
+let LIGHT = q.has('light') ? q.get('light') !== '0' : matchMedia('(pointer: coarse)').matches; // a phone gets lighter people
 const name = Object.hasOwn(FILMS, q.get('film') ?? '') ? q.get('film') : 'opening', FILM = FILMS[name], inside = q.get('in') === 'lms', start = inside ? q.get('start') : null, mute = q.get('mute') === '1', sign = $('sign'), g = sign.getContext('2d');
 const S = window.__cut = { name, ready: false, loading: false, playing: false, ended: false, error: null, t: 0, frames: 0, voices: {} }, faces = {};
 let quiet = false, story = null, cut = null, logo = null, signs = null, T = {}, sound = null, keysAt = 0;
@@ -94,16 +96,16 @@ function hud(s, at, t, dt) {
 
 // ---- loading: nothing before the tap
 async function load() {
-  if (S.loading) return; S.loading = true; $('ask').hidden = true; $('size').hidden = true; $('steps').hidden = false; $('later').textContent = 'Skip'; $('ask').hidden = false; $('play').hidden = true;
+  if (S.loading) return; S.loading = true; $('ask').hidden = true; $('size').hidden = true; $('steps').hidden = false; $('later').textContent = 'Skip'; $('ask').hidden = false; $('play').hidden = $('other').hidden = true;
   const step = async (k, text) => { if (text) $('about').textContent = text; [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < k * STEPS)); await new Promise((r) => setTimeout(r)); };
   try {
     await step(0.02, 'Loading…');
     const [{ createStory }, { createSigns }, { createTalker }, { RIGGED }, { makeLogo }] = await Promise.all([import('../src/story/film.js'), import('../src/story/signs.js'), import('../src/chars/talk.js'), import('../src/chars/cast/rigged.js'), import('./lms/logo.js')]);
-    stage.fit(); story = S.intro = await createStory(stage, { film: name, dots: name === 'newyear' ? (await import('./dice-head.js')).HEAD_DOTS : null, light: LIGHT, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut; if (story.party) { ({ handAt } = await import('../src/story/party/player.js')); setHud(); }
+    stage.fit(); story = S.intro = await createStory(stage, { film: name, dots: name === 'newyear' ? (await import('./dice-head.js')).HEAD_DOTS : null, light: LIGHT, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut; if (story.party) { story.party.quick = !q.has('still'); ({ handAt } = await import('../src/story/party/player.js')); setHud(); }
     for (const [i, id] of ['grimm', 'warrior', 'captain'].entries()) if (story.intro) { const one = createTalker({ seed: 3 + i * 2 }); T[id] = { update: (dt, o) => one.update(dt, { ...o, tune: RIGGED[id].tune }) }; }
     const lines = cut.shots.flatMap((s) => s.lines ?? []);
     [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ stage: FILM.shots.some((s) => s.status) ? stage : null }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen()]);
-    await step(0.88, 'Lights, camera…'); if (!q.has('still') && q.get('warm') !== '0') { if (story.party) story.party.quick = true; for (const [i, s] of cut.shots.entries()) { if (!s.black && !s.screen && cut.shots.findIndex((x) => x.set === s.set && x.id === s.id) === i) { S.paint(s.from + s.secs / 2, 0.016); await step(0.88 + 0.12 * i / cut.shots.length); } } if (story.party) story.party.quick = false; } // each scene once, so that no cut stalls
+    await step(0.88, 'Lights, camera…'); if (!q.has('still') && q.get('warm') !== '0') { for (const [i, s] of cut.shots.entries()) { if (!s.black && !s.screen && cut.shots.findIndex((x) => x.set === s.set && x.id === s.id) === i) { S.paint(s.from + s.secs / 2, 0.016); await step(0.88 + 0.12 * i / cut.shots.length); } } } // each scene once, so that no cut stalls
     S.paint(0, 0.016); S.ready = true; if (!S.left && !q.has('still')) begin();
     if (q.has('still')) { $('card').hidden = true; $('keys').hidden = true; }
   } catch (e) { S.error = String(e?.message ?? e); $('about').textContent = `Could not load: ${S.error}`; $('about').classList.add('bad'); $('steps').hidden = true; if (start === 'play') setTimeout(() => { if (!S.left) leave(); }, 2500); throw e; } // nobody asked for it: the game goes on
@@ -114,11 +116,13 @@ async function listen() {
 }
 
 // ---- playing
+// ?fps=1: pictures a second, and how long the processor works on one; the rest of the time it waits for the graphics card
+const rate = q.get('fps') === '1' ? (() => { const box = document.createElement('div'); box.id = 'rate'; $('wide').append(box); let n = 0, all = 0, work = 0; return (gap, ms) => { n++; all += gap; work += ms; if (all < 1000) return; box.textContent = `${Math.round(n * 1000 / all)} pictures a second · processor ${(work / n).toFixed(0)} ms of ${(all / n).toFixed(0)} · sharpness ${stage.pixels.toFixed(1)}`; n = all = work = 0; }; })() : null;
 function frame(now, gap) {
   if (!S.playing) return; stage.judge(gap); const dt = Math.min(0.1, gap / 1000), heard = sound && !sound.paused && sound.currentTime > 0 ? sound.currentTime : null;
   let t = S.t + dt; if (heard !== null) { const off = heard - t; t = Math.abs(off) > 0.2 ? heard : t + off * 0.08; } // the sound's clock ticks in small jumps: follow it softly
   const own = cut.shots.find((s) => s.play); if (own && S.t >= own.from && S.t < own.from + own.secs) { if (G) { G.step(dt, S.t, hand); hand.move = null; } if (t > own.from + own.secs - 0.05) { take(); t -= own.secs - 4; S.t = t; if (sound) sound.currentTime = t; } } // the viewer dances for as long as they like: music and sky go round, eight beats from its start on
-  S.t = Math.max(S.t, Math.min(cut.secs, t)); look.update(dt); tip(); S.paint(S.t, dt); S.frames++;
+  S.t = Math.max(S.t, Math.min(cut.secs, t)); look.update(dt); tip(); const t0 = performance.now(); S.paint(S.t, dt); S.frames++; if (rate) rate(gap, performance.now() - t0);
   if (keysAt && now > keysAt) { keysAt = 0; $('keys').classList.remove('on'); }
   if (S.t >= cut.secs - 0.03) leave();
 }
@@ -131,8 +135,14 @@ function pause(on) { if (!S.ready || S.ended || S.playing === !on) return; S.pla
 // the end, or skipped: over the game the frame goes away, on its own page the card comes back
 function leave() {
   S.playing = false; S.ended = S.left = true; stage.stop(); sound?.pause(); $('keys').classList.remove('on'); $('tip').classList.remove('on'); if (inside) { parent.postMessage({ film: 'leave', name }, '*'); return; }
-  $('steps').hidden = true; $('about').textContent = FILM.about; $('play').textContent = S.ready ? 'Watch again' : 'Watch'; $('play').hidden = false; $('later').hidden = true; $('card').hidden = false;
+  $('steps').hidden = true; $('about').textContent = FILM.about; choices(); $('play').hidden = false; $('later').hidden = true; $('card').hidden = false;
 }
+// a film with lighter people has two starts, one for each. What is loaded stays loaded: the other one starts the page anew
+function choices() {
+  const two = !!FILM.lightMb && !inside, say = (b, light, again) => { b.replaceChildren(light ? 'Lighter characters' : 'Max detail'); const s = document.createElement('small'); s.textContent = again ? 'Watch again' : `${light ? FILM.lightMb : FILM.mb} MB`; b.append(s); };
+  $('other').hidden = !two; if (!two) { $('play').textContent = S.ready ? 'Watch again' : 'Watch'; return; } say($('play'), LIGHT, S.ready); say($('other'), !LIGHT, false);
+}
+$('other').onclick = () => { if (!S.loading) { LIGHT = !LIGHT; $('play').onclick(); return; } q.set('light', LIGHT ? '0' : '1'); q.set('play', '1'); location.search = q; };
 $('play').onclick = () => { S.left = false; enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); if (S.ready) begin(); else load(); };
 $('later').onclick = leave; $('skip').onclick = (e) => { e.stopPropagation(); leave(); }; $('pause').onclick = (e) => { e.stopPropagation(); pause(S.playing); };
 $('wide').onclick = () => { if (S.playing && quiet) hear(); if (S.playing && !look.dragged) showKeys(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
@@ -145,7 +155,7 @@ if (inside && name === 'opening') { // the switch, on the card and beside the ke
 
 for (let i = 0; i < STEPS; i++) $('steps').append(document.createElement('i'));
 const secs = FILM.shots.reduce((n, s) => n + s.beats, 0) * (FILM.beat ?? BEAT);
-$('name').textContent = FILM.title; $('about').textContent = FILM.about; $('size').textContent = `${secs < 100 ? `${Math.round(secs / 10) * 10} seconds` : `${Math.round(secs / 60)} minutes`}, with sound. ${(LIGHT && FILM.lightMb) || FILM.mb} MB the first time.`; $('later').hidden = !inside; if (start) $('later').textContent = 'Skip';
+$('name').textContent = FILM.title; $('about').textContent = FILM.about; $('size').textContent = `${secs < 100 ? `${Math.round(secs / 10) * 10} seconds` : `${Math.round(secs / 60)} minutes`}, with sound. ${FILM.lightMb && !inside ? 'Lighter characters are for phones.' : `${FILM.mb} MB the first time.`}`; choices(); $('later').hidden = !inside; if (start) $('later').textContent = 'Skip';
 if (q.has('still') || q.has('play') || start === 'play') load();
 </script>
 </body>

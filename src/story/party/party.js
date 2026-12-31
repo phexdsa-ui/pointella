@@ -135,8 +135,11 @@ export async function createParty(stage, { film, dots: HEAD_DOTS = [], light = f
   const place = (f) => { const o = P.who[f.id]; if (f.basis) { const s = o.size; o.home.scale.setScalar(s); BM.makeBasis(f.basis.side.clone().negate(), f.basis.up, f.basis.way); o.home.quaternion.setFromRotationMatrix(BM); X.set(0, -o.actor.floor * s, 0).applyQuaternion(o.home.quaternion); o.home.position.copy(f.at).add(X); o.home.updateMatrixWorld(true); } else { o.home.rotation.set(0, 0, 0); P.put(f.id, { x: f.x, y: f.y ?? 0, z: f.z, yaw: f.yaw }); } P.pose(f.id, f.pose, f.extra); };
   const swing = (f, dt, at, fresh) => { const o = P.who[f.id], w = o.c.worn; if (!w) return; if (fresh) w.rest(); w.swing.fit({ size: o.size, floor: f.y ?? 0 }); const air = f.gone !== undefined ? [0, 0, 10] : [Math.sin(at * 1.3) * 3, 0, Math.cos(at * 0.9) * 3]; o.c.update({ dt }); if (!fresh && dt > 0) w.step(0, { wind: air }); };
 
+  // played live, whom the camera does not see is not drawn and their cloth not swung (that is most of what five dressed characters cost); it hangs anew when they come into the picture
+  const toEye = new THREE.Vector3(), ahead = new THREE.Vector3(), unseen = (v, f) => { if (!A.quick) return false; const p = f.at ?? { x: f.x, y: f.y ?? 0, z: f.z }; toEye.set(p.x - v.eye[0], p.y + 5 - v.eye[1], p.z - v.eye[2]); const far = toEye.length(); if (far < 9) return false; ahead.set(v.look[0] - v.eye[0], v.look[1] - v.eye[1], v.look[2] - v.eye[2]).normalize();
+    const wide = stage.width / Math.max(1, stage.height), half = Math.atan(Math.tan(v.fov * PI / 360) * Math.max(1, Math.min(2.1, 1.5 / wide)) * Math.hypot(1, wide)); return Math.acos(clamp(toEye.dot(ahead) / far, -1, 1)) > half + Math.asin(8 / far); };
   const A = {
-    people, CAST: STARS, chapters: C, fest, crowd, works, lights, get clock() { return clock; }, set clock(t) { clock = t; }, FACTS: {}, quick: false /* true: cloth is not let swing after a jump, for a picture nobody sees */, again() { around.again([root]); }, MOVES, BOOMS,
+    people, CAST: STARS, chapters: C, fest, crowd, works, lights, get clock() { return clock; }, set clock(t) { clock = t; }, FACTS: {}, quick: false /* true: no run-up for the cloth after a jump. Played live it is always so: the run-up is a second of work, the sound runs on meanwhile, and the film would jump again */, again() { around.again([root]); }, MOVES, BOOMS,
     get player() { return player; }, takeOver(on = true) { live = on ? createPlayer({ at: player ? [player.x, player.z] : [0, 12], yaw: player?.yaw ?? PI }) : null; return live; }, // from now on it is the viewer's: .step(dt, clock, hand) (player.js)
     hide() { root.visible = false; here = null; },
     view(c, at, faces = {}, change = null) {
@@ -145,9 +148,10 @@ export async function createParty(stage, { film, dots: HEAD_DOTS = [], light = f
       else {
         const folk = v.folk ?? []; P.show(folk.filter((f) => f.there !== false).map((f) => f.id));
         if (jump && !A.quick) { const worn = folk.filter((f) => P.who[f.id].c.worn && f.there !== false).map((f) => f.id); if (worn.length) for (let i = 40; i > 0; i--) { base = -i / 30; const w = K.at(at + base); for (const f of w.folk) if (worn.includes(f.id)) { place(f); swing(f, 1 / 30, T + base, i === 40); } } base = 0; v = K.at(at); }
-        for (const f of v.folk) { place(f); swing(f, jump ? 1 / 30 : dt, T, false); if (f.face && P.who[f.id].c.face) P.who[f.id].c.face.set(f.face); }
+        for (const f of v.folk) { place(f); if (f.face && P.who[f.id].c.face) P.who[f.id].c.face.set(f.face); }
       }
       if (change) v = { ...v, ...change(v, P) };
+      if (!out) for (const f of v.folk ?? []) { const o = P.who[f.id]; if (unseen(v, f)) { o.idle = true; o.home.visible = false; continue; } if (o.idle) { o.idle = false; o.c.worn?.rest(); } swing(f, jump ? 1 / 30 : dt, T, false); } // now it is known where the camera stands
       if (!out) {
         const up = v.folk?.find((f) => f.y === DECK) || v.ship, park = v.ship ?? [0, 0, 0]; { ship.position.set(park[0], DECK + 46 + park[1], ZS); ship.rotation.set(v.tilt ?? 0, PI, 0); ship.legs.position.set(0, DECK + park[1], 0); ship.hatch.position.y = park[1]; const o = v.ship ? v.open ?? 0 : 1; ramp.position.y = HINGE[1] + park[1]; ramp.rotation.x = mix(1.45, -Math.asin((HINGE[1] - FOOT[1]) / LONG), o); door.position.y = HINGE[1] + 7.5 + park[1]; door.material.uniforms.uK.value = clamp(o * 2.5); ramp.lamps.gain.value = o; ramp.lamps.beat.value = beatOf(T); }
         const where = v.folk?.length ? v.look : [0, 5, 10], L = party(T, up ? { at: [0, DECK + 6, EDGE + (v.dark ? 24 : 0)], front: -1, key: v.dark ? 0.9 : v.glowing ? 0.95 : 1.5, back: 2.6 } : { at: [where[0], 5, clamp(where[2], -130, 74)], front: v.eye[2] > where[2] ? 1 : -1 }), power = v.fest?.power ?? (v.dark ? 0.6 : 1);
