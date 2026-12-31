@@ -393,6 +393,8 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
 - **`src/chars/worn.js`** puts the pieces on a built character and makes the wind of walking.
 - **Pieces someone always wears**, without a second look: `worn` (and `bars`) in the character's own entry in `rigged.js`, files in its folder. Future's curls and
   her horn, circlet and earrings are such pieces. A piece that does not swing is made the same way with no rows of points: all of it hangs on the head.
+  Her short skirt is made in three: `belt.glb` (belt and stiff plates, on hip and thighs), `skirt.glb` (the cloth in front and behind, swings) and `pleats.glb`
+  (the cloth beside it, one edge swinging, the other fixed under the plates; no stop behind it, or the thigh pushes it out through the plates).
 
 **Clothes in layers: Ivan's skirt and cape** (key **Cape**; he comes up in it by himself on the Characters page, `first` in `rigged.js`, Phex 2026-12-30: "yes"; `?coat=0` or a tap: his other look, which also shows when he has gear on, because gear only fits that one; he fights in it too ([brawl.md](brawl.md#ivans-skirt-and-cape)); the game, the scenes and the promo keep the other look; how he was made: [his README](../src/chars/cast/models/warrior/coat/README.md)).
 Phex, on a coat that went through the skirt: "extremely overlapping", "it was more a cape than a coat".
