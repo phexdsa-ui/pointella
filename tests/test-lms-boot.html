@@ -43,15 +43,17 @@ try {
   const open = async (url) => { fr?.remove(); fr = document.createElement('iframe'); fr.style.width = '390px'; fr.style.height = '800px'; fr.src = url; document.body.append(fr); await until(() => fr.contentWindow?.__lms, 20000); return fr.contentWindow; };
   { const win = await open('../games/lms.html?test&setup&boot&logo'), d = win.document, L = win.__lms, box = d.getElementById('boot'), film = () => d.getElementById('logoFilm');
     const hit = d.elementFromPoint(195, 700); check('loading covers the start screen', L.boot?.on && box.contains(hit), hit?.id);
-    let early = 0, drawn = 0; const was = L.view.frame, look = setInterval(() => { if (film() && L.boot.on) early++; }, 5);
-    L.view.frame = (...a) => { if ((L.boot.on && !L.boot.loaded) || film()) drawn++; return was.apply(L.view, a); };
+    let early = 0, drawn = 0, ready = 0; const was = L.view.frame, look = setInterval(() => { if (film() && L.boot.on) early++; }, 5);
+    L.view.frame = (...a) => { if ((L.boot.on && !L.boot.loaded) || film()) drawn++; else ready++; return was.apply(L.view, a); };
     check('it ends by itself', await until(() => !L.boot.on, 40000), L.boot.how);
     const shipArt = L.boot.progress();
     check('every ship is there by then', shipArt.of > 40 && shipArt.n === shipArt.of && shipArt.ships.filter(Boolean).length >= shipArt.of, `${shipArt.n} of ${shipArt.of}`);
     check('then the film plays', await until(film, 5000)); await wait(1200); clearInterval(look);
     check('not before', early === 0, String(early)); check('the map is not drawn while it loads or the film plays', drawn === 0, String(drawn));
     L.logoFilm?.stop(); let after = 0; L.view.frame = (...a) => { after++; return was.apply(L.view, a); };
-    check('after the film it is again', await until(() => after > 1, 5000)); L.view.frame = was; }
+    check('its picture is there once the film is over: drawn behind the end of the loading or now (it rests once it is whole, games/lms/covers.js)', await until(() => ready + after > 1 && L.behindStill, 40000), `${ready} ${after}`);
+    const v = L.view; after = 0; d.querySelector(`.fac[data-team="${L.g.P(L.ME).team ? 0 : 1}"]`).click(); if (L.view !== v) { const f = L.view.frame; L.view.frame = (...a) => { after++; return f.apply(L.view, a); }; }
+    check('…another faction draws it again', await until(() => after > 1, 5000), after); v.frame = was; }
   { const win = await open('../games/lms.html?test&setup'); check('a test page has none without ?boot', win.document.getElementById('boot').hidden && !win.__lms.boot); }
 } catch (e) { check('no error', false, e.stack || String(e)); }
 fr?.remove(); el?.remove(); restore(); if (seen === null) sessionStorage.removeItem('lms.logo'); else sessionStorage.setItem('lms.logo', seen);
