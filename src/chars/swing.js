@@ -33,7 +33,7 @@ const G = 56;                 // world units: a character is 10 tall, so this is
 const TICK = 1 / 120, MOST = 5; // a fixed small step; at most so many a frame (a slow phone gets slower cloth, no wild one)
 const ROUNDS = 5, FAR = 2.5, MOST_GIVE = 0.8, THROUGH = 1.4;  // how often lengths are put right a step; a root that jumps further than this in a frame starts at rest
 
-const va = new THREE.Vector3(), vd = new THREE.Vector3(), ve = new THREE.Vector3(), vf = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ma = new THREE.Matrix4(), mb = new THREE.Matrix4();
+const va = new THREE.Vector3(), vd = new THREE.Vector3(), ve = new THREE.Vector3(), vf = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), ma = new THREE.Matrix4(), mb = new THREE.Matrix4();
 
 export function addSwing(mesh, parts) {
   if (mesh.userData.swing) return mesh.userData.swing;
@@ -240,7 +240,7 @@ export function createSwing(mesh, parts, { body = [], floor = null, askAll = fal
       if (s !== e) { side0.copy(e.aim1).sub(s.aim1); side1.copy(e.now).sub(s.now); turned = frame(down0, side0, ma) && frame(down1, side1, mb); if (turned) qa.setFromRotationMatrix(mb.multiply(ma.transpose())); }
       if (!turned) qa.setFromUnitVectors(down0.normalize(), down1.normalize());
       if (!x.w && p.ring) qa.identity(); // the seam at the waist stays with the hip: what is above it hangs on it too
-      qb.copy(x.L.turn); x.b.quaternion.copy(qb).invert().multiply(qa).multiply(qb); // a turn in the world, seen from the bone it hangs on
+      qb.copy(x.L.turn); qc.copy(qb).invert().multiply(qa).multiply(qb); x.b.quaternion.copy(qc); // a turn in the world, seen from the bone it hangs on. Worked out beside the bone: each change of a bone's own turn has three.js work out its angles too
       x.b.position.copy(x.now).applyMatrix4(x.L.inv); x.b.updateMatrixWorld(true);
     }));
   }

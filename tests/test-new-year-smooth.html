@@ -19,10 +19,11 @@ import * as THREE from 'three';
 import { createChecks } from './test-touch.js';
 import { createPace } from '../src/engine/pace.js';
 import { addSteps, joined, stepFor, thin } from '../src/engine/coarser.js';
-import { oncePerPicture, settle } from '../src/engine/once.js';
+import { oncePerPicture, settle, turnsOnly } from '../src/engine/once.js';
 import { addSwing, createSwing } from '../src/chars/swing.js';
 import { createCrowd, KINDS } from '../src/story/party/crowd.js';
 import { createConfetti } from '../src/story/party/lamps.js';
+import { createDisco } from '../src/story/party/disco.js';
 const t = createChecks(document.getElementById('out')), { check } = t;
 try {
   { // the music: from 0.5 s to 32.5 s and round again, without a step in the sound
@@ -39,6 +40,11 @@ try {
     const s = new THREE.Scene(), L = []; let at = s; for (let i = 0; i < 6; i++) { const o = new THREE.Group(); o.position.set(i, 1, -i); o.rotation.set(0.3 * i, 0.2, 0.1); o.scale.setScalar(1 + i * 0.1); at.add(o); at = o; L.push(o); } settle(s); const same = () => { const got = L.map((o) => o.matrixWorld.toArray().join()); s.updateMatrixWorld(true); return L.every((o, i) => o.matrixWorld.toArray().join() === got[i]); };
     check('every place is where three.js puts it', same() && s.matrixWorldAutoUpdate === false); L[3].visible = false; L[0].position.x = 9; settle(s); const far = L[5].matrixWorld.toArray().join(); s.updateMatrixWorld(true); check('what is hidden is left alone', far !== L[5].matrixWorld.toArray().join()); L[0].position.x = 4; settle(s); L[3].visible = true; settle(s); check('shown again, it is in its place', same());
     const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()), b = new THREE.Bone(); m.add(b); m.bind(new THREE.Skeleton([b])); let n = 0; const real = m.skeleton.update; m.skeleton.update = function () { n++; real.call(this); }; const o = oncePerPicture(m); m.skeleton.update(); m.skeleton.update(); m.skeleton.update(); const first = n; o.next(); b.position.x = 5; b.updateMatrixWorld(true); m.skeleton.update(); m.skeleton.update(); check('a skeleton goes to the graphics card once a picture, as it stands then', first === 1 && n === 2 && Math.abs(m.skeleton.boneMatrices[12] - 5) < 1e-5, `${first}, ${n}`); }
+  { // a moving skeleton without its three angles: it stands in the same place, and an angle that is set still turns it
+    const pair = () => { const a = new THREE.Bone(), b = new THREE.Bone(); a.add(b); b.position.y = 2; return [a, b]; }, [a, b] = pair(), [c, d] = pair(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.4, -1.1, 0.7)); turnsOnly([a, b]); for (const x of [a, b, c, d]) x.quaternion.copy(q); for (const x of [a, c]) x.updateMatrixWorld(true); const same = () => b.matrixWorld.elements.every((x, i) => x === d.matrixWorld.elements[i]);
+    check('a bone that keeps no angles stands where any other does', same() && a.rotation.x === 0 && c.rotation.x !== 0); for (const x of [a, c]) { x.rotation.set(0.3, 0.2, 0.1); x.updateMatrixWorld(true); } check('an angle that is set still turns it', same() && a.quaternion.x !== q.x); }
+  { // the lasers: a graphics card may ask for a place a hair past a sheet's far edge, and the root of less than nothing is no number: a black and white dotted line across the picture on Phex's phone
+    const bad = []; let n = 0; createDisco().group.traverse((o) => { const f = o.material?.fragmentShader; if (!f) return; n++; if (/pow\(\s*1\.0\s*-/.test(f)) bad.push(o.type); }); check('no light in the haze takes the power of less than nothing', n > 3 && !bad.length, `${n} looked at, ${bad.length} do`); }
   { // a skirt over two legs that kick: each point asks only the limbs it can reach until the next look round. It must hang to the last digit as if it asked all of them every time
     const dress = (askAll) => { const root = new THREE.Group(), at = { Hip: [0, 5, 0], Spine02: [0, 7, 0], L_Thigh: [0.5, 5, 0], L_Calf: [0.55, 2.8, 0], L_Foot: [0.6, 0.4, 0], R_Thigh: [-0.5, 5, 0], R_Calf: [-0.55, 2.8, 0], R_Foot: [-0.6, 0.4, 0] }, up = { Spine02: 'Hip', L_Thigh: 'Hip', R_Thigh: 'Hip', L_Calf: 'L_Thigh', R_Calf: 'R_Thigh', L_Foot: 'L_Calf', R_Foot: 'R_Calf' }, B = {}; for (const [n, p] of Object.entries(at)) { const b = B[n] = new THREE.Bone(), from = at[up[n]] ?? [0, 0, 0]; b.name = n; b.position.set(...p.map((x, i) => x - from[i])); (B[up[n]] ?? root).add(b); }
       const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()); root.add(mesh); root.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(Object.values(B))); const rows = Array.from({ length: 14 }, (_, r) => Array.from({ length: 7 }, (_, i) => { const a = r / 14 * 2 * Math.PI, w = 1.15 + i * 0.12; return [Math.sin(a) * w, 5 - i * 0.6, Math.cos(a) * w]; }));
