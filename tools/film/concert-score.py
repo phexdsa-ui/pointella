@@ -155,9 +155,9 @@ for k, ws in SECT.items():
     N[k] = [x for a, z in out for x in (a, round(z - a, 3))]
 N['snare'] = [x for t, *_ in sorted(e for e in ON['drums'] if e[2] == 38) for x in (round(t, 3), .1)]
 rd = lambda L: [round(float(x), 3) for x in L]
-data = {'marks': {k: round(float(v), 3) for k, v in dict(tune=TUNE, hush=HUSH, intro=INTRO, waltz=W0, stop=STOP, ding=DING, bell=BELL, go=GO, last=WEND, march=MARCH, soft=M(16), loud=M(48), mend=MEND).items()}, 'intro': rd(I.t), 'waltz1': rd(A1), 'waltz2': rd(F1 + R1[1:]), 'march': [round(float(MARCH), 3), round(Q, 5), 82], 'notes': N}
+data = {'marks': {k: round(float(v), 3) for k, v in dict(tune=TUNE, hush=HUSH, intro=INTRO, waltz=W0, stop=STOP, ding=DING, bell=BELL, go=GO, last=WEND, march=MARCH, soft=M(16), loud=M(48), mend=MEND).items()}, 'intro': rd(I.t), 'waltz1': rd(A1), 'waltz2': rd(F1 + R1[1:]), 'march': [round(float(MARCH), 3), round(Q, 5), 82], 'notes': N, 'strings': [x for t, _, p, _ in sorted(ON['harp']) for x in (round(float(t), 3), int(p))]}
 os.makedirs(ROOT + 'src/story/concert', exist_ok=True)
-open(ROOT + 'src/story/concert/notes.js', 'w').write('// Made by tools/film/concert-score.py, never by hand: when who plays in the concert film, in its seconds.\n// marks; intro, waltz1, waltz2: the time of every beat; march: [first beat, a beat\'s length, beats]; notes: a section\'s notes as start, length, start, length, ...\nexport default ' + json.dumps(data, separators=(',', ':')) + ';\n')
+open(ROOT + 'src/story/concert/notes.js', 'w').write('// Made by tools/film/concert-score.py, never by hand: when who plays in the concert film, in its seconds.\n// marks; intro, waltz1, waltz2: the time of every beat; march: [first beat, a beat\'s length, beats]; notes: a section\'s notes as start, length, start, length, ...; strings: the harp\'s, as start, pitch, ...\nexport default ' + json.dumps(data, separators=(',', ':')) + ';\n')
 print({k: v for k, v in data['marks'].items()}, 'end', round(END, 2))
 if '--notes' in sys.argv: sys.exit()
 

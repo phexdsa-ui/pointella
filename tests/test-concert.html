@@ -22,7 +22,7 @@ import { FILMS } from '../src/story/shots.js';
 import { END as LOGO_END } from '../games/lms/logo.js';
 import { CONCERT, CONCERT_BEAT } from '../src/story/concert/shots.js';
 import N from '../src/story/concert/notes.js';
-import { bar, clapAt, END, I, M, march, partOf, W1, W2 } from '../src/story/concert/score.js';
+import { bar, clapAt, END, harpAt, I, M, march, partOf, W1, W2 } from '../src/story/concert/score.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage');
 const W = () => frame.contentWindow, S = () => W().__cut;
 try {
@@ -45,6 +45,10 @@ try {
   frame.src = '../games/film.html?px=0.3&film=concert&mute=1&still=1&light=1'; await until(() => S(), 20000); W().performance.setResourceTimingBufferSize(2000); check('it loads', await until(() => S().ready || S().error, 280000) && !S().error, S().error); safeCapture(W());
   const film = S(), P = film.intro.people, cam = film.stage.cam, v = cam.position.clone(), on = (who, bone = 'Head') => { v.set(...P.spot(who, bone)).project(cam); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1 && P.who[who].home.visible; };
   const go = async (id, k = 0.5, n = 0) => { const s = film.cut.shots.filter((x) => x.id === id)[n]; film.paint(s.from + s.secs * k, 0.05); await wait(0); return s; };
+  // nobody's hands jump: where they are sent, sixty times a second (Phex: "Vesper's arms are flickering", "make the harp play, the fingers really smooth")
+  { const C = film.intro.party.chapters, jerk = (id, who, from, secs, least) => { const L = []; for (let i = 0; i < secs * 60; i++) { const t = from + i / 60, f = C[id].at(1, t).folk.find((x) => x.id === who); L.push(f.extra.reach.map((r) => r.to)); } let most = 0, way = 0; for (let i = 1; i < L.length - 1; i++) for (const h of [0, 1]) { most = Math.max(most, Math.hypot(...[0, 1, 2].map((k) => L[i + 1][h][k] - 2 * L[i][h][k] + L[i - 1][h][k]))); way += Math.hypot(...[0, 1, 2].map((k) => L[i][h][k] - L[i - 1][h][k])); } return [most, way > least]; };
+    for (const [name, ...a] of [['Vesper before the first beat', 'baton', 'femme-fatale', 10.6, 2.6, 2], ['Vesper in the waltz', 'baton', 'femme-fatale', 34, 4, 10], ['Vesper in the march', 'baton', 'femme-fatale', M.soft, 3, 5], ['Future tries her harp', 'queen', 'future', 7.6, 2.6, 1], ['Future in the waltz', 'harp', 'future', 50.7, 4, 1]]) { const [j, moves] = jerk(...a); check(`${name}: her hands move and never jump`, moves && j < 0.05, `${j.toFixed(3)} ${moves}`); } }
+  { const S = N.strings, bad = []; for (let i = 0; i < S.length; i += 2) { const a = harpAt(S[i] - 0.09).fist, b = harpAt(S[i] + 0.09).fist; if (!['L', 'R'].some((h) => b[h].some((x, f) => x - a[h][f] > 0.15))) bad.push(S[i]); } let most = 0, was = null; for (let t = 50.7; t < 54.9; t += 1 / 60) { const f = harpAt(t).fist, l = [...f.L, ...f.R]; if (was) most = Math.max(most, ...l.map((x, i) => Math.abs(x - was[i]))); was = l; } check('a finger pulls at every string of the harp', S.length > 600 && !bad.length, bad.join()); check('and none of them snaps', most < 0.15, most.toFixed(3)); }
   { const g = film.intro.party.crowd.grips; check('every string player\'s hand is at the end of the bow, through the whole stroke', Object.keys(g).length === 4 && Object.values(g).every((d) => d < 1), JSON.stringify(g)); }
   check('no dance keys here: nobody takes over', !film.cut.shots.some((s) => s.play) && W().document.getElementById('hud').hidden);
   for (const [id, who] of [['baton', 'femme-fatale'], ['horn', 'polar-bear'], ['concertmaster', 'delinda'], ['harp', 'future'], ['snare', 'doge'], ['eyes', 'warrior'], ['rings', 'warrior'], ['clapping', 'femme-fatale']]) { await go(id); check(`${id}: ${who} is in the picture`, on(who)); }

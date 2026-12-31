@@ -27,6 +27,8 @@ Ivan is calm, proud and dead serious, never the joke. Future has a part of her o
 
 - **What one hears is what one sees**: a section moves only when it has a note. `partOf(section, second)` gives how far the bow is and whether it plays or rests; down and up strokes take turns, a long note takes the whole bow.
 - **Holding an instrument** (`hold`): both hands are brought to their places by `reach` in `src/chars/moves/play.js`, which takes a list, and for each hand where the elbow, the fingers and the palm point. An arm too short for its bow (`held`): the bow's end comes to the hand and the bow lies aslant, still over the same spot of the strings; `grips` keeps how far hand and bow are apart, for the test.
+- **Nobody's hands jump** (Phex, 2026-12-31, on the phone: "Vesper's arms are flickering"). A beat has corners; `softly` takes the mean of a fifth of a second round each moment, and `near` never stretches an arm quite straight, where an elbow snaps.
+- **The harp** (Phex: "make the harp play, the fingers really smooth"): `harpAt` in `score.js` shares the strings out of `notes.js` between her hands, three or four each in turn, and gives each finger its own pull; `fist` in `play.js` takes the five fingers one by one.
 - **The orchestra and the guests** are the characters' small models in evening dress (painted on by the shader: tails with a white shirt, or a gown's colour). A picture holds twelve moments of each way to play, and the chip picks.
   Whole when nearer than 44 units (22 on a phone), else light.
 - **Vesper turns round** to the guests in the march (`facing`), as is the custom, and conducts their clapping: soft, then loud.

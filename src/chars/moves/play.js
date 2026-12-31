@@ -15,7 +15,7 @@
 //        feet   { L: [x, y, z], R: [...] }: moves a foot by this much, the knee follows (steps)
 //        reach  { limb: 'L_Hand', to: [x, y, z], k }: brings a hand or a foot to a point (0..1), the elbow or knee follows. Or a list of them, one after the other, each
 //               with elbow: [x, y, z], where the elbow points, and point, palm: which way the fingers and the palm look (a hand that holds a bow, a flute)
-//        fist   0..1, the fingers closed
+//        fist   0..1, the fingers closed; or each by itself, { L: [thumb, index, middle, ring, little], R: [...] } (a harp)
 //     .grip(S, k)                    after a pose: the fingers of 'L' or 'R' closed round a thing (0..1)
 //     .home()                        its rest again, before poseBones (skin.js) moves it
 //     .spot(bone)                    where a bone is now, in the character's own space (as built)
@@ -214,7 +214,7 @@ export function createActor(c) {
     home() { if (moved) { order.forEach((b, i) => { b.position.copy(home[i]); b.quaternion.copy(local[i]); }); moved = false; order[0].parent.updateMatrixWorld(true); } },
     grip(S, k = 1) {
       moved = true;
-      for (const f of fingers) if (order[f.i].name[0] === S) { order[f.i].quaternion.copy(local[f.i]).multiply(qa.setFromAxisAngle(f.axis, f.angle * k)); order[f.i].updateMatrixWorld(true); }
+      for (const f of fingers) if (f.f && order[f.i].name[0] === S) { order[f.i].quaternion.copy(local[f.i]).multiply(qa.setFromAxisAngle(f.axis, f.angle * k)); order[f.i].updateMatrixWorld(true); }
     },
     front: (x, y, o) => body.front(x, y, o, P, W, P0, inv0),
     apply(pose, { turns = {}, feet = null, reach = null, fist = 0, lift = 0 } = {}) {
@@ -245,7 +245,7 @@ export function createActor(c) {
         else b.quaternion.copy(local[i]);
         if (i === hip && p >= 0) b.position.copy(v.copy(P[i]).sub(P[p]).applyQuaternion(qa.copy(W[p]).invert()).divideScalar(scale));
       }
-      if (fist > 0) for (const f of fingers) order[f.i].quaternion.copy(local[f.i]).multiply(qa.setFromAxisAngle(f.axis, f.angle * fist));
+      if (fist.L || fist > 0) for (const f of fingers) { const k = fist.L ? fist[f.S][f.f] : f.f ? fist : 0; if (k) order[f.i].quaternion.copy(local[f.i]).multiply(qa.setFromAxisAngle(f.axis, f.angle * k)); }
       order[0].parent.updateMatrixWorld(true);
     },
   };
@@ -285,7 +285,9 @@ function fistOf(named, P0, W0, par) {
     across.normalize(); along.normalize();
     const palm = across.clone().cross(along).normalize(); if (palm.dot(p('Thumb', 3).clone().sub(p('Index', 1))) < 0) palm.negate();
     const axis = along.clone().cross(palm).normalize(); // turning about it brings `along` to `palm`
-    for (const f of FINGERS) for (const k of [1, 2, 3]) { const i = named[`${S}_${f}${k}`]; if (i != null) out.push({ i, axis: axis.clone().applyQuaternion(W0[i].clone().invert()), angle: [1.2, 1.4, 0.9][k - 1] }); }
+    for (const f of FINGERS) for (const k of [1, 2, 3]) { const i = named[`${S}_${f}${k}`]; if (i != null) out.push({ i, S, f: FINGERS.indexOf(f) + 1, axis: axis.clone().applyQuaternion(W0[i].clone().invert()), angle: [1.2, 1.4, 0.9][k - 1] }); }
+    // the thumb, only when each finger moves by itself: across to the first finger
+    if (p('Thumb', 2) && p('Thumb', 3)) { const a = p('Thumb', 3).clone().sub(p('Thumb', 2)), x = a.clone().cross(p('Index', 2).clone().sub(p('Thumb', 2))); if (x.lengthSq() > 1e-6) for (const k of [2, 3]) { const i = named[`${S}_Thumb${k}`]; out.push({ i, S, f: 0, axis: x.clone().normalize().applyQuaternion(W0[i].clone().invert()), angle: [0.45, 0.6][k - 2] }); } }
   }
   return out;
 }
