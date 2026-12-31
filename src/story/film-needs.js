@@ -7,7 +7,7 @@ import { FILMS } from './shots.js';
 const people = Object.keys(RIGGED).filter((id) => RIGGED[id].texture), M = (id) => `src/chars/cast/models/${id}`;
 export function filmFiles() {
   const lines = Object.values(FILMS).flatMap((F) => F.shots.flatMap((s) => s.lines ?? [])), looks = (id) => [null, ...Object.keys(RIGGED[id].looks ?? {})].flatMap((l) => { const f = filesOf(id, '', l); return [f.texture, f.rigged, f.lines, ...(f.worn ?? []), l ? f.face : `${M(id)}/views/face.json`]; });
-  return [...new Set(['media/films/*.mp3', 'src/chars/moves/*.bin', 'src/ships/game/*.bin', 'src/ships/game/*.webp', 'src/ships/models/regal-cruiser/regal-cruiser.glb', 'src/ships/models/regal-cruiser/regal-cruiser-low.glb', 'src/builds/models/station/*.glb',
+  return [...new Set(['media/films/*.mp3', 'src/chars/moves/*.bin', 'src/ships/game/*.bin', 'src/ships/game/*.webp', 'src/ships/models/regal-cruiser/regal-cruiser.glb', 'src/ships/models/regal-cruiser/regal-cruiser-low.glb', 'src/builds/models/station/*.glb', 'src/story/concert/models/*.glb', 'src/story/concert/models/musicians/*.glb',
     ...people.flatMap(looks), ...[...SMALL, ...SMALL_TOO].map((id) => `${M(id)}/${id}-small.glb`), ...lines.flatMap(([, id, text]) => [`src/chars/voices/${id}/mouth.json`, `src/chars/voices/${id}/${lineKey(text)}.ogg`])])];
 }
 // a file the films asked for that is not among them

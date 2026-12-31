@@ -33,6 +33,7 @@ reserved there and in this repository's history.
 | The Rim ships made for Pointella with Sogni (hauler, mining ship, pirate raider): their models and source pictures | `src/ships/models/hauler/`, `src/ships/models/miner/`, `src/ships/models/raider/` |
 | The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien, dice and Gravity looks) and the Gravity mothership and dart: their models and source pictures | `src/ships/models/flag-*/`, and `alien-`, `dice-` and `gravity-` with `shift`, `pierce`, `guard`, `jam`, `burst`, `src/ships/models/gravity-mothership/`, `src/ships/models/gravity-dart/` |
 | The news picture of the Dice colossus, the Walker and the pirate nest | `thumbs/titans.jpg` |
+| The New Year's concert film's palace, golden room, statues and musicians | `src/story/concert/models/` |
 | The Wing halls' pieces built by code in Blender and their news picture | `src/builds/hall/`, `thumbs/wing-hall.jpg` |
 | The ships and buildings built by code in Blender (Dice, Regal, eight Terran and seven Gravity ships, ten buildings) and their news picture | their folders in `src/ships/models/` and `src/builds/models/`, `thumbs/regal-code.jpg` |
 | The Dusk ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/dusk-*/`, `models-full/ships/dusk-*` |

@@ -19,9 +19,10 @@ smaller (12.6 MB against 84 and 93), because one part is used many times. For cr
 | `builds.py`, `textures_builds.py` | the ten plain buildings ([builds.md](builds.md)): dark steel (`TINT`, `WEAR`), `TEAL` lines of light, solar cells, rock, the portal's swirl |
 | `hall.py`, `textures_hall.py` | a Wing hall's 23 pieces ([lms/wings.md](lms/wings.md), "The pieces in 3D"): gears, truss, books, trees, tentacles; what a Wing paints is a material of its own; made light by `tools/model-kit/hall.mjs`, not `low.py` |
 | `titans.py`, `textures_titans.py` | the Dice colossus, the Walker and the pirate nest ([builds.md](builds.md)): armour from any set of corners (`armour`), joints, pistons, bellows, curved shields (`blade`); one side built, the other mirrored (`flipped`) |
+| `palace.py`, `room.py` | the concert film's palace and golden room ([concert-film.md](concert-film.md)): a kit of its own for old buildings (Corinthian columns, arched windows, balustrades, scrolls, shells); `low` builds the light one from the same script |
 | `low.py` | a light copy: plain shapes, one picture baked from the full parts (colour, light, relief, shine); every part stays a node |
 | `station_low.py`, `vault_low.py`, `anchor_low.py`, `hq_low.py` | those plain shapes |
-| `pack.mjs` | packs a model for the repo; `--lines`: only its shape |
+| `pack.mjs` | packs a model for the repo; `--lines`: only its shape; `--statue <triangles>`: a figure without a picture, one unit high |
 
 The steps with their commands: [the Aerie's README](../src/builds/models/aerie/README.md). All of it takes about two minutes.
 

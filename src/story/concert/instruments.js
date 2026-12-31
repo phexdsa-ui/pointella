@@ -1,4 +1,4 @@
-// The concert's instruments, built here by code (docs/concert-film.md): no files. Each in the size it has beside a figure 10 tall (a metre is 5.7).
+// The concert's instruments, built here by code (docs/concert-film.md): no files (horn, harp and drums in carved.js). Each in the size it has beside a figure 10 tall (a metre is 5.7).
 //   build(name)     -> { geo, bow }: one geometry; its corners hang on bone 0 (the instrument) or 1 (what moves: the bow, the slide, the sticks); attributes color, aMR (metal, rough), aProp
 //   WOOD            the picture of varnished wood with its f-holes, for all of them: `material.map`
 //   LONG            how long each is from end to end, BOW: a bow's length. Where the hands go is players.js's
@@ -6,9 +6,10 @@
 //   flute, oboe, clarinet, bassoon, trumpet, trombone: along +x from the mouth; horn: the mouth at 0, bell behind; harp: stands on y 0, its strings in the x-y plane, the player at -x
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { drum, harp, horn } from './carved.js';
 
 export const LONG = { violin: 3.4, viola: 3.85, cello: 7, bass: 10.4, flute: 3.8, oboe: 3.7, clarinet: 3.9, bassoon: 7.4, trumpet: 2.9, trombone: 5.2 }, BOW = 4.2;
-const V = (...a) => new THREE.Vector3(...a), GOLD = [[1, 0.66, 0.24], 1, 0.2], SILVER = [[0.93, 0.94, 0.97], 1, 0.2], BLACK = [[0.012, 0.011, 0.012], 0, 0.32], IVORY = [[0.85, 0.8, 0.7], 0, 0.4], STRING = [[0.8, 0.8, 0.78], 1, 0.3], STICK = [[0.17, 0.055, 0.022], 0, 0.3], MAPLE = [[0.55, 0.25, 0.09], 0, 0.3];
+const V = (...a) => new THREE.Vector3(...a), GOLD = [[1, 0.66, 0.24], 1, 0.2], SILVER = [[0.93, 0.94, 0.97], 1, 0.2], BLACK = [[0.012, 0.011, 0.012], 0, 0.32], IVORY = [[0.85, 0.8, 0.7], 0, 0.4], STRING = [[0.5, 0.5, 0.49], 1, 0.3], STICK = [[0.17, 0.055, 0.022], 0, 0.3], MAPLE = [[0.3, 0.105, 0.03], 0, 0.26];
 const WHITE_UV = [0.985, 0.985];
 
 // a part: colour, metal and roughness for all of its corners, which of the two bones it hangs on; uv: true keeps its own place on the wood's picture
@@ -23,6 +24,9 @@ const box = (x, y, z, w, h, d) => new THREE.BoxGeometry(w, h, d).translate(x, y,
 const bell = (prof, round = 28) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), round); // along +y
 const turnTo = (way, at = [0, 0, 0]) => new THREE.Matrix4().compose(V(...at), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(...way).normalize()), V(1, 1, 1));
 
+const KIT = { part, tube, rod, box, ball, bell, turnTo, GOLD, SILVER, IVORY };
+export const drumOf = (how) => mergeGeometries(drum(KIT, how));
+
 // ---- the violin and its family. The outline: how wide the body is along its length (0: the end button, 1: where the neck begins)
 const OUT = [[0, 0], [0.006, 0.075], [0.03, 0.15], [0.09, 0.235], [0.19, 0.29], [0.28, 0.28], [0.335, 0.235], [0.352, 0.243], [0.375, 0.2], [0.44, 0.163], [0.51, 0.157], [0.575, 0.172], [0.62, 0.205], [0.638, 0.2], [0.68, 0.212], [0.78, 0.236], [0.87, 0.215], [0.94, 0.15], [0.985, 0.075], [1, 0]];
 function widths(n) { const out = []; for (let i = 0; i <= n; i++) { const u = 0.5 - 0.5 * Math.cos(i / n * Math.PI), x = i / n * 0.35 + u * 0.65, k = Math.max(1, OUT.findIndex((p) => p[0] >= x)), a = OUT[k - 1], b = OUT[k], q = (x - a[0]) / (b[0] - a[0] || 1); out.push([x, k === 1 || k === OUT.length - 1 ? a[1] + (b[1] - a[1]) * Math.sqrt(k === 1 ? q : 1 - Math.sqrt(Math.max(0, 1 - q))) : a[1] + (b[1] - a[1]) * q]); } return out; }
@@ -34,10 +38,10 @@ function fiddle({ long, body, rib, arch, neckUp, big = false }) {
   const top = half + arch, end = long * 0.985, box0 = long * 0.875, w = B * 0.034, nY = half + arch * 0.3, bridge = B * 0.55, bH = top + B * 0.105, nutY = nY + B * 0.05 + neckUp;
   P.push(part(rod([B * 0.96, half * 0.7, 0], [box0, nY - B * 0.02 + neckUp, 0], w * 1.05, w * 0.85), MAPLE), part(rod([box0 - w, nY - B * 0.015 + neckUp, 0], [end - w, nY - B * 0.05 + neckUp * 0.6, 0], w * 0.95, w * 0.7), MAPLE)); // neck, peg box
   { const pts = []; for (let i = 0; i <= 26; i++) { const a = i / 26 * Math.PI * 3.6, r = B * 0.062 * (1 - i / 30); pts.push([end - r * Math.sin(a) * 1, nY - B * 0.03 + neckUp * 0.6 + r * Math.cos(a) - B * 0.03, 0]); } P.push(part(tube(pts, B * 0.021, 40, 6), MAPLE), part(rod([end, nY - B * 0.06 + neckUp * 0.6, -B * 0.05], [end, nY - B * 0.06 + neckUp * 0.6, B * 0.05], B * 0.022), MAPLE)); }
-  for (let i = 0; i < 4; i++) { const x = box0 + (end - box0) * (0.15 + i * 0.19), s = i % 2 ? 1 : -1; P.push(part(rod([x, nY + neckUp * 0.8, -s * w], [x, nY + neckUp * 0.8, s * B * 0.085], B * 0.009), BLACK), part(ball(x, nY + neckUp * 0.8, s * B * 0.1, B * 0.02, 6).scale(1, 1, 1), BLACK)); }
+  for (let i = 0; i < 4; i++) { const x = box0 + (end - box0) * (0.15 + i * 0.19), s = i % 2 ? 1 : -1; P.push(part(rod([x, nY + neckUp * 0.8, -s * w], [x, nY + neckUp * 0.8, s * B * 0.07], B * 0.007), BLACK), part(ball(x, nY + neckUp * 0.8, s * B * 0.08, B * 0.015, 6).scale(1, 1, 1), BLACK)); }
   { const g = new THREE.BoxGeometry(box0 - B * 0.72, B * 0.02, w * 2.1, 1, 1, 3), a = (B * 0.72 + box0) / 2, tilt = Math.atan2(nutY - (top + B * 0.045), box0 - B * 0.72); g.rotateZ(tilt); g.translate(a, (nutY + top + B * 0.045) / 2 - B * 0.012, 0); P.push(part(g, BLACK)); } // finger board
   P.push(part(box(B * 0.2, top + B * 0.012, 0, B * 0.3, B * 0.02, B * 0.075), BLACK), part(box(bridge, (top + bH) / 2 - B * 0.01, 0, B * 0.012, bH - top + B * 0.02, B * 0.115), IVORY)); // tail piece, bridge
-  for (let i = 0; i < 4; i++) { const z = (i - 1.5) * B * 0.03; P.push(part(rod([B * 0.34, top + B * 0.03, z * 0.8], [bridge, bH, z], B * 0.0035, B * 0.0035, 4), STRING), part(rod([bridge, bH, z], [box0, nutY + B * 0.008, z * 0.55], B * 0.0035, B * 0.0035, 4), STRING)); }
+  for (let i = 0; i < 4; i++) { const z = (i - 1.5) * B * 0.03; P.push(part(rod([B * 0.34, top + B * 0.03, z * 0.8], [bridge, bH, z], B * 0.0026, B * 0.0026, 4), STRING), part(rod([bridge, bH, z], [box0, nutY + B * 0.008, z * 0.55], B * 0.0026, B * 0.0026, 4), STRING)); }
   if (big) P.push(part(rod([0.05, 0, 0], [-B * 0.24, 0, 0], B * 0.012), STRING)); else P.push(part(new THREE.SphereGeometry(B * 0.1, 12, 8).scale(1, 0.22, 1.1).translate(B * 0.07, top * 0.9 + B * 0.02, B * 0.12), BLACK)); // the spike; or where the chin lies
   // the bow: a stick that bends a little towards its hair, white hair, a black frog with a silver end
   { const L = BOW * (long > 9 ? 0.92 : 1), pts = []; for (let i = 0; i <= 10; i++) pts.push([i / 10 * L, 0.2 - 0.13 * Math.sin(i / 10 * Math.PI) + 0.02, 0]); const h = part(box(L / 2, 0, 0, L * 0.94, 0.012, 0.07), IVORY, { prop: 1 }); P.push(part(tube(pts, 0.034, 20, 6), STICK, { prop: 1 }), h, part(box(0.14, 0.09, 0, 0.3, 0.17, 0.09), BLACK, { prop: 1 }), part(rod([-0.12, 0.2, 0], [0.02, 0.2, 0], 0.045), SILVER, { prop: 1 }), part(box(L - 0.03, 0.09, 0, 0.09, 0.2, 0.06), IVORY, { prop: 1 })); }
@@ -60,12 +64,8 @@ const MAKE = {
   trombone() { const L = LONG.trombone, r = 0.055; return [part(rod([0, 0, 0], [0.24, 0, 0], 0.1, 0.045), SILVER), part(rod([0.2, 0, 0], [L * 0.55, 0, 0], r), GOLD), part(rod([0.35, 0, 0.42], [L * 0.55, 0, 0.42], r), GOLD), part(rod([0.5, 0, 0], [0.5, 0, 0.42], 0.03), GOLD), // what stays, and the slide (bone 1)
     ...[0, 0.42].map((z) => part(rod([L * 0.18, 0, z], [L * 0.78, 0, z], r * 1.25), SILVER, { prop: 1 })), part(tube([[L * 0.77, 0, 0], [L * 0.83, 0, 0.04], [L * 0.855, 0, 0.21], [L * 0.83, 0, 0.38], [L * 0.77, 0, 0.42]], r * 1.25, 24), GOLD, { prop: 1 }), part(rod([L * 0.2, 0, 0], [L * 0.2, 0, 0.42], 0.03), SILVER, { prop: 1 }),
     part(tube([[0.4, 0, 0.42], [-0.3, 0.02, 0.46], [-1.15, 0.05, 0.55], [-1.42, 0.08, 0.75], [-1.15, 0.1, 0.98], [-0.3, 0.12, 1.02], [0.6, 0.12, 1.02]], 0.075, 50), GOLD), part(bell([[0.075, 0], [0.1, 0.8], [0.16, 1.3], [0.3, 1.62], [0.56, 1.8], [0.62, 1.84], [0.6, 1.86], [0.3, 1.66], [0.12, 1.2]]), GOLD, { at: turnTo([1, 0, 0], [0.55, 0.12, 1.02]) })]; },
-  // round in front of the player, the bell down at the right hip, looking back
-  horn() { const C = [-0.35, -1.35, 1.25], ring = (r, z, a0, a1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r, C[2] + z + 0.12 * i / n]; });
-    return [part(rod([0, 0, 0], [-0.02, -0.03, 0.24], 0.085, 0.04), SILVER), part(tube([[-0.02, -0.03, 0.24], [0.1, -0.2, 0.8], [0.45, -0.55, 1.2], ...ring(1.0, 0, 0.75, -Math.PI * 1.9, 30)], 0.05, 90), GOLD), part(tube(ring(0.86, 0.06, 0, Math.PI * 2, 36), 0.055, 80), GOLD), part(tube(ring(0.66, 0.02, 0.4, Math.PI * 2.2, 30), 0.05, 60), GOLD), part(tube([[C[0] - 0.5, C[1] + 0.3, C[2]], [C[0] + 0.1, C[1] + 0.1, C[2] + 0.1], [C[0] + 0.45, C[1] - 0.3, C[2]]], 0.05, 20), GOLD), ...[0, 1, 2].map((i) => part(rod([C[0] + 0.1 + i * 0.22, C[1] + 0.05 + i * 0.1, C[2] - 0.06], [C[0] + 0.1 + i * 0.22, C[1] + 0.05 + i * 0.1, C[2] + 0.26], 0.13, 0.13, 14), SILVER)),
-      part(tube([[C[0] - 0.75, C[1] + 0.72, C[2] + 0.05], [C[0] - 1.12, C[1] + 0.1, C[2] - 0.02], [C[0] - 1.05, C[1] - 0.55, C[2] - 0.2], [C[0] - 0.95, C[1] - 0.95, C[2] - 0.55]], 0.12, 24, 12), GOLD), part(bell([[0.12, 0], [0.17, 0.35], [0.3, 0.7], [0.62, 0.98], [0.92, 1.08], [0.93, 1.11], [0.6, 1.02], [0.26, 0.74], [0.14, 0.4]], 36), GOLD, { at: turnTo([-0.35, -0.62, -0.72], [C[0] - 0.98, C[1] - 0.86, C[2] - 0.46]) })]; },
-  harp() { const top = 9.6, P = [part(rod([3.6, 0.7, 0], [4.35, top, 0], 0.2, 0.2, 18), GOLD), part(bell([[0.2, 0], [0.42, 0.15], [0.3, 0.4], [0.46, 0.7], [0.52, 0.95], [0.3, 1.1], [0, 1.25]], 20), GOLD, { at: turnTo([0.08, 1, 0], [4.3, top - 0.25, 0]) }), part(box(1.9, 0.35, 0, 4.4, 0.7, 1.7), GOLD), part(tube([[4.3, top - 0.1, 0], [3.4, top - 0.5, 0], [2.4, top - 1.5, 0], [1.5, top - 1.75, 0], [0.7, top - 1.3, 0], [0.25, top - 1.35, 0]], 0.2, 40, 10), GOLD)];
-    const g = new THREE.CylinderGeometry(0.28, 0.62, 7.8, 10); g.scale(0.62, 1, 1); P.push(part(g, [[0.42, 0.17, 0.05], 0, 0.22], { at: turnTo([-0.42, 1, 0], [1.75, 4.35, 0]) })); for (let i = 0; i < 26; i++) { const k = i / 25, x = 3.55 - k * 3.1, y0 = 0.75 + (3.35 - x) * 2.05, pts = [[4.3, top - 0.1], [3.4, top - 0.5], [2.4, top - 1.5], [1.5, top - 1.75], [0.7, top - 1.3], [0.25, top - 1.35]], j = Math.max(1, pts.findIndex((p) => p[0] <= x)), a = pts[j - 1], b = pts[j], y1 = a[1] + (b[1] - a[1]) * (a[0] - x) / (a[0] - b[0]); if (y1 > y0 + 0.2) P.push(part(rod([x, y0, 0], [x, y1, 0], 0.014, 0.014, 4), i % 7 === 0 ? [[0.7, 0.05, 0.05], 0, 0.4] : i % 7 === 3 ? [[0.03, 0.05, 0.2], 0, 0.4] : IVORY)); } return P; },
+  // carved.js: the horn round in front of the player, the bell down at the right hip, looking back; the harp
+  horn: () => horn(KIT), harp: () => harp(KIT),
   // two sticks, each along +x from the hand: 0 the left one, 1 the right
   sticks() { return [0, 1].map((i) => [part(rod([-0.4, 0, 0], [2.0, 0, 0], 0.04, 0.03), MAPLE, { prop: i }), part(ball(2.02, 0, 0, 0.07, 8), MAPLE, { prop: i })]).flat(); },
   mallets() { return [0, 1].map((i) => [part(rod([-0.4, 0, 0], [2.0, 0, 0], 0.035, 0.03), MAPLE, { prop: i }), part(ball(2.05, 0, 0, 0.17, 12), [[0.8, 0.76, 0.68], 0, 0.9], { prop: i })]).flat(); },

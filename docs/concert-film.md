@@ -13,6 +13,12 @@ note. A wave of light runs through the hall, the bell strikes, Future's harp swe
 
 Ivan is calm, proud and dead serious, never the joke. Future has a part of her own (Phex missed her in the first pictures): `queen`, `harp`, `sweep`, `wish`, `queenclaps`. Vesper conducts, Delinda leads the violins, Bärchen plays the horn, Doge the snare drum.
 
+## How it should look
+
+Phex, 2026-12-31, on what to make better: "I just want to know which kinds of scene paths we should enhance with really high quality assets", then "You can start building them"; about the room "The gold of the Viennese, so should be shiny" and
+"Look at some real shot from Vienna", with a photo of a golden concert hall, which is the model for our room: golden women carry the balcony, white muses rest on the gables over the doors, a coffered golden ceiling (ours opens to the stars), crystal
+chandeliers, silver organ pipes in a white temple front with golden columns. Four musicians in evening dress (Phex chose them on a card) sit in the front row and in about half of the seats behind; the crew plays between them. *Which seats, and everything built, are choices.*
+
 ## The parts (`src/story/concert/`)
 
 | File | What |
@@ -20,9 +26,11 @@ Ivan is calm, proud and dead serious, never the joke. Future has a part of her o
 | `notes.js` | made by `tools/film/concert-score.py`, never by hand: every note's second and length, every beat, the film's marks |
 | `score.js` | from those: where a bow, a slide or a drumstick is at any second, where the bar is for Vesper, when hands clap |
 | `shots.js` | the shot list; every cut lies on a bar or a mark of the music, so it follows when the score changes |
-| `instruments.js` | eighteen instruments built here by code |
+| `instruments.js`, `carved.js` | eighteen instruments built here by code; the harp, the horn and the drums with all their carving and valves |
+| `parts.js`, `palace.js`, `models/` | the palace outside, the golden room, the statues, the musicians: files, made as [models/README.md](../src/story/concert/models/README.md) says; each part of palace and room is drawn once for all its places |
+| `musicians.js` | the four musicians, extras who are not in `rigged.js` (`buildTextured({ own })`); they keep their own clothes |
 | `players.js` | how somebody holds an instrument, worked out from their own body; the orchestra and the guests, bent by the graphics chip |
-| `hall.js`, `room.js` | the hall (its measures: `PLAN`), its outside from the same walls, the clock of dots; the gold it is mirrored in |
+| `hall.js`, `room.js` | the hall (its measures: `PLAN`; the room's parts are built to them), stage, flowers, chandeliers, the clock of dots; the gold it is mirrored in |
 | `concert.js` | the scenes, the camera, light, whales, ship, fireworks |
 
 - **What one hears is what one sees**: a section moves only when it has a note. `partOf(section, second)` gives how far the bow is and whether it plays or rests; down and up strokes take turns, a long note takes the whole bow.
@@ -32,8 +40,9 @@ Ivan is calm, proud and dead serious, never the joke. Future has a part of her o
 - **The orchestra and the guests** are the characters' small models in evening dress (painted on by the shader: tails with a white shirt, or a gown's colour). A picture holds twelve moments of each way to play, and the chip picks.
   Whole when nearer than 44 units (22 on a phone), else light.
 - **Vesper turns round** to the guests in the march (`facing`), as is the custom, and conducts their clapping: soft, then loud.
+- **Vesper's sleeves** (`hollow`): her coat came with a flat lid at each wrist; it is darkened, so one looks into the sleeve.
 - **No strobe**, as in the New Year film.
-- **A phone** (`light`): only Ivan and Future are whole, as at the party; everybody else is their small model, with fewer guests drawn whole, less confetti, and the lean light of the party film (engine.md). 513 MB of graphics memory.
+- **A phone** (`light`): only Ivan and Future are whole, as at the party; everybody else is their small model, with fewer guests drawn whole, less confetti, and the lean light of the party film (engine.md). The room, palace, statues and musicians come in their `-low` files, and from outside the stars, the statues and the walls under the balcony are not drawn. The test holds it to 550 MB of graphics memory and 2.5 million triangles a picture.
 - **Hair and cloth hang from a quiet pose first** (`calmed`): how they first hang is remembered, and a film that began with raised arms had Future's hair over her face.
 
 ## The sound
