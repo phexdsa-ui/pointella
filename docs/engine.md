@@ -38,7 +38,8 @@ tools build on it, never the other way round.
 
 A page says which frames count, `view.judge(gap)`: not while loading, in a menu or in slow motion. A phone that stays under 45
 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot of the
-screen (`least`). `?px=` on a page keeps them fixed. A new size empties the canvas, so the stage draws its last scene again at once:
+screen (`least`). `?px=` on a page keeps them fixed. With `rise: true` (the films' page) the pixels come back after three seconds
+without a slow picture; when that was too much, the next try waits twice as long. A new size empties the canvas, so the stage draws its last scene again at once:
 no empty frame flashes up.
 
 **60 and 120 are not always ours.** A phone with an adaptive screen goes from 120 to 60 Hz when nobody touches it, and back at a
@@ -98,6 +99,8 @@ For a scene that should look filmed (first the pirates' live shot, [story-scene.
 and lose colour, corners darken, a little grain. The options are at the top of the file. Not together with `createGlow`: it has its own glow, which picks light softly from all pixels.
 
 - Soft picture and glow are worked out at half the size and less: 15 small steps a frame. The scene itself is drawn once.
+- **Edges** are smoothed once more on the finished picture (`SMOOTH` in `film.js`; Phex, 2026-12-31: "looks a bit sharp in edges ... it needs smoothening"). The four samples a pixel has are mixed as bright light, before
+  highlights roll off, so beside a lamp an edge was a stair again. The grain comes after it.
 - Only what is behind the focus goes soft, not what is in front of it.
 - A page calls `stage.judge` before it draws, and draws in `onSize`: a new size empties the canvas, and `stage` cannot draw a film by itself.
 - A material that writes colours as the eye sees them (the mouth's inside in `src/chars/face-rig.js`) shines in a picture of light: turn them into light first (`seen()` there).
@@ -161,6 +164,14 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
 - **Cloth keeps to five small steps a picture.** The film took 90: it told `fit()` a character's size in every picture, and that hung the cloth anew each time (78 ms instead of 8).
   `fit()` now does nothing when nothing changed.
 - **A late picture must not make the next one late.** The film ran the cloth up for over a second after every jump, the sound went on meanwhile, so it jumped again, for ever. Played live there is no run-up (`party.quick`).
+- **A cut costs nothing.** Phex: "there are massive FPS losses at scene changes". Cloth that comes to a new place hangs anew, up to 90 small steps for each dressed character in one picture. Every shot is now drawn once before the film
+  starts (`party.warm`), how the cloth hangs there is kept (`keep()` in `src/chars/swing.js`), and at the cut it is put there without a step (`rest(kept)`): 62 to 4 ms a cut in a headless browser.
+- **Further away, cloth takes turns**: whoever stands nearer than 17 units, and Ivan, swings in every picture, of the others one a picture (`later` in `party.js`). Only live.
+- **Further away, fewer triangles** (`src/engine/coarser.js`): `addSteps(mesh, [0.045, 0.09])` joins up a model's corners anew at load, for two coarser ways to draw it, without another file. The coarser one is taken when its
+  cells are about a dot of the screen wide; shadows and the floor's mirror always take the coarsest. Smaller triangles nobody sees, they only glitter.
+- **Measured wrong, twice**: a page that waits for a test (`?still=1`) takes another way than one that plays, and an average over a shot says nothing about its first picture. Measure what plays, and each cut by itself.
+- **A thing tied to a bone** (a hat, a stick) gets its place from the skeleton's binding (`boneInverses`), where the body's corners are too, not from where the bones stand in the scene: a model can be put up beside its bones.
+- A mirror floor draws the scene twice, and three.js the shadows with it: the film's mirror takes the shadows of the picture before (`shadowMap.autoUpdate` in `party.js`).
 - Of sparks and the like only what is in the air is handed over (`setDrawRange` in `src/story/party/fireworks.js`): 35 000 to 220 000 instead of 770 000.
 - **Whom the camera does not see is left out** (`unseen` in `src/story/party/party.js`): three.js tells it for things that stand still, not for a skinned model that says `frustumCulled = false`. Of five dressed
   characters two or none are often enough; cloth hangs anew when they come into the picture. Only live: a video is drawn with everybody.

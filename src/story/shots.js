@@ -159,9 +159,9 @@ export const FILMS = {
 
 export function cutOf(intro, list, F, beat = BEAT) {
   let from = 0; const shots = list.map((s) => { const secs = s.beats * beat, one = { ...s, from, secs, at: typeof s.at === 'function' ? s.at(F) : s.at, run: s.run?.(F) }; from += secs; return one; });
-  return { shots, secs: from, hits: F.hits ?? [],
+  return { shots, secs: from, hits: F.hits ?? [], stay: null, // stay: a shot that goes on past its end, for as long as it is set (a player dances on)
     show(t, faces, lens = null) { // lens(v, shot): the person's own turn of the camera (look.js)
-      t = Math.max(0, Math.min(from - 1e-4, t)); const s = shots.findLast((x) => t >= x.from), at = t - s.from; if (!s.black && !s.screen) { intro.clock = t; const own = s.cam ? (v, P) => s.cam(ease(at / s.secs) * 0.5 + at / s.secs * 0.5, v, P) : null; intro.view(s, s.at + at * s.rate, faces, lens ? (v, P) => lens(own ? { ...v, ...own(v, P) } : v, s) : own); }
+      const on = this.stay && t >= this.stay.from ? this.stay : null; if (!on) t = Math.max(0, Math.min(from - 1e-4, t)); const s = on ?? shots.findLast((x) => t >= x.from), at = t - s.from; if (!s.black && !s.screen) { intro.clock = t; const own = s.cam ? (v, P) => s.cam(ease(at / s.secs) * 0.5 + at / s.secs * 0.5, v, P) : null; intro.view(s, s.at + at * s.rate, faces, lens ? (v, P) => lens(own ? { ...v, ...own(v, P) } : v, s) : own); }
       return { shot: s, at };
     } };
 }
