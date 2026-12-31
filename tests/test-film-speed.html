@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: what each detail of the New Year film costs</title>
+<!--
+  How long a picture of the New Year film (games/film.html?film=newyear) takes, scene by scene, and what each detail of it costs (docs/engine.md, "What a page costs"; Phex: "a test identifying
+  detail render times would also be useful"). A picture is timed until the graphics card has really finished it; then again without one detail, and the difference is what that detail costs.
+  Milliseconds are only worth something on the device itself: here they are for reading, what fails is counted in steps and sparks. ?light=0 measures "Max detail", the plain address "Lighter characters".
+  Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #stage { position: fixed; top: 0; left: 0; width: 100vw; height: min(50vw, 60vh); border: 0; }
+  #out { margin: calc(min(50vw, 60vh) + 8px) 8px 8px; font: 11px/1.5 monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="film"></iframe>
+<script type="module">
+import { createCosts, hide } from '../src/engine/costs.js';
+import { createChecks, frameErrors, keepStorage, until } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, frame = document.getElementById('stage'), back = keepStorage(), light = new URLSearchParams(location.search).get('light') !== '0', robot = navigator.webdriver;
+const S = () => frame.contentWindow.__cut, rest = () => new Promise((r) => setTimeout(r)), ms = (x) => `${Math.max(0, x).toFixed(1)} ms`;
+try {
+  frame.src = `../games/film.html?film=newyear&mute=1&still=1&light=${light ? 1 : 0}${robot ? '&px=0.15' : ''}`; await until(() => S(), 20000); check(light ? 'it loads, with the lighter characters' : 'it loads, in max detail', await until(() => S().ready || S().error, 250000) && !S().error, S().error);
+  const film = S(), { party } = film.intro, { three } = film.stage, who = party.people.who; party.quick = true;
+  let at = 0; const C = createCosts(three, (i) => film.paint(at + i / 30, 1 / 30)), { spent } = C;
+  C.time(party.people, 'pose', 'poses'); C.time(party.crowd, 'sort', 'guests sorted'); C.time(three, 'render', 'telling the graphics card'); for (const id in who) if (who[id].c.worn) C.time(who[id].c.worn, 'step', 'cloth and hair');
+  // ---- one detail taken out: how, and how to put it back
+  const M = party.fest.mirror;
+  const PARTS = { 'the main characters': hide(...Object.values(who).map((o) => o.home)), 'the guests': hide(party.crowd.mesh), 'the fireworks': hide(party.works.points), 'the moving light': hide(party.fest.disco.group),
+    'the mirror in the floor': () => { const was = M.draw; M.draw = () => M.off(); return () => { M.draw = was; }; }, shadows: () => { three.shadowMap.autoUpdate = false; return () => { three.shadowMap.autoUpdate = true; }; }, 'blur and glow': () => { film.intro.film.on = false; return () => { film.intro.film.on = true; }; } };
+  const N = robot ? 1 : 9, sums = {}, steps = [], wholes = []; let sparks = 0, all = 0; const cloths = Object.values(who).filter((o) => o.c.worn).map((o) => o.c.worn.swing);
+
+  for (const [id, words] of [['ramp', 'They come down the ramp'], ['reveal', 'They see the party'], ['party', 'The party'], ['grump', 'Ivan sulks'], ['sky', 'Midnight'], ['all', 'Everybody dances'], ['play', 'Your turn']].filter(([id]) => !robot || /ramp|party|sky/.test(id))) { // a machine without a graphics card is slow at it: three scenes there
+    const s = film.cut.shots.find((x) => x.id === id); at = s.from + s.secs * 0.4; section(words); C.row(3); C.clear();
+    const was = cloths.map((c) => c.ticks), n = robot ? 3 : 15; const { whole, cpu } = C.row(n); steps.push(Math.max(...cloths.map((c, i) => (c.ticks - was[i]) / n))); wholes.push(whole); const P = party.works.points; if (P.visible) sparks = Math.max(sparks, P.geometry.drawRange.count); all = P.geometry.attributes.position.count;
+    const say = [`     a picture  ${ms(whole)} = ${Math.round(1000 / whole)} a second`, `     processor  ${ms(cpu)}: ${Object.entries(spent).map(([k, v]) => `${k} ${ms(v / n)}`).join(', ')}`];
+    for (const [k, off] of Object.entries(PARTS)) { const d = C.without(off, N); (sums[k] ??= []).push(d); say.push(`     ${k.padEnd(24)} ${ms(d)}`); await rest(); }
+    say.forEach((x) => t.note(x.trim())); check(`"${words}" is measured`, whole > 0 && cpu > 0);
+  }
+  section(`all scenes together, ${film.stage.width} × ${film.stage.height} at ${film.stage.pixels.toFixed(1)}`);
+  for (const [k, v] of Object.entries(sums).map(([k, l]) => [k, l.reduce((a, b) => a + b) / l.length]).sort((a, b) => b[1] - a[1])) t.note(`${k.padEnd(24)} ${ms(v)} on average`);
+  check('cloth takes at most five small steps a picture', Math.max(...steps) <= 5.01 && Math.max(...steps) > 0, `${Math.max(...steps).toFixed(1)}`); // 90 when it was hung anew in each: one picture every three seconds on Phex's phone
+  check('only sparks in the air go to the graphics card', sparks > 100 && sparks < all * 0.6, `${sparks} of ${all}`);
+  { const p = who.warrior.c.worn.swing, was = p.ticks; party.quick = true; film.paint(film.cut.shots.find((x) => x.id === 'solo').from + 1, 0.03); check('after a jump the cloth is not run up when it plays live', p.ticks - was <= 90, p.ticks - was); }
+  if (!robot) check('this device manages 25 pictures a second in every scene', Math.max(...wholes) < 40, `the slowest takes ${ms(Math.max(...wholes))}`);
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check(`stopped: ${e.message}`, false, e.stack); }
+back(); frame.src = 'about:blank'; t.done();
+</script>
