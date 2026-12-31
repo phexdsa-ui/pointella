@@ -21,7 +21,7 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 | Add gear | The **shelf**: a picture of every piece, by where it is worn. Tap it on or off, or drag it onto the body (the same outfit as on the Characters page) |
 | Stand | Goes through the poses: stand, arms out, guard, strike, walk |
 | Close | A piece in hand is looked at from close, or the whole body stays |
-| Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first, each with a picture of its worst moment. Tap one: the character stands still there, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` **Green test** draws the body flat green and the gear flat violet (loose hair orange) and plays every move after the other ([characters.md](characters.md#the-green-test)). **Left arm** and **Right arm** hang the arms further off the body in every move ([characters.md](characters.md#the-arms-space)) |
+| Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first, each with a picture of its worst moment. Tap one: the character stands still there, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` **Green test** draws the body flat green and the gear flat violet (loose hair orange) and plays every move after the other ([characters.md](characters.md#the-green-test)). **Left arm** and **Right arm** hang the arms further off the body in every move ([characters.md](characters.md#the-arms-space)) **Speed** says how long this device takes for a picture of them ([below](#speed)) |
 | Menu | The characters with their pictures, Save, Open, Copy, and the Face tool, the Lip tool and the Characters page (Moves) for the same character |
 
 - A pair of pads is set together: the right one is the mirror of the left.
@@ -34,6 +34,12 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 - `node tools/character-fits.mjs <file> [...]` puts how the pieces sit into `src/chars/gear/fits.js`. All pages, Brawl
   and Last Man Standing use it from then on, since `makePiece` puts every piece there. Then make the
   portraits again ([gear.md](gear.md)) when a commander's look changed.
+
+## Speed
+
+Phex: "a test identifying detail render times would also be useful", "probably belongs to the character tool too". **Check**, then **Speed**: the character moves on for a few pictures and a panel says how long
+one takes on this device, the processor's share, and what body, coat, cape, hair, gear and shadows each cost, the dearest first. Who has cloth is shown in it for that. **Steps of cloth** turns coral over five a
+picture ([engine.md](engine.md), "What runs where"). It is `games/designer/speed.js` on `src/engine/costs.js`. Only the phone itself can say what a phone manages.
 
 ## Buffers
 
