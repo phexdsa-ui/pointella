@@ -29,7 +29,7 @@ try {
   // ---- one detail taken out: how, and how to put it back
   const M = party.fest.mirror;
   const PARTS = { 'the main characters': hide(...Object.values(who).map((o) => o.home)), 'the guests': hide(party.crowd.mesh), 'the fireworks': hide(party.works.points), 'the moving light': hide(party.fest.disco.group),
-    'the mirror in the floor': () => { const was = M.draw; M.draw = () => M.off(); return () => { M.draw = was; }; }, shadows: () => { three.shadowMap.autoUpdate = false; return () => { three.shadowMap.autoUpdate = true; }; }, 'blur and glow': () => { film.intro.film.on = false; return () => { film.intro.film.on = true; }; } };
+    'the mirror in the floor': () => { const was = M.draw; M.draw = () => M.off(); return () => { M.draw = was; }; }, shadows: () => { three.shadowMap.autoUpdate = false; return () => { three.shadowMap.autoUpdate = true; }; }, 'four in ten of the pixels (sharpness 1.3 for 2)': () => { const st = film.stage, was = st.pixels; st.pixels = was * 0.65; return () => { st.pixels = was; }; }, 'blur and glow': () => { film.intro.film.on = false; return () => { film.intro.film.on = true; }; } };
   const N = robot ? 1 : 9, sums = {}, steps = [], wholes = []; let sparks = 0, all = 0; const cloths = Object.values(who).filter((o) => o.c.worn).map((o) => o.c.worn.swing);
 
   for (const [id, words] of [['ramp', 'They come down the ramp'], ['reveal', 'They see the party'], ['party', 'The party'], ['grump', 'Ivan sulks'], ['sky', 'Midnight'], ['all', 'Everybody dances'], ['play', 'Your turn']].filter(([id]) => !robot || /ramp|party|sky/.test(id))) { // a machine without a graphics card is slow at it: three scenes there

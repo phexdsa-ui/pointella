@@ -63,7 +63,7 @@ let quiet = false, story = null, cut = null, logo = null, signs = null, T = {}, 
 // a drag looks around, on pause too; a word about it once the first scene stands
 const look = S.look = createLook($('wide'), { onUse: () => { $('tip').classList.remove('on'); }, onMove: () => { if (S.ready && !S.playing && !S.ended) S.paint(S.t, 0); } });
 const again = () => { if (S.ready && !S.playing) S.paint(S.t, 0); };
-const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, rise: true, onFrame: frame, onBack: () => { (story?.intro ?? story?.party)?.again?.(); again(); },
+const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, rise: true, least: 1.3 /* less looks blurred (Phex: "sharpness 0.8 is bad or?") */, onFrame: frame, onBack: () => { (story?.intro ?? story?.party)?.again?.(); again(); },
   onSize: () => { const d = Math.min(2, devicePixelRatio); sign.width = Math.round(sign.clientWidth * d); sign.height = Math.round(sign.clientHeight * d); again(); } });
 
 const MOUTH = ['jawOpen', 'mouthWide', 'mouthRound', 'lipPress', 'upperLipRaise'];

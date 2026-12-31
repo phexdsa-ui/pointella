@@ -46,8 +46,8 @@ no empty frame flashes up.
 Fewer pixels help only a slow graphics card. A page that says how long its own code took, `view.judge(gap, work)`, keeps its pixels when that is more than 70 % of the frame, and with `rise` gets them back. The films' page does:
 Phex's phone stood at 0.8, the least, while the processor was the limit.
 
-Nor do they help a graphics card that is busy with triangles. With the cloth on other cores Phex's phone stood at 0.8 again, 23 ms a picture ("sharpness 0.8 is bad or?"). So such a page also looks what the pixels are worth: when
-a fifth fewer made it less than 8 % faster they come back at once and stay for 20 s (then 40, 80, 120), and with `rise` it tries every few seconds whether more of them cost anything. The numbers are choices made while building.
+The films' page never goes under 1.3 (`least`): 0.8 looked blurred on Phex's phone ("sharpness 0.8 is bad or?"). In the New Year film's dance it took 40 ms a picture at 2.0 and 23 at 0.8, so about half of the graphics card's time goes with the
+pixels there. Tried and taken out again: giving pixels back when fewer of them did not help. That takes three seconds to see and a film cuts sooner, so it compared one shot with another and stayed at 2.0 with 25 pictures a second.
 
 **60 and 120 are not always ours.** A phone with an adaptive screen goes from 120 to 60 Hz when nobody touches it, and back at a
 touch. In the frame counter everything doubles at once then: 8.5 to 17 ms a frame, and the code's time too (the processor probably
@@ -195,6 +195,9 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
   - There is no memory shared between the cores: that needs headers which GitHub's site cannot send. Each picture sends about 4 kB there and 40 kB back, handed over, not copied.
   - A worker has no import map, so the code in it is given three.js (`makeSwing(THREE)`), and the page tells it the address.
   - Not for a hand that holds the cloth (`grip`) or a coat thrown back (`sweep`). Brawl and the other pages still swing on the page; Brawl would be the next to gain. The film's `?cores=0` turns it off, `?fps=1` says how many are at work.
+- **Lean light for a phone** (`lean` of `createFilm` and `createMirror`; "Lighter characters"): the film look's picture holds light in 11 bits a colour (`R11F_G11F_B10F`, 4 bytes for 8) and two samples a pixel for four. A phone's graphics chip works
+  tile by tile in a small memory of its own; what does not fit takes more rounds. The last step smooths edges anyway. Beside the old picture, sharpness 1.5: no pixel more than 25 of 255 apart, 2 on average, which is the grain. The blur's 27 places in its disc are
+  numbers in the shader now, not a sine and cosine each for every pixel. What a phone gains is not measured yet; `tests/test-film-speed.html` says there what the pixels cost.
 - **A shader's `pow` never gets less than nothing**: `pow(1.0 - v, ...)` at an edge, where v can come out a hair over 1, is no number on some graphics cards, and bloom makes a black and white dotted line of it (a laser sheet's far edge). Write `pow(max(0.0, 1.0 - v), ...)`.
 - **Further away, fewer triangles** (`src/engine/coarser.js`): `addSteps(mesh, [0.045, 0.09])` joins up a model's corners anew at load, for two coarser ways to draw it, without another file. The coarser one is taken when its
   cells are about a dot of the screen wide; shadows and the floor's mirror always take the coarsest. Smaller triangles nobody sees, they only glitter.
