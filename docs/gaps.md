@@ -192,7 +192,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
-- The New Year film ([new-year-film.md](new-year-film.md)): does it run smoothly on a phone since the cloth's fix (2026-12-31; it was one picture every three seconds), what does `tests/test-film-speed.html` say there, does Max detail run on a phone at all, do the stick and the dances feel right, does the music go round without a gap? Nobody has heard its sound yet: is the countdown loud enough, do the drops sit on the cuts?
+- The New Year film ([new-year-film.md](new-year-film.md)): does it run smoothly on a phone, also at the cuts, since the second round of fixes (2026-12-31; Phex had 21 pictures a second in the last part before it), what does `tests/test-film-speed.html` say there, does Max detail run on a phone at all, do the stick and the dances feel right, does the music go round without a gap (measured, not heard)? Is the countdown loud enough, do the drops sit on the cuts?
 - Nova's, Delinda's and Nyx's New Year looks and the eleven party moves ([characters.md](characters.md#what-swings)): how smooth they run.
 - The galaxy map's Neon and Realistic ([lms/galaxy.md](lms/galaxy.md#neon-and-realistic)): frames a second close by a few systems and over a whole region, how long the older dots show at the first opening, and
   whether the card's picture runs smoothly. To confirm: that it starts with Neon.
