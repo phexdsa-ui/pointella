@@ -162,7 +162,7 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
 
 | On the graphics card | On the processor |
 | --- | --- |
-| Every triangle and dot, bent by its bones; the guests (one model, 230 places); sparks, confetti, beams (a shader works out where each is from the time) | The bones of a pose, the 200 to 350 guide points of a character's cloth and hair (`src/chars/swing.js`), who stands where |
+| Every triangle and dot, bent by its bones; the guests (one model, 230 places); sparks, confetti, beams (a shader works out where each is from the time) | The bones of a pose, the 200 to 350 guide points of a character's cloth and hair (`src/chars/swing.js`; live in the film on other cores), who stands where |
 
 - The guide points stay on the processor: each depends on its neighbours, there are few of them, and four small steps take 2 to 4 ms.
 - **Cloth works on plain numbers** (`src/chars/swing.js`): Ivan and Future ask 32 000 times a picture whether a point has gone into a limb. Points and limbs lie in number arrays in there, and a point that can't reach a
@@ -180,9 +180,18 @@ Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1
 - **A late picture must not make the next one late.** The film ran the cloth up for over a second after every jump, the sound went on meanwhile, so it jumped again, for ever. Played live there is no run-up (`party.quick`).
 - **A cut costs nothing.** Phex: "there are massive FPS losses at scene changes". Cloth that comes to a new place hangs anew, up to 90 small steps for each dressed character in one picture. Every shot is now drawn once before the film
   starts (`party.warm`), how the cloth hangs there is kept (`keep()` in `src/chars/swing.js`), and at the cut it is put there without a step (`rest(kept)`): 62 to 4 ms a cut in a headless browser.
-- **Further away, cloth takes turns**: whoever stands nearer than 17 units, and Ivan, swings in every picture, of the others one a picture (`later` in `party.js`). Whoever is smaller
+- **Further away, cloth takes turns** (where the page swings it itself): whoever stands nearer than 17 units, and Ivan, swings in every picture, of the others one a picture (`later` in `party.js`). Whoever is smaller
   than a fifth of the picture (`TINY`), Ivan too, takes turns and swings at half the speed, which is half the small steps: in the wide shots with the fireworks cloth was still half of the processor's work. A choice made while building. Only live.
-- **On Phex's phone** (2026-12-31, before the last two): 33 to 80 pictures a second instead of 21, sharpness 1.6 to 2.0 instead of 0.8, the processor still the limit (11 to 27 ms). Next would be the cloth in a worker of its own.
+- **On Phex's phone** (2026-12-31, before the last two): 33 to 80 pictures a second instead of 21, sharpness 1.6 to 2.0 instead of 0.8, the processor still the limit (11 to 27 ms). After that the cloth went to other cores (next point).
+- **Cloth on another core** (`src/chars/swing-far.js`; Phex: "actually the rebuild for multi core usage would be nice"). Played live, the film's dressed characters have their cloth and hair worked out in web workers, one for each, three at most
+  and never all of the phone's cores. The page poses the bones and says where they are; the worker (`swing-worker.js`) makes the same steps with the same code (`swing-core.js`), and its answer is drawn with the next picture. All shots,
+  headless: 9.8 to 6.6 ms a picture on the page's own core.
+  - The cloth is one picture late against the legs, but rides with the bone it hangs on. For the same poses it is the same to the last digit (`test-new-year-smooth.html`).
+  - At a cut the kept bones (`keep()`) are put in place in the same picture; an answer still on its way from before the cut is thrown away.
+  - A core that is behind gets no heap of poses: the next one makes up the time. No answer for a second, an error, or a browser without workers: the page swings the cloth itself, as before, with the turns below. Until the workers have loaded too.
+  - There is no memory shared between the cores: that needs headers which GitHub's site cannot send. Each picture sends about 4 kB there and 40 kB back, handed over, not copied.
+  - A worker has no import map, so the code in it is given three.js (`makeSwing(THREE)`), and the page tells it the address.
+  - Not for a hand that holds the cloth (`grip`) or a coat thrown back (`sweep`). Brawl and the other pages still swing on the page; Brawl would be the next to gain. The film's `?cores=0` turns it off, `?fps=1` says how many are at work.
 - **A shader's `pow` never gets less than nothing**: `pow(1.0 - v, ...)` at an edge, where v can come out a hair over 1, is no number on some graphics cards, and bloom makes a black and white dotted line of it (a laser sheet's far edge). Write `pow(max(0.0, 1.0 - v), ...)`.
 - **Further away, fewer triangles** (`src/engine/coarser.js`): `addSteps(mesh, [0.045, 0.09])` joins up a model's corners anew at load, for two coarser ways to draw it, without another file. The coarser one is taken when its
   cells are about a dot of the screen wide; shadows and the floor's mirror always take the coarsest. Smaller triangles nobody sees, they only glitter.

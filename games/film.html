@@ -46,7 +46,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
 // &start=play: the game's start, it loads and plays at once, with Skip; &start=ask: it asks first. Both have the switch "Play at every start"
 // ?in=films: in the Films page (games/films.html), the same with start=play; start=hold: it loads, then waits for __cut.jump / pause / dance (the studio)
 // ?from=dance: it begins where the viewer dances (a film with a `play` shot)
-// ?px=<n> pixels fixed   ?still=1 loads at once and waits: window.__cut.paint(t, dt) draws any second (recording, tests)   ?mute=1 no sound   ?fps=1 how fast it runs   ?play=1 without a tap   ?light=1 the lighter people a phone gets (light=0: not)   ?warm=0 without drawing each scene once before the start (tests)
+// ?px=<n> pixels fixed   ?still=1 loads at once and waits: window.__cut.paint(t, dt) draws any second (recording, tests)   ?mute=1 no sound   ?fps=1 how fast it runs   ?play=1 without a tap   ?light=1 the lighter people a phone gets (light=0: not)   ?cores=<n> how many processor cores the cloth gets beside the page's own (0: none)   ?warm=0 without drawing each scene once before the start (tests)
 import { BEAT, FILMS } from '../src/story/shots.js';
 import { readVoice, VOICES } from '../src/chars/voice.js';
 import { keepFetch } from '../src/res/keep.js';
@@ -105,7 +105,7 @@ async function load() {
   try {
     await step(0.02, 'Loading…');
     const [{ createStory }, { createSigns }, { createTalker }, { RIGGED }, { makeLogo }] = await Promise.all([import('../src/story/film.js'), import('../src/story/signs.js'), import('../src/chars/talk.js'), import('../src/chars/cast/rigged.js'), import('./lms/logo.js')]);
-    stage.fit(); story = S.intro = await createStory(stage, { film: name, dots: name === 'newyear' ? (await import('./dice-head.js')).HEAD_DOTS : null, light: LIGHT, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut; if (story.party) { story.party.quick = !q.has('still'); ({ handAt } = await import('../src/story/party/player.js')); setHud(); }
+    stage.fit(); story = S.intro = await createStory(stage, { film: name, dots: name === 'newyear' ? (await import('./dice-head.js')).HEAD_DOTS : null, light: LIGHT, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut; if (story.party) { story.party.quick = !q.has('still'); if (!q.has('still')) { const { createFar, coresFor } = await import('../src/chars/swing-far.js'), dressed = Object.values(story.party.people.who).filter((o) => o.c.worn).length; story.party.far = createFar({ cores: q.has('cores') ? +q.get('cores') : Math.min(dressed, coresFor()) }); } ({ handAt } = await import('../src/story/party/player.js')); setHud(); }
     for (const [i, id] of ['grimm', 'warrior', 'captain'].entries()) if (story.intro) { const one = createTalker({ seed: 3 + i * 2 }); T[id] = { update: (dt, o) => one.update(dt, { ...o, tune: RIGGED[id].tune }) }; }
     if (story.party) for (const id of new Set(cut.shots.flatMap((s) => (s.lines ?? []).map((l) => l[1])))) { const one = createTalker({ seed: 5 }), tune = (RIGGED[id].looks?.coat ?? RIGGED[id]).tune; P[id] = { update: (dt, o) => one.update(dt, { ...o, tune }) }; }
     const lines = cut.shots.flatMap((s) => s.lines ?? []);
@@ -133,7 +133,7 @@ function stopRound() { if (going) { going.src.stop(); going = S.going = null; } 
 
 // ---- playing
 // ?fps=1: pictures a second, and how long the processor works on one; the rest of the time it waits for the graphics card
-const rate = q.get('fps') === '1' ? (() => { const box = document.createElement('div'); box.id = 'rate'; $('wide').append(box); let n = 0, all = 0, work = 0; return (gap, ms) => { n++; all += gap; work += ms; if (all < 1000) return; box.textContent = `${Math.round(n * 1000 / all)} pictures a second · processor ${(work / n).toFixed(0)} ms of ${(all / n).toFixed(0)} · sharpness ${stage.pixels.toFixed(1)}`; n = all = work = 0; }; })() : null;
+const rate = q.get('fps') === '1' ? (() => { const box = document.createElement('div'); box.id = 'rate'; $('wide').append(box); let n = 0, all = 0, work = 0; return (gap, ms) => { n++; all += gap; work += ms; if (all < 1000) return; box.textContent = `${Math.round(n * 1000 / all)} pictures a second · processor ${(work / n).toFixed(0)} ms of ${(all / n).toFixed(0)} · sharpness ${stage.pixels.toFixed(1)}${story?.party?.far?.ready ? ` · cloth ${story.party.far.ms.toFixed(0)} ms on ${story.party.far.cores} more` : ''}`; n = all = work = 0; }; })() : null;
 function frame(now, gap) {
   if (!S.playing) return; stage.judge(gap, S.work); const dt = Math.min(0.1, gap / 1000), heard = going ? going.t : sound && !sound.paused && sound.currentTime > 0 && !cut.stay ? sound.currentTime : null;
   let t = S.t + dt; if (heard !== null) { const off = heard - t; t = Math.abs(off) > 0.2 ? heard : t + off * 0.08; } // the sound's clock ticks in small jumps: follow it softly

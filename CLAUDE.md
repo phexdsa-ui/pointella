@@ -182,7 +182,7 @@ tabs and in text, no emoji; resources in any text show icon + colour.
 - A new page with a 3D view starts on the engine, `createStage` in `src/engine/stage.js`
   ([docs/engine.md](docs/engine.md)), not on its own `WebGLRenderer`. `src/engine/` imports nothing from `games/` or `ui/`.
 - What moves in large numbers moves on the GPU ([docs/engine.md](docs/engine.md), "What runs where"; Phex: "ensure such things are rendered in gpu"): dots, sparks,
-  crowds, cloth and hair as drawn. The processor only turns bones and swings a cloth's few hundred guide points: five small steps a picture at most, no run-up while it plays live.
+  crowds, cloth and hair as drawn. The processor only turns bones and swings a cloth's few hundred guide points: five small steps a picture at most, no run-up while it plays live. Live, that can go to other cores (`src/chars/swing-far.js`).
   A new scene or outfit is timed by detail (`src/engine/costs.js`, `tests/test-film-speed.html`) before it goes to a phone.
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
