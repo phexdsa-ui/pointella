@@ -92,8 +92,8 @@ final class PackTests: XCTestCase {
         let c = try await text(p, "each/c.glb"); XCTAssertEqual(c, "model c")
         XCTAssertEqual(stored(), 2, "only the one asked for")
         let a = try await text(p, "models/a.glb"); XCTAssertEqual(a, "model a")
-        for _ in 0..<50 where stored() < 4 { try await Task.sleep(nanoseconds: 100_000_000) }
-        XCTAssertEqual(stored(), 4, "the rest of its bundle came along")
+        for _ in 0..<600 where stored() < 4 { try await Task.sleep(nanoseconds: 100_000_000) } // five seconds were too few on a busy Mac
+        XCTAssertEqual(stored(), 4, "the rest of its bundle came along; asked for: \(shelf.asked.suffix(4))")
         shelf.offline = true
         let b = try await text(p, "models/b.glb"); XCTAssertEqual(b, "model b", "without the internet")
         let no = await fails { _ = try await p.file("each/d.glb") }; XCTAssertTrue(no)

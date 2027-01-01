@@ -142,7 +142,7 @@ final class OpenPack: @unchecked Sendable {
         lock.lock(); let new = followed.insert(bundle).inserted; lock.unlock()
         guard new else { return }
         let all = res.files.values.filter { $0.bundle == bundle && isHash($0.sha) && store.have($0.sha, $0.size) == nil }
-        Task.detached(priority: .background) { [store] in
+        Task.detached(priority: .utility) { [store] in
             for f in all { guard (try? await store.get(f.sha, f.size, from: OpenPack.addresses(res: f.sha))) != nil else { return } }
         }
     }
