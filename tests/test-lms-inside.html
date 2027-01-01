@@ -53,6 +53,8 @@ try {
   await goIn(); check('a tap opens the rooms over the whole game', L.insideDoor.isOpen && L.insideDoor.frame.getBoundingClientRect().height === win.innerHeight && L.insideDoor.frame.getBoundingClientRect().width === win.innerWidth);
   const T = L.g.T; await inside();
   check('it is your mothership, at your level', /your mothership/i.test(r$('#name').textContent) && R.__interior.level === 1 && R.document.querySelectorAll('#tags button').length === 5, r$('#name').textContent);
+  { const sel = (el) => { const s = R.getComputedStyle(el); return s.webkitUserSelect ?? s.userSelect; }, type = R.document.createElement('input'); r$('#name').append(type);
+    check('a long press marks nothing blue in here (an iPad, Phex\'s photo of 2027-01-01), a field for words still takes them', ['#name', '#core', '#sum', '#tip'].every((s) => sel(r$(s)) === 'none') && sel(type) === 'text', `${sel(r$('#name'))} ${sel(type)}`); type.remove(); }
   await until(() => L.g.T > T + 0.3, 8000); check('the game goes on behind it', L.g.T > T + 0.3, `${T} to ${L.g.T}`);
 
   section('the Compass in here (Phex: "that group must be visible consistant in other views, just toggled to the right options")');
