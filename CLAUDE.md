@@ -1,7 +1,7 @@
 # Pointella
 
 The games, characters, ships and designers round a face drawn as dots (WebGL2, plain ES modules, no build step), and
-their Android apps (android/), which show the same pages in WebViews. The floating head (overlay.html), the singer, their
+their Android apps (android/) and iPad app (ios/), which show the same pages in WebViews. The floating head (overlay.html), the singer, their
 mini-games and the Pointella app live in phexdsa-ui/pointella-floater; copies shared with it: [docs/gaps.md](docs/gaps.md).
 
 ## Skills and tools: look here first
@@ -38,6 +38,7 @@ The repo's text of a skill is the one that counts; it changes by pull request. T
   often). The studio on the PC: `tools/studio/start.mjs` (runs `terminal.py`).
 - **Apps** (`android/tools/`): `check-web.mjs`, `game-apps.mjs`, `res-bundles.mjs`, `split-res.mjs`, `web-set.mjs`, `sign-sets.mjs`, `upload-res.sh`, `fetch-vendor.sh`, `moved-app.sh`,
   icons `dice-icon.py`, `game-icons.py`, `lms-icon.py`, `sim-icon.py`.
+- **iPad app** (`ios/`, [docs/ipad-app.md](docs/ipad-app.md)): `ios/tools/home.mjs` (its own page and the list of games), `test-packs.mjs` (packs for its tests).
 - **Site and server**, run by GitHub: `tests/stamp-site.mjs`, `res-list.mjs`, `off-site.mjs`, `server/live-site.sh`, `vps-deploy.sh`, `vps-setup.sh`, `discord-deploy.sh`, `translate-check.mjs`.
 
 ## Tests are a must for new features

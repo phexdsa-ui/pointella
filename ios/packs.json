@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "kind": "ios-packs",
+  "packs": [
+    {
+      "id": "lms",
+      "app": "lms",
+      "title": "Last Man Standing",
+      "text": "Fly your fleets in a galaxy of 400 systems, or be the last one in a match.",
+      "page": "games/lms.html",
+      "release": "lms",
+      "branch": "live",
+      "art": "thumbs/lms-logo.jpg"
+    }
+  ]
+}

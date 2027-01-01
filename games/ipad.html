@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<script src="../test-errors.js"></script>
+<title>Pointella</title>
+<link rel="stylesheet" href="../ui/brand.css">
+<!--
+  The iPad app's own page (ios/, docs/ipad-app.md): the games it can have, each a pack it downloads, checks and keeps. The app answers
+  window.webkit.messageHandlers.core.postMessage({ do, id }) (HomeView.swift):
+    state    { build, core, packs: [{ id, title, text, art, build, bytes, newer, fits }], problem }
+    check    looks for newer packs and a newer app, then the state
+    get, remove    the state after it        open    the game on the whole screen        outside    { url } in the browser
+  and calls coreSays({ id, stage: download | unpack | models, pct }) while it downloads, coreSays({ refresh: true }) when it came back.
+  Without the app (a browser) the page says what the app is for.
+-->
+<style>
+  html, body { margin: 0; min-height: 100%; background: var(--night-900); color: var(--ink); font: 400 17px/1.4 var(--font-text); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  main { box-sizing: border-box; max-width: 1100px; min-height: 100vh; margin: 0 auto; padding: calc(28px + var(--in-t)) max(20px, var(--in-r)) calc(28px + var(--in-b)) max(20px, var(--in-l)); display: flex; flex-direction: column; gap: 24px; }
+  h1 { margin: 0; font: 400 30px/1.2 var(--font-display); }
+  .muted { color: var(--ink-muted); margin: 4px 0 0; }
+  #packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 480px)); gap: 20px; align-items: start; }
+  .pack { background: var(--night-700); border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column; }
+  .pack img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--night-800); border: 0; }
+  .pack .in { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 6px; }
+  .pack h2 { margin: 0; font: 600 21px/1.25 var(--font-text); }
+  .pack p { margin: 0; color: var(--ink-muted); }
+  .pack .said { font-size: 15px; min-height: 1.4em; }
+  .pack .said.bad { color: var(--bad); }
+  .keys { display: flex; gap: 12px; margin-top: 8px; }
+  .keys .pt-key { height: 52px; font-size: 16px; padding: 0 18px; }
+  .keys .pt-key.main { flex: 1; color: var(--on-dot); font-weight: 600; }
+  #coreGet { color: var(--on-dot); font-weight: 600; }
+  .dots { display: block; height: 8px; width: 0; transition: width .2s; background: radial-gradient(circle at 4px 4px, var(--dot) 3px, transparent 3.5px) 0 0 / 12px 8px repeat-x; }
+  .rail { background: radial-gradient(circle at 4px 4px, var(--night-600) 3px, transparent 3.5px) 0 0 / 12px 8px repeat-x; }
+  #foot { margin-top: auto; }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <header><h1>Pointella</h1><p class="muted" id="hint">In a game, swipe in from the left edge to come back here.</p></header>
+  <p class="said bad" id="problem" role="alert" hidden></p>
+  <div class="pt-row" id="core" hidden><div class="txt"><b>A newer Pointella app is out</b><span>Download it and open it in AltStore. Your games stay.</span></div><button class="pt-key main" id="coreGet" type="button">Show it</button></div>
+  <div id="packs"></div>
+  <p class="muted" id="web" hidden>This page belongs to the iPad app, which keeps our games in one place. In a browser, play them from the start page.</p>
+  <p class="muted" id="foot"></p>
+</main>
+<script type="module">
+const el = (id) => document.getElementById(id), make = (tag, set = {}) => Object.assign(document.createElement(tag), set);
+const SITE = 'https://phexdsa-ui.github.io/pointella/', APP = 'https://github.com/phexdsa-ui/pointella/releases/tag/ipad';
+const core = () => window.webkit?.messageHandlers?.core, ask = (what, id) => core().postMessage(id ? { do: what, id } : { do: what });
+const mb = (n) => `${n > 0 && n < 5e5 ? 'under 1' : Math.round(n / 1e6)} MB`;
+const STAGES = { download: 'Downloading', unpack: 'Checking', models: 'Getting the big files' };
+const cards = new Map(), busy = new Map(), wrong = new Map(), sure = new Set();   // by pack: its card, its download ({ stage, pct }), what went wrong, Remove tapped once
+let last = null;
+
+// names and words come from a list off the web: always as text
+function card(p) {
+  const c = { el: make('article', { className: 'pack' }), pic: make('img', { alt: '' }), name: make('h2'), text: make('p'), said: make('p', { className: 'said' }), rail: make('i', { className: 'rail' }), dots: make('i', { className: 'dots' }), main: make('button', { className: 'pt-key main', type: 'button' }), open: make('button', { className: 'pt-key', type: 'button' }), gone: make('button', { className: 'pt-key', type: 'button' }) };
+  const box = make('div', { className: 'in' }), keys = make('div', { className: 'keys' });
+  c.el.dataset.pack = p.id; c.said.setAttribute('role', 'status'); c.rail.append(c.dots); keys.append(c.main, c.open, c.gone); box.append(c.name, c.text, c.said, c.rail, keys); c.el.append(c.pic, box);
+  c.pic.onerror = () => { c.pic.onerror = () => { c.pic.hidden = true; }; c.pic.src = SITE + p.art; };   // a game newer than this app: its picture is on the site
+  if (p.art) c.pic.src = `../${p.art}`; else c.pic.hidden = true;
+  c.main.onclick = () => { const now = last.packs.find((x) => x.id === p.id); if (now.build && !now.newer) play(p.id); else get(p.id); };
+  c.open.onclick = () => play(p.id);
+  c.gone.onclick = () => { if (!sure.has(p.id)) { sure.add(p.id); paint(); setTimeout(() => { sure.delete(p.id); paint(); }, 4000); return; } sure.delete(p.id); run(p.id, 'remove'); };
+  return c;
+}
+
+function paint() {
+  if (!last) return;
+  for (const p of last.packs) {
+    let c = cards.get(p.id); if (!c) { cards.set(p.id, c = card(p)); el('packs').append(c.el); }
+    const at = busy.get(p.id), bad = wrong.get(p.id);
+    c.name.textContent = p.title; c.text.textContent = p.text;
+    c.said.textContent = bad ?? (at ? `${STAGES[at.stage] ?? 'Starting'}${at.pct ? ` ${at.pct}%` : ''}` : !p.fits ? 'Needs the newer Pointella app.' : !p.build ? 'Not on this iPad yet.' : p.newer ? 'An update is out.' : `${mb(p.bytes)} on this iPad`);
+    c.said.classList.toggle('bad', !!bad);
+    c.rail.hidden = !at; c.dots.style.width = `${at?.pct ?? 0}%`;
+    c.main.textContent = p.build ? (p.newer ? 'Update' : 'Play') : 'Get'; c.main.disabled = !!at || (!p.fits && !p.build); c.main.hidden = !!at;
+    c.open.textContent = 'Play'; c.open.hidden = !!at || !p.build || !p.newer;
+    c.gone.textContent = sure.has(p.id) ? 'Really remove?' : 'Remove'; c.gone.classList.toggle('danger', sure.has(p.id)); c.gone.hidden = !!at || !p.build;
+  }
+  for (const [id, c] of cards) if (!last.packs.some((p) => p.id === id)) { c.el.remove(); cards.delete(id); }
+  el('core').hidden = !(last.core > last.build);
+  if (last.problem) el('problem').textContent = last.problem;
+  el('problem').hidden = !el('problem').textContent;
+  el('foot').textContent = `App build ${last.build}`;
+}
+const take = (s) => { if (s && typeof s === 'object') { last = s; paint(); } };
+async function run(id, what) {
+  wrong.delete(id); el('problem').textContent = '';
+  try { take(await ask(what, id)); } catch (e) { wrong.set(id, String(e?.message ?? e)); paint(); }
+}
+async function get(id) {
+  if (busy.has(id)) return;
+  busy.set(id, { stage: 'download', pct: 0 }); paint();
+  await run(id, 'get'); busy.delete(id); paint();
+}
+const play = (id) => run(id, 'open');
+window.coreSays = (m) => {
+  if (m.refresh) { ask('state').then(take, () => {}); return; }
+  if (busy.has(m.id)) { busy.set(m.id, m); paint(); }
+};
+el('coreGet').onclick = () => core().postMessage({ do: 'outside', url: APP });
+const check = () => ask('check').then(take, () => {});   // no internet: what is here plays all the same
+
+async function start() {
+  const app = !!core(); el('web').hidden = app; el('hint').hidden = !app;
+  if (app) { take(await ask('state').catch(() => null)); check(); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && core()) check(); });
+window.__ipad = { start };
+start();
+</script>
+</html>
