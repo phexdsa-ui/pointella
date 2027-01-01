@@ -7,8 +7,8 @@
 //   side). There a page with `parts` in tests.js runs in parts (tests/parts.js); without SHARD every page runs whole.
 //   RERUN=1 a page that failed runs once more, alone, at the end; passed then, it counts as "flaky", not failed.
 //   SLOW=3 every page gets three times its limit (no graphics card: the dice table with many dice is that slow).
-//   NOTES=<file> writes down which files each page loaded that passed at once, WOULD=<file> are the pages whose pass could have
-//   been kept (tests/kept.mjs); one of those that fails says so. One page at a time only.
+//   NOTES=<file> writes down which files each page loaded and if it passed at once (one page at a time only), KEPT=<file> are the
+//   pieces that keep an earlier pass and are not run (tests/kept.mjs).
 //   On GitHub the results also go to the run's summary page (.github/workflows/browser-tests.yml).
 //
 // PW_MODULES: a node_modules with playwright, three@0.170.0 and cannon-es@0.20.0,
@@ -22,7 +22,7 @@
 // Verdicts as on the start page: pass, FAIL, look (no pass/fail: open it to look), and
 // timeout (still running at the page's limit). Exit code: 1 when a page failed or timed out.
 
-import { nameOf, shareOf, units } from './shares.mjs';
+import { keptIn, nameOf, shareOf, units, without } from './shares.mjs';
 import { blobs, note } from './kept.mjs';
 import { createRequire } from 'node:module';
 import { appendFileSync, readFileSync, statSync, existsSync } from 'node:fs';
@@ -45,7 +45,7 @@ const PAGES = process.env.PAGES && new Set(readFileSync(process.env.PAGES, 'utf8
 const LIST = shard(TESTS.filter((t) => (!ONLY || t.file.includes(ONLY)) && (!PAGES || PAGES.has(t.file))), process.env.SHARD);
 function shard(list, which) { // { ...test, name }: name is its file, with ?part=1/3 for a part
   if (!which) return list.map((t) => ({ ...t, name: t.file }));
-  return shareOf(units(list), ...which.split('/').map(Number)).map(({ t, part }) => ({ ...t, name: nameOf(t, part) }));
+  return shareOf(without(units(list), keptIn(process.env.KEPT)), ...which.split('/').map(Number)).map(({ t, part }) => ({ ...t, name: nameOf(t, part) }));
 }
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -121,7 +121,6 @@ async function run(browser, t) {
 
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader'] });
 const NOTES = AT_ONCE === 1 && process.env.NOTES, ALL = NOTES && blobs();
-const WOULD = new Map(process.env.WOULD ? readFileSync(process.env.WOULD, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t')) : []);
 const results = [], t0 = Date.now();
 const broken = (r) => r.verdict === 'FAIL' || r.verdict === 'timeout';
 const say = (r) => console.log(`${r.verdict.padEnd(7)} ${r.s.toFixed(1).padStart(6)} s  ${r.file}${r.verdict === 'pass' ? '' : '  ' + why(r).slice(0, 200)}`);
@@ -130,7 +129,7 @@ let next = 0;
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {
   while (next < LIST.length) {
     const t = LIST[next++], r = await run(browser, t); results.push(r); say(r);
-    if (NOTES && r.verdict === 'pass') appendFileSync(NOTES, JSON.stringify(note({ t, name: t.name, asked: ASKED, all: ALL, sha: process.env.SHA ?? '' })) + '\n');
+    if (NOTES && r.verdict !== 'look') appendFileSync(NOTES, JSON.stringify(note({ t, name: t.name, asked: ASKED, all: ALL, sha: process.env.SHA ?? '', bad: broken(r) })) + '\n');
   }
 }));
 if (process.env.RERUN) {
@@ -141,14 +140,12 @@ if (process.env.RERUN) {
     else Object.assign(r, r2);
   }
 }
-const wrong = results.filter((r) => WOULD.has(r.file) && (broken(r) || r.verdict === 'flaky'));
-for (const r of wrong) console.log(`KEPT ${r.verdict === 'flaky' ? 'flaky' : 'WRONG'}: ${r.file} would have kept its pass from ${WOULD.get(r.file).slice(0, 10)}`);
 await browser.close();
 server.close();
 const count = (v) => results.filter((r) => r.verdict === v).length;
 console.log(`\n${results.length} pages in ${((Date.now() - t0) / 60000).toFixed(1)} min, ${AT_ONCE} at once: ${count('pass')} passed, ${count('FAIL')} failed, ${count('look')} to look at, ${count('timeout')} timed out${count('flaky') ? `, ${count('flaky')} flaky` : ''}`);
 if (process.env.GITHUB_STEP_SUMMARY) {
   const cell = (x) => x.replace(/[|\n<]/g, ' ').slice(0, 300), odd = results.filter((r) => r.verdict !== 'pass' && r.verdict !== 'look');
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `**${count('pass')} of ${results.length} pages passed**\n\n${odd.length ? `| Page | | What |\n| --- | --- | --- |\n${odd.map((r) => `| ${r.file} | ${r.verdict} | ${cell(why(r))} |`).join('\n')}\n\n` : ''}${wrong.map((r) => `Would have kept its pass from ${WOULD.get(r.file).slice(0, 10)}, but ${r.verdict === 'flaky' ? 'was flaky' : 'failed twice'}: ${r.file}\n\n`).join('')}`);
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `**${count('pass')} of ${results.length} pages passed**\n\n${odd.length ? `| Page | | What |\n| --- | --- | --- |\n${odd.map((r) => `| ${r.file} | ${r.verdict} | ${cell(why(r))} |`).join('\n')}\n\n` : ''}`);
 }
 process.exit(count('FAIL') + count('timeout') ? 1 : 0);

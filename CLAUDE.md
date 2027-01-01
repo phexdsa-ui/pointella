@@ -21,7 +21,7 @@ writing one. How to call a tool stands at its top. Here in full, because after a
 The repo's text of a skill is the one that counts; it changes by pull request. The one in Phex's account only points here.
 
 - **Every clone, once**: `node tools/names.mjs setup` ([docs/names.md](docs/names.md)).
-- **Checks**: `tests/check-lists.mjs`, `run-all.mjs` (test pages), `affected.mjs` (which pages a change touches), `shares.mjs`, `kept.mjs` (passes a commit could keep), `texts.mjs` (the game's languages),
+- **Checks**: `tests/check-lists.mjs`, `run-all.mjs` (test pages), `affected.mjs` (which pages a change touches), `shares.mjs`, `kept.mjs` (passes a commit keeps), `texts.mjs` (the game's languages),
   `names-test.mjs`, `tools-test.mjs`, `studio-start.mjs`, `pool-compare.mjs` (battle maths).
 - **Look by eye**: `tests/face-shots.mjs` (faces), `hud-shots.mjs` (the game's HUD), `tools/model-kit/look.mjs` (models), `tools/film/film.mjs stills`.
 - **3D models** (`tools/model-kit/`, [docs/model-kit.md](docs/model-kit.md)): `sogni.mjs` (picture, model), `sogni-clips.mjs` (video, music), `finish.mjs` (into
@@ -72,7 +72,7 @@ tests in the same pull request. No tests, no merge.
   `tests/run-all.mjs` does all of that for every page in `tests.js`:
   `PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [name]`
   (setup at its top; the npm install stays outside the repo).
-- GitHub runs the pages a pull request touches, and every page each night on
+- GitHub runs the pages a pull request touches (not those that passed with the same files), and every page each night on
   main ([docs/testing.md](docs/testing.md)): wait for its **Browser tests**
   check before merging. The whole suite before a release: run that workflow by
   hand instead of on a computer.
