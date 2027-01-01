@@ -4,6 +4,8 @@
 //   node tests/kept.mjs fetch <folder>              the notes of earlier runs, from GitHub (needs gh, GITHUB_REPOSITORY, BRANCH, GITHUB_RUN_ID)
 //   node tests/kept.mjs <folder> <carry> < pages.txt   the pieces of these pages that keep their pass, "name <tab> commit" a line; how many,
 //                                                   and how much time, goes to stderr; <carry> gets the notes the next run still needs
+//   node tests/kept.mjs loads <folder> < changed.txt   the pages that loaded one of these files in an earlier run (tests/affected.mjs reads the
+//                                                   code and misses a path it can't see)
 //   node tests/kept.mjs --self-test                 its own checks (tests/check-lists.mjs runs them on GitHub)
 //
 // The runner serves every file itself, so it knows what a page really loaded, also what it asked for and did not get. NOTES=<file>
@@ -44,6 +46,12 @@ export function kept({ list, notes, all, now = Date.now() }) {
   return { keep, carry };
 }
 
+// the pages (of `pages`) whose notes name a changed file; words and what no page loads are in no note
+export function loads({ changed, pages, notes }) {
+  const files = new Set(changed), hit = new Set(notes.filter((n) => Object.keys(n.files).some((f) => files.has(f) && !FIXED.includes(f))).map((n) => n.name.split('?')[0]));
+  return pages.filter((p) => hit.has(p));
+}
+
 export function selfTest() {
   const all = new Map([...FIXED, 'tests/a.html', 'src/x.js'].map((f, i) => [f, `id${i}`])), t = { file: 'tests/a.html', parts: 2 };
   const n = note({ t, name: 'tests/a.html?part=1/2', asked: ['tests/a.html', 'src/x.js', 'src/gone.js'], all, sha: 'abc', at: 1000 });
@@ -66,6 +74,8 @@ export function selfTest() {
       const old = { ...n, name: 'tests/a.html?part=2/2', at: 900 }, bad = { ...old, at: 950, bad: true };
       const { carry } = kept({ list, notes: [n, old, bad], all, now: 2000 }); return carry.length === 2 && carry[0] === n && carry[1] === bad;
     })()],
+    ['loads: a page that loaded a changed file is picked, by the note of any of its parts, also when that run failed', loads({ changed: ['src/x.js'], pages: ['tests/a.html', 'tests/b.html'], notes: [{ ...n, bad: true }, { ...n, name: 'tests/b.html', files: { 'src/y.js': '1' } }] }).join() === 'tests/a.html'],
+    ['loads: ... also by a file it asked for in vain, not by the runner or for a page that has left', loads({ changed: ['src/gone.js'], pages: ['tests/a.html'], notes: [n] }).length === 1 && loads({ changed: FIXED, pages: ['tests/a.html'], notes: [n] }).length === 0 && loads({ changed: ['src/x.js'], pages: [], notes: [n] }).length === 0],
     ['kept: a note without the runner in it never holds', got({}, t, [{ ...n, files: { 'src/x.js': all.get('src/x.js') } }]) === ''],
   ];
 }
@@ -102,9 +112,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const r = selfTest(); for (const [n, ok] of r) console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}`);
     process.exit(r.every(([, ok]) => ok) ? 0 : 1);
   }
+  const lines = () => readFileSync(0, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
   if (how === 'fetch') await fetchNotes(folder);
+  else if (how === 'loads') { const { TESTS } = await import('../tests.js'); for (const p of loads({ changed: lines(), pages: TESTS.map((t) => t.file), notes: read(folder) })) console.log(p); }
   else {
-    const { TESTS } = await import('../tests.js'), pages = new Set(readFileSync(0, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean));
+    const { TESTS } = await import('../tests.js'), pages = new Set(lines());
     const list = units(TESTS.filter((t) => pages.has(t.file))), { keep, carry } = kept({ list, notes: read(how), all: blobs() });
     const min = (l) => Math.round(l.reduce((s, u) => s + u.s, 0) / 60);
     if (folder && carry.length) writeFileSync(folder, carry.map((n) => JSON.stringify(n) + '\n').join(''));

@@ -46,6 +46,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: The notes of earlier runs (tests/kept.mjs)
+        id: notes
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: node tests/kept.mjs fetch "$RUNNER_TEMP/notes"
       - id: pick
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,7 +63,11 @@ jobs:
           if [ -n "$PR" ]; then
             gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files?per_page=100" \
               -q '.[] | .filename, (.previous_filename // empty)' > changed.txt
-            node tests/affected.mjs < changed.txt > pages.txt
+            node tests/affected.mjs < changed.txt > named.txt
+            # and those that really loaded one of these files before, though no path in the code says so
+            node tests/kept.mjs loads "$RUNNER_TEMP/notes" < changed.txt > loaded.txt || : > loaded.txt
+            grep -vxFf named.txt loaded.txt | sed 's/^/picked by what it loaded: /' || true
+            sort -u named.txt loaded.txt > pages.txt
           else
             node -e "import('./tests.js').then(({ TESTS }) => console.log(TESTS.map((t) => t.file).join('\n')))" > pages.txt
           fi
@@ -64,14 +77,10 @@ jobs:
       # a page whose files did not change keeps its pass (docs/testing.md, "Kept passes"): pull requests only. Off without a
       # commit: Settings, Secrets and variables, Actions, Variables: KEEP_PASSES = off. If this step fails, every page runs.
       - id: kept
-        if: github.event_name == 'pull_request' && vars.KEEP_PASSES != 'off'
+        if: steps.notes.outcome == 'success' && vars.KEEP_PASSES != 'off'
         continue-on-error: true
         timeout-minutes: 3
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.head_ref }}
         run: |
-          node tests/kept.mjs fetch "$RUNNER_TEMP/notes"
           node tests/kept.mjs "$RUNNER_TEMP/notes" "$RUNNER_TEMP/passes.jsonl" < pages.txt > found.txt 2> count.txt || { cat count.txt; exit 1; }
           mv found.txt kept.txt; cat kept.txt count.txt
           { echo; cat count.txt; echo; echo '<details><summary>Kept, and the commit each passed on</summary>'; echo
