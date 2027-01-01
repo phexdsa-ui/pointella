@@ -52,7 +52,8 @@ a run of every page: `node tests/shares.mjs --times <log> ...`.
 `tests/affected.mjs` picks the pages: it follows the quoted file paths in each test page, and in the files those name.
 The start page's lists and the games hub's (`games/list.js`) only link to pages, so those are not followed.
 It would rather run a page too many. Try it: `echo games/dice.html | node tests/affected.mjs`; `--self-test` checks it.
-A file loaded by a path put together at run time from parts it can't see is missed; the night run covers those.
+A file loaded by a path put together at run time from parts it can't see is missed. So a pull request also runs the pages that loaded a changed
+file in an earlier run (the notes of "Kept passes" below; `node tests/kept.mjs loads`); what both miss, the night run covers.
 
 The machines have no graphics card, so every page gets three times its limit (`SLOW`), and they are no phone: speed, touch feel, sound and everything Android stay for a phone.
 
