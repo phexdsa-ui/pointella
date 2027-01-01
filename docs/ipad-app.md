@@ -68,7 +68,8 @@ to `main` it reaches every iPad, with no new app. Try it in the simulator first:
 
 ## Building
 
-`.github/workflows/ios.yml` runs on one of GitHub's Macs. It runs the tests, then the app gets and starts the released Last Man Standing in a 13-inch iPad
+`.github/workflows/ios.yml` runs on one of GitHub's Macs: an Intel one with iPadOS 26, because jobs for the newer ones (`xcode-27`, iPadOS 27) were thrown away in the queue
+on 2027-01-01. Started by hand it can ask for another (`mac`). It runs the tests, then the app gets and starts the released Last Man Standing in a 13-inch iPad
 Pro simulator. `main` publishes the release `ipad`, a branch a preview `preview-ipad-<branch>` with pictures of the simulator. There is no Mac here, so
 `ios/Pointella.xcodeproj` is written by hand: a new Swift file in the folder is found by itself.
 

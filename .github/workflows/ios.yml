@@ -16,6 +16,10 @@ on:
       - 'android/tools/sign-sets.mjs'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
+    inputs:
+      mac:
+        description: 'Which Mac: xcode-27 has the newest iPadOS, when there is one free'
+        default: macos-26-intel
 
 permissions:
   contents: write
@@ -26,7 +30,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
+    # GitHub has too few of its newer Macs (a job there is thrown away after 15 minutes in the queue, 2027-01-01); an Intel one comes at once
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
       # The repo uses SHA-256 object ids, which actions/checkout can't fetch yet, so check out by hand.
