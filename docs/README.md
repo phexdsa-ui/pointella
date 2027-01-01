@@ -11,7 +11,7 @@ request keeps these true and extends them: what to update is listed in
 | [engine.md](engine.md) | Our own engine (`src/engine/`): the 3D view every page can start on, speed control, the picture back after lost graphics memory, which pages are on it, what comes next. |
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
 | [assets-app.md](assets-app.md) | Pointella Assets, the Android app that keeps the big files once for all our apps: how the others find it, hand over and fall back, what it deletes. |
-| [ipad-app.md](ipad-app.md) | Pointella for iPad: one app that holds our games as signed packs, how it takes them, how it gets onto an iPad with AltStore, adding a game. |
+| [ipad-app.md](ipad-app.md) | Pointella for iPad: one app that holds our games, films and tools as signed packs, its start page and the list that controls it, how it takes them, how it gets onto an iPad with AltStore, adding a game. |
 | [game-apps.md](game-apps.md) | Brawl, Gate Racer, Relic dealer and the eight tools (designers, Scene editor, Face tool, Lip tool) as Android apps of their own: what is in them, how the build finds their files, how to add one. |
 | [resources.md](resources.md) | The apps' and the site's big files (3D models, music, the voice filter): downloaded once, checked by their hash, only changed ones again after an update; which stay in the APK. Pages and scripts as one signed set: an update without an install, and its key. |
 | [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |

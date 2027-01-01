@@ -27,7 +27,7 @@ import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
 import { readList, wrongs } from '../src/story/film-list.js';
-import { files as homeFiles } from '../ios/tools/home.mjs';
+import { LEVEL, files as homeFiles, pictures, shown } from '../ios/tools/home.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
 import { LANGS, allProblems, textProblems } from './texts.mjs';
 import { takeOut, takeOutAssets, takeOutOfGame } from './off-site.mjs';
@@ -475,11 +475,22 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
   const swift = ['PackSet', 'PackStore'].map((f) => readFileSync(join(ROOT, `ios/Pointella/${f}.swift`), 'utf8')).join('\n'), up = readFileSync(join(ROOT, 'android/tools/upload-res.sh'), 'utf8'), list = JSON.parse(readFileSync(join(ROOT, 'ios/packs.json'), 'utf8'));
   check('the iPad app knows the same key as the Android apps', /static let key = "([^"]+)"/.exec(swift)?.[1] === appKey());
   check('... and looks for big files in the releases the upload fills', /static let tags = \[(.*?)\]/.exec(swift)?.[1].replace(/[",]/g, '') === /^tags=\((.*)\)/m.exec(up)?.[1]);
-  const bad = list.packs.filter((p) => !existsSync(join(ROOT, p.page)) || !(p.app === p.release || GAME_APPS[p.app]?.release === p.release) || (p.art && !existsSync(join(ROOT, p.art)))).map((p) => p.id);
-  check('... and its games have a page, a release of ours and a picture', list.packs.some((p) => p.id === 'lms' && p.branch === 'live') && !bad.length, bad.join(', '));
+  const file = (page) => page.split('?')[0], text = (f) => readFileSync(join(ROOT, f), 'utf8'), what = shown(list.packs), ids = (l) => l.map((p) => p.id), twice = (l) => l.filter((x, i) => l.indexOf(x) !== i), tabs = ids(list.tabs), bad = [];
+  for (const p of list.packs) {
+    const own = `android/${p.app}/src/main/res/values/dice.xml`; // an app with a module of its own says its release there
+    if (!(p.app === p.release || GAME_APPS[p.app]?.release === p.release || (existsSync(join(ROOT, own)) && new RegExp(`"dice_release"[^>]*>${p.release}<`).test(text(own))))) bad.push(`${p.id}: no release of ours`); if (GAME_APPS[p.app] && GAME_APPS[p.app].page !== file(p.page)) bad.push(`${p.id}: not the page of its app`);
+    for (const x of [p.page, ...(p.items ?? []).map((i) => i.page)]) if (!existsSync(join(ROOT, file(x)))) bad.push(`${p.id}: no ${x}`); else if (!/__started|gameApp\(|toolApp\(|lms\/ui\.js|sim\/main\.js/.test(text(file(x)))) bad.push(`${p.id}: ${x} never says __started, so the app takes it for broken`);
+    if (!tabs.includes(p.tab)) bad.push(`${p.id}: no tab ${p.tab}`); bad.push(...twice(ids(p.items ?? [])).map((x) => `${p.id}: ${x} twice`));
+  }
+  for (const x of what) for (const k of ['title', 'short', 'text', 'art', 'tile']) if (!x[k]) bad.push(`${x.id}: no ${k}`); for (const f of pictures()) if (!existsSync(join(ROOT, f))) bad.push(`no ${f}`);
+  check('... and everything it shows has a page that says it runs, a release of ours, a tab, words and pictures', list.packs.some((p) => p.id === 'lms' && p.branch === 'live') && !bad.length && !twice(ids(list.packs)).length, [...bad, ...twice(ids(list.packs))].join('\n'));
+  { const on = ids(list.packs.find((p) => p.id === 'films').items), all = ids(JSON.parse(text('games/films.json')).films.filter((f) => !f.branch)), not = Object.values(GAME_APPS).filter((A) => A.release !== 'assets' && !list.packs.some((p) => p.release === A.release)).map((A) => A.name);
+    check('... every film of games/films.json and every game and tool with an app of its own is on it', all.join() === on.join() && !not.length, `films: ${all} | there: ${on} | not there: ${not}`); }
+  check('... and page and app agree on what the page may ask (LEVEL in ios/tools/home.mjs)', Number(/static let level = (\d+)/.exec(text('ios/Pointella/HomeView.swift'))?.[1]) === LEVEL);
   check('... and the server lets each of them in that plays online', readFileSync(join(ROOT, 'server/lms/main.js'), 'utf8').includes("'pointella://lms'"));
   const home = homeFiles(), lost = home.filter((f) => !existsSync(join(ROOT, f)));
-  check('... and its own page has all its files', home.length >= 6 && !lost.length, lost.join(', '));
+  const big = home.filter((f) => !lost.includes(f) && readFileSync(join(ROOT, f)).length > 1e6); // over 1 MB a file would not be in the page's own download
+  check('... and its own page has all its files, none of them over 1 MB', home.length >= 40 && !lost.length && !big.length, [...lost, ...big].join(', '));
 }
 
 // ---- full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen") ----

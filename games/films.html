@@ -37,6 +37,7 @@ html.studio .vw-top, html.studio #shelf { display: none; } html:not(.studio) #ro
   <div class="vw-stage"><div id="shelf"></div><div id="room"><div id="wait"><button class="pt-btn game" id="load" type="button">Open the film</button></div></div></div>
 </div>
 <script type="module">
+// ?watch=<a film of films.json> starts it at once; over, the app's start page comes back (the iPad app: docs/ipad-app.md)
 // ?in=studio: the studio's Films tool (games/studio/film.js)   &film=opening|pirates|battle|newyear|concert   ?px=<n> pixels fixed and ?mute=1 go on to the film   Tests read window.__films.
 import '../ui/viewer.js';
 import { FILMS } from '../src/story/shots.js';
@@ -54,7 +55,7 @@ const poster = (f) => `${f.fresh && !f.here ? SITE : '../'}thumbs/films/${f.id}.
 const urlOf = (id, how) => `film.html?${new URLSearchParams({ in: 'films', film: id, light: S.light ? '1' : '0', ...how, ...more })}`;
 
 // ---- the shelf: games/films.json, and in the app the site's one too (src/story/film-list.js)
-let now = null; const door = createDoor({ id: 'film', title: 'Film', url: () => urlOf(now.film, { start: 'play', ...(now.from ? { from: now.from } : {}) }), said: 'film', onClose: closed });
+let now = null, direct = false; const door = createDoor({ id: 'film', title: 'Film', url: () => urlOf(now.film, { start: 'play', ...(now.from ? { from: now.from } : {}) }), said: 'film', onClose: closed });
 const words = (f) => S.getting?.id === f.id ? S.getting.text : f.said ?? `${f.fresh ? (f.branch ? 'To try · ' : 'New · ') : ''}${f.from ? 'As long as you like' : clock(f.secs)} · ${size(f)}`, card = (id) => $('shelf').querySelector(`[data-film="${id}"]`);
 function cardOf(f) {
   const b = document.createElement('button'), i = document.createElement('img'), d = document.createElement('div'), t = document.createElement('b'), s = document.createElement('small');
@@ -70,7 +71,7 @@ function draw() {
 $('light').onclick = () => { S.light = !S.light; store(KEEP, { on: S.light }); draw(); };
 // what the site has by now. No net, or nonsense: the shelf stays as it is
 let looked = 0; S.look = async () => {
-  looked = Date.now(); try { const r = await fetch(`${SITE}games/films.json?${looked}`, { cache: 'no-store', signal: AbortSignal.timeout?.(15000) }), hosted = r.ok ? readList(await r.json()).filter((f) => !f.branch || usable(f)) : []; if (hosted.length && !S.getting) { list = join(own.filter(usable), hosted); draw(); } } catch { /* the next time */ } };
+  looked = Date.now(); try { const r = await fetch(`${SITE}games/films.json?${looked}`, { cache: 'no-store', signal: AbortSignal.timeout?.(15000) }), hosted = r.ok && window.Android?.update ? readList(await r.json()).filter((f) => !f.branch || usable(f)) : []; if (hosted.length && !S.getting) { list = join(own.filter(usable), hosted); draw(); } } catch { /* the next time */ } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.app && !door.isOpen && Date.now() - looked > 600000) S.look(); });
 // A film newer than the app: its pages come as the app's own signed update (docs/app-updates.md), the page loads again, and the film starts. The app says each step in __diceUpdating
 function get(f) {
@@ -91,7 +92,7 @@ function watch(f) {
   if (door.isOpen) return; now = f; page.classList.add('open'); enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); window.Tool?.watching?.(true);
   history.pushState(null, '', '#open'); door.open();
 }
-function closed() { page.classList.remove('open'); try { screen.orientation?.unlock?.(); } catch { /* it never was locked */ } window.Tool?.watching?.(false); if (location.hash === '#open') history.back(); card(now.id)?.focus({ preventScroll: true }); }
+function closed() { const gone = direct && window.Android?.close; page.classList.remove('open'); try { screen.orientation?.unlock?.(); } catch { /* it never was locked */ } window.Tool?.watching?.(false); if (location.hash === '#open') history.back(); card(now.id)?.focus({ preventScroll: true }); if (gone) window.Android.close(); }
 addEventListener('popstate', () => { if (location.hash !== '#open') door.close(); });
 if (location.hash === '#open') history.replaceState(null, '', location.pathname + location.search); // loaded anew while a film was on
 
@@ -106,7 +107,7 @@ async function room() {
   };
   const { plug } = await import('./studio/film.js'); const T = plug(R); $('load').onclick = () => T.option('load'); S.room = R; S.tool = window.studioTool = T;
 }
-if (studio) await room(); else { if (S.asApp()) { list = join(own.filter(usable), []); S.look(); } draw(); if (S.app) wanted(); }
+if (studio) await room(); else { if (S.asApp()) { list = join(own.filter(usable), []); S.look(); } draw(); if (S.app) wanted(); const f = q.has('watch') && list.find((x) => x.id === q.get('watch') && !x.fresh); if (f && !door.isOpen) { direct = true; watch(f); } }
 S.ready = true;
 </script>
 </body>

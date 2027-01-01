@@ -1,16 +1,32 @@
 {
   "v": 1,
   "kind": "ios-packs",
+  "tabs": [{"id": "games", "title": "Games", "icon": "games", "go": "Play"}, {"id": "films", "title": "Films", "icon": "film", "go": "Watch"}, {"id": "tools", "title": "Tools", "icon": "build", "go": "Open"}],
   "packs": [
-    {
-      "id": "lms",
-      "app": "lms",
-      "title": "Last Man Standing",
-      "text": "Fly your fleets in a galaxy of 400 systems, or be the last one in a match.",
-      "page": "games/lms.html",
-      "release": "lms",
-      "branch": "live",
-      "art": "thumbs/lms-logo.jpg"
-    }
+    {"id": "lms", "app": "lms", "title": "Last Man Standing", "short": "Last Man Standing", "text": "Your fleets, a galaxy of 400 systems.", "page": "games/lms.html", "release": "lms", "branch": "live", "tab": "games", "art": "thumbs/ipad/lms.webp", "tile": "thumbs/ipad/lms-tile.webp", "logo": "thumbs/ipad/lms-logo.webp"},
+    {"id": "brawl", "app": "brawl", "title": "Brawl", "short": "Brawl", "text": "Two fighters, taps and swipes.", "page": "games/brawl.html", "release": "brawl", "branch": "main", "tab": "games", "art": "thumbs/ipad/brawl.webp", "tile": "thumbs/ipad/brawl-tile.webp", "core": 1006},
+    {"id": "race", "app": "race", "title": "Gate Racer", "short": "Racer", "text": "Through gates and rifts with our ships.", "page": "games/race.html", "release": "gate-racer", "branch": "main", "tab": "games", "art": "thumbs/ipad/race.webp", "tile": "thumbs/ipad/race-tile.webp", "core": 1006},
+    {"id": "relic", "app": "relic", "title": "Relic Dealer", "short": "Relic Dealer", "text": "Sell junk as ancient treasure.", "page": "games/relic.html", "release": "relic-dealer", "branch": "main", "tab": "games", "art": "thumbs/ipad/relic.webp", "tile": "thumbs/ipad/relic-tile.webp", "core": 1006},
+    {"id": "dice", "app": "dice", "title": "Dice", "short": "Dice", "text": "The dice tables.", "page": "games/dice.html?game=s1", "release": "dice", "branch": "main", "tab": "games", "core": 1006, "items": [
+      {"id": "crosses", "title": "Dice", "short": "Dice", "text": "Crosses, pips and every set you build.", "page": "games/dice.html?game=s1", "art": "thumbs/ipad/dice.webp", "tile": "thumbs/ipad/dice-tile.webp"},
+      {"id": "tower", "title": "Tower", "short": "Tower", "text": "Two D20s fall past a face of dots.", "page": "games/dice.html?game=tw1", "art": "thumbs/ipad/tower.webp", "tile": "thumbs/ipad/tower-tile.webp"}
+    ]},
+    {"id": "battle", "app": "sim", "title": "Battle", "short": "Battle", "text": "Two to four fleets fight in 3D.", "page": "games/battle-sim.html", "release": "battle-sim", "branch": "main", "tab": "games", "art": "thumbs/ipad/battle.webp", "tile": "thumbs/ipad/battle-tile.webp", "core": 1006},
+    {"id": "films", "app": "films", "title": "Films", "short": "Films", "text": "Our films, drawn live.", "page": "games/films.html", "release": "films", "branch": "main", "tab": "films", "core": 1006, "items": [
+      {"id": "newyear", "title": "Happy New Year", "short": "New Year", "text": "Minutes before midnight on the fun planet. Then it is your turn to dance.", "note": "2:12 · 57 MB the first time", "page": "games/films.html?watch=newyear", "art": "thumbs/ipad/film-newyear.webp", "tile": "thumbs/ipad/film-newyear-tile.webp"},
+      {"id": "dance", "title": "Dance as Ivan", "short": "Dance", "text": "Walk, tap a dance, stay on the beat.", "note": "As long as you like · 57 MB the first time", "page": "games/films.html?watch=dance", "art": "thumbs/ipad/film-dance.webp", "tile": "thumbs/ipad/film-dance-tile.webp"},
+      {"id": "concert", "title": "The New Year's concert", "short": "Concert", "text": "A golden hall on a river of stars, a waltz and a march.", "note": "2:46 · 83 MB the first time", "page": "games/films.html?watch=concert", "art": "thumbs/ipad/film-concert.webp", "tile": "thumbs/ipad/film-concert-tile.webp"},
+      {"id": "opening", "title": "Last Man Standing", "short": "Opening", "text": "The whales, the fleets, and the night the pirates came.", "note": "3:08 · 55 MB the first time", "page": "games/films.html?watch=opening", "art": "thumbs/ipad/film-opening.webp", "tile": "thumbs/ipad/film-opening-tile.webp"},
+      {"id": "battle", "title": "Fleet against fleet", "short": "Battle", "text": "Your first fight against other players.", "note": "0:51 · 4 MB the first time", "page": "games/films.html?watch=battle", "art": "thumbs/ipad/film-battle.webp", "tile": "thumbs/ipad/film-battle-tile.webp"},
+      {"id": "pirates", "title": "Nothing personal", "short": "Pirates", "text": "The pirates come aboard.", "note": "1:18 · 34 MB the first time", "page": "games/films.html?watch=pirates", "art": "thumbs/ipad/film-pirates.webp", "tile": "thumbs/ipad/film-pirates-tile.webp"}
+    ]},
+    {"id": "ships", "app": "ship", "title": "Ship designer", "short": "Ships", "text": "Build a ship from parts.", "page": "games/ship-designer.html", "release": "ship-designer", "branch": "main", "tab": "tools", "art": "thumbs/ipad/ship.webp", "tile": "thumbs/ipad/ship-tile.webp", "core": 1006},
+    {"id": "characters", "app": "character", "title": "Character designer", "short": "Characters", "text": "Gear, colours and poses for our people.", "page": "games/designer.html", "release": "character-designer", "branch": "main", "tab": "tools", "art": "thumbs/ipad/character.webp", "tile": "thumbs/ipad/character-tile.webp", "core": 1006},
+    {"id": "galaxy", "app": "galaxy", "title": "Galaxy designer", "short": "Galaxy", "text": "Shape 400 systems, or a galaxy of your own.", "page": "games/galaxy-designer.html", "release": "galaxy-designer", "branch": "main", "tab": "tools", "art": "thumbs/ipad/galaxy.webp", "tile": "thumbs/ipad/galaxy-tile.webp", "core": 1006},
+    {"id": "systems", "app": "system", "title": "System designer", "short": "Systems", "text": "A sun, its planets and what lies between.", "page": "games/system-designer.html", "release": "system-designer", "branch": "main", "tab": "tools", "art": "thumbs/ipad/system.webp", "tile": "thumbs/ipad/system-tile.webp", "core": 1006},
+    {"id": "rooms", "app": "interior", "title": "Interior designer", "short": "Rooms", "text": "The rooms inside a mothership.", "page": "games/interior-designer.html", "release": "interior-designer", "branch": "main", "tab": "tools", "art": "thumbs/ipad/interior.webp", "tile": "thumbs/ipad/interior-tile.webp", "core": 1006},
+    {"id": "scenes", "app": "scene", "title": "Scene editor", "short": "Scenes", "text": "Write a scene and watch it play.", "page": "games/scene-editor.html", "release": "scene-editor", "branch": "main", "tab": "tools", "art": "thumbs/ipad/scene.webp", "tile": "thumbs/ipad/scene-tile.webp", "core": 1006},
+    {"id": "faces", "app": "face", "title": "Face tool", "short": "Faces", "text": "Eyes, mouth and moods of a face.", "page": "games/face.html", "release": "face-tool", "branch": "main", "tab": "tools", "art": "thumbs/ipad/face.webp", "tile": "thumbs/ipad/face-tile.webp", "core": 1006},
+    {"id": "lips", "app": "lips", "title": "Lip tool", "short": "Lips", "text": "The mouth shapes of every line.", "page": "games/lips.html", "release": "lip-tool", "branch": "main", "tab": "tools", "art": "thumbs/ipad/lips.webp", "tile": "thumbs/ipad/lips-tile.webp", "core": 1006}
   ]
 }

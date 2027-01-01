@@ -204,15 +204,34 @@ actor PackStore {
 
     private var catalogFile: URL { root.appendingPathComponent("packs.json") }
     /// The newest list of packs this iPad has: the app's own, or a newer one it downloaded.
-    func catalog(own: Data) throws -> Catalog {
+    func catalog(own: Data) throws -> Catalog { try Catalog.read(catalogData(own: own)) }
+    /// The same as it was written: the page reads more of it than the app does.
+    func catalogData(own: Data) throws -> Data {
         let mine = try Catalog.read(own)
-        guard let d = try? Data(contentsOf: catalogFile), let c = try? Catalog.read(d), (c.build ?? 0) >= (mine.build ?? 0) else { return mine }
-        return c
+        guard let d = try? Data(contentsOf: catalogFile), let c = try? Catalog.read(d), (c.build ?? 0) >= (mine.build ?? 0) else { return own }
+        return d
     }
     func refreshCatalog(own: Data) async throws -> Catalog {
         let d = try await signed(OpenPack.releases + "ipad/packs.json"), c = try Catalog.read(d)
         if (c.build ?? 0) >= (try catalog(own: own).build ?? 0) { try d.write(to: catalogFile, options: .atomic) } // an older one is never taken
         return try catalog(own: own)
+    }
+
+    // ---- the app's own page ----
+
+    private static func fits(_ s: PackSet, _ level: Int) -> Bool { s.app == "home" && (s.native.flatMap { Int($0) } ?? .max) <= level }
+    /// The downloaded page, when it is newer than the one in the app and asks nothing of it that it can't do.
+    func home(build: Int, level: Int) -> OpenPack? {
+        guard state("home").build > build, let p = try? open(Catalog.home), p.build > build,
+              let d = try? Data(contentsOf: p.dir.appendingPathComponent(".list.json")), let s = try? PackSet.read(d), PackStore.fits(s, level) else { return nil }
+        return p
+    }
+    /// Downloads a newer one. true: there is one now, to be shown at the next good moment
+    func refreshHome(build: Int, level: Int) async throws -> Bool {
+        let s = state("home"), l = try await list(Catalog.home).1
+        guard l.build > max(build, s.build), l.build != s.bad, PackStore.fits(l, level) else { return false }
+        try await install(Catalog.home) { _, _ in }
+        return true
     }
 
     // ---- packs ----
@@ -301,7 +320,7 @@ actor PackStore {
     func tidy(_ packs: [Catalog.Pack]) async {
         guard busy.isEmpty else { return }
         var keep: Set<String> = []
-        for p in packs {
+        for p in packs + [Catalog.home] {
             let s = state(p.id)
             for b in [s.build, s.prev] where b > 0 {
                 guard let o = try? read(p, b) else { return } // not readable: rather keep all

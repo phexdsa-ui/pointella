@@ -33,5 +33,11 @@ for (const [build, word] of [[5, 'five'], [6, 'six']]) {
 }
 cpSync(join(out, 'build-6'), join(out, 'bad'), { recursive: true });
 cpSync(join(out, 'build-5/set/web-toy.bin'), join(out, 'bad/set/web-toy.bin'));
-writeFileSync(join(out, 'packs.json'), JSON.stringify({ v: 1, kind: 'ios-packs', core: 9, build: 9, packs: [{ id: 'toy', app: 'toy', title: 'Toy', text: 't', page: 'games/toy.html', release: 'toy', branch: 'live' }] }));
+// the app's own page as a download: a good one and one that never says that it runs, both far newer than any app
+for (const [dir, runs] of [['home', true], ['home-bad', false]]) {
+  const web = join(out, 'web-home'); mkdirSync(join(web, 'games'), { recursive: true });
+  writeFileSync(join(web, 'games/ipad.html'), `<!doctype html><meta charset="utf-8"><title>fresh ${dir}</title>${runs ? '<script>window.__started = true</script>' : ''}`);
+  webSet({ app: 'home', web, out: join(out, dir), build: 999999, tag: 'ipad', native: '1', keep: [] }); signFile(join(out, dir, 'web-home.json'), pem, key); rmSync(web, { recursive: true });
+}
+writeFileSync(join(out, 'packs.json'), JSON.stringify({ v: 1, kind: 'ios-packs', core: 9, build: 9, tabs: [{ id: 'games', title: 'Games', go: 'Play' }], packs: [{ id: 'toy', extra: 'said', items: [{ id: 'two', title: 'Two', page: 'games/toy.html?n=2' }], app: 'toy', title: 'Toy', text: 't', page: 'games/toy.html', release: 'toy', branch: 'live' }] }));
 signFile(join(out, 'packs.json'), pem, key);

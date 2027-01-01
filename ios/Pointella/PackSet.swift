@@ -45,6 +45,7 @@ struct PackSet: Decodable {
     struct Item: Decodable { let path: String; let sha: String; let size: Int; let stay: Bool? }
     struct Bundle: Decodable { let sha: String; let size: Int }
     let v: Int, app: String, build: Int
+    let native: String? // for the app's own page: what it asks of the app (HomeView.level)
     let bundle: Bundle
     let files: [Item]
     static let maxBundle = 64 << 20
@@ -103,20 +104,27 @@ struct ResList: Decodable {
 /// What the app offers (ios/packs.json): signed like a pack, so a new game needs no new app.
 struct Catalog: Codable {
     struct Pack: Codable, Equatable {
-        let id: String, app: String, title: String, text: String, page: String, release: String
+        struct Item: Codable, Equatable { let id: String, page: String }
+        let id: String, app: String, title: String, text: String, page: String
+        var release: String
         let branch: String?, art: String?, core: Int?   // core: the oldest build of this app it runs in
+        var items: [Item]? = nil                        // several things in one pack, each with a page of its own (the films)
+        /// The page of an item, or the pack's own.
+        func page(of item: String?) -> String? { item == nil ? page : items?.first { $0.id == item }?.page }
     }
     let v: Int, kind: String
     let core: Int?      // the newest build of this app
     let build: Int?
     let packs: [Pack]
+    /// The app's own page (games/ipad.html), updated like a pack.
+    static let home = Pack(id: "home", app: "home", title: "Pointella", text: "", page: "games/ipad.html", release: "ipad", branch: "main", art: nil, core: nil)
 
     static func read(_ data: Data) throws -> Catalog {
         let c = try JSONDecoder().decode(Catalog.self, from: data)
         guard c.v == 1, c.kind == "ios-packs" else { throw PackError("not a list of packs") }
-        let word = { (s: String) in !s.isEmpty && s != "app" && s.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 } }
+        let word = { (s: String) in !s.isEmpty && s != "app" && s != "home" && s.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 } }
         for p in c.packs {
-            guard word(p.id), word(p.app), word(p.release), safePath(p.page) != nil, p.branch.map(word) ?? true, p.art.map({ safePath($0) != nil }) ?? true else { throw PackError("a pack with a wrong name") }
+            guard word(p.id), word(p.app), word(p.release), safePath(p.page) != nil, (p.items ?? []).allSatisfy({ word($0.id) && safePath($0.page) != nil }), p.branch.map(word) ?? true, p.art.map({ safePath($0) != nil }) ?? true else { throw PackError("a pack with a wrong name") }
         }
         return c
     }

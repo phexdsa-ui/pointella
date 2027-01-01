@@ -108,12 +108,16 @@ jobs:
       - name: Check Pointella Assets' page
         run: node android/tools/check-web.mjs android/store/build/generated/web/web games/assets.html
 
+      # The dice tables as a set too: their apps take whole APKs, the iPad app takes this (docs/ipad-app.md).
+      - name: The dice tables as a set
+        run: node android/tools/web-set.mjs dice android/dice/build/generated/web/web android/dice/build/web-out $((10000 + GITHUB_RUN_NUMBER)) dice
+
       # What the apps download as code is signed (docs/resources.md, "The key"): each app's pages and scripts as a
       # set. Without the secret nothing is signed and no set goes out.
       - name: Sign the sets
         env:
           WEB_SIGN_KEY: ${{ secrets.WEB_SIGN_KEY }}
-        run: node android/tools/sign-sets.mjs android/lms/build/web-out/web-lms.json $(cut -f1 "$RUNNER_TEMP/games.tsv" | sed 's|.*|android/games/build/web-out/&/web-&.json|') android/store/build/web-out/web-store.json android/sim/build/web-out/web-sim.json
+        run: node android/tools/sign-sets.mjs android/lms/build/web-out/web-lms.json $(cut -f1 "$RUNNER_TEMP/games.tsv" | sed 's|.*|android/games/build/web-out/&/web-&.json|') android/store/build/web-out/web-store.json android/sim/build/web-out/web-sim.json android/dice/build/web-out/web-dice.json
 
       - name: Name the APKs
         run: |
@@ -158,6 +162,7 @@ jobs:
           if [ -f android/lms/build/web-out/web-lms.json.sig ]; then WEB_LMS=$(ls android/lms/build/web-out/web-lms.*); fi
           if [ -f android/sim/build/web-out/web-sim.json.sig ]; then WEB_SIM=$(ls android/sim/build/web-out/web-sim.*); fi
           WEB_STORE=""; if [ -f android/store/build/web-out/web-store.json.sig ]; then WEB_STORE=$(ls android/store/build/web-out/web-store.*); fi
+          WEB_DICE=""; if [ -f android/dice/build/web-out/web-dice.json.sig ]; then WEB_DICE=$(ls android/dice/build/web-out/web-dice.*); fi
           web_game() { if [ -f "android/games/build/web-out/$1/web-$1.json.sig" ]; then ls android/games/build/web-out/$1/web-$1.*; fi; }
           if [ "${GITHUB_REF}" = "refs/heads/live" ]; then
             gh release delete lms --cleanup-tag --yes || true
@@ -171,7 +176,7 @@ jobs:
             # The release "packs" stays as it is, for apps not updated yet.
             android/tools/moved-app.sh
             gh release delete dice --cleanup-tag --yes || true
-            gh release create dice pointella-dice.apk --latest=false \
+            gh release create dice pointella-dice.apk $WEB_DICE --latest=false \
               --target "$GITHUB_SHA" --title "Pointella Dice" \
               --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the dice app reads this to offer updates). On the phone: download pointella-dice.apk, open it and allow installing from this source. It opens on the Crosses & pips game; ⌂ shows all games and the editor."
             gh release delete dice-tower --cleanup-tag --yes || true
@@ -193,7 +198,7 @@ jobs:
                 --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). $text On the phone: download $apk, open it and allow installing from this source."
             done 3< "$RUNNER_TEMP/games.tsv"
           else
-            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella-dice.apk pointella-tower.apk pointella-lms.apk pointella-battle.apk pointella-assets.apk $(ls games-apks/*.apk) $WEB_LMS $WEB_SIM $WEB_STORE $(for id in $(cut -f1 "$RUNNER_TEMP/games.tsv"); do web_game "$id"; done)"
+            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella-dice.apk pointella-tower.apk pointella-lms.apk pointella-battle.apk pointella-assets.apk $(ls games-apks/*.apk) $WEB_LMS $WEB_SIM $WEB_STORE $WEB_DICE $(for id in $(cut -f1 "$RUNNER_TEMP/games.tsv"); do web_game "$id"; done)"
             gh release delete "$TAG" --cleanup-tag --yes || true
             gh release create "$TAG" $FILES $PRE --latest=false \
               --target "$GITHUB_SHA" --title "$TITLE" \
