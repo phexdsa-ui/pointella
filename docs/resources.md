@@ -172,6 +172,8 @@ whatever main builds meanwhile, and the same release already holds its set, one
 build newer. So one install and one tap show the whole way. The phone takes
 regular builds again once main has passed that number.
 
+The iPad app takes the same sets as its packs ([ipad-app.md](ipad-app.md)).
+
 ## The key
 
 `WEB_SIGN_KEY` (GitHub › Settings › Secrets and variables › Actions) is an EC
