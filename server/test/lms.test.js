@@ -474,6 +474,8 @@ test('over a real WebSocket, with the page and /health beside it', async () => {
     for (const p of ['/media/demo/lms-plans.mp4', '/server/package.json', '/.git/config', '/games/..%2f.git/config', '/CLAUDE.md', '/games/']) assert.equal((await get(p)).status, 404, p);
     const open = (origin) => new Promise((resolve) => { const ws = new WebSocket(`ws://${base}/lms`, { origin }); ws.once('error', () => resolve(null)); ws.once('open', () => resolve(ws)); });
     assert.equal(await open('https://evil.example'), null);
+    assert.equal(await open('pointella://other'), null);
+    { const pad = await open('pointella://lms'); assert.ok(pad, 'the iPad app (docs/ipad-app.md)'); pad.close(); }
     const ws = await open(`http://${base}`);
     const got = [], ticks = new Promise((resolve) => ws.on('message', (d) => { const m = JSON.parse(d); got.push(m); if (m.t === 'tick' && m.n > 3) resolve(); }));
     ws.send(JSON.stringify({ t: 'hello', v: VERSION }));

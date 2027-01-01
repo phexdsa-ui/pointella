@@ -32,7 +32,7 @@ import { createVerify } from './google-token.js';
 import { createTranslate } from './translate.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const ORIGINS = ['https://phexdsa-ui.github.io', 'https://appassets.androidplatform.net'];
+const ORIGINS = ['https://phexdsa-ui.github.io', 'https://appassets.androidplatform.net', 'pointella://lms'];   // the last: the iPad app (docs/ipad-app.md)
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 const SERVED = /^\/(?:(?:games|ui|src|media\/fonts|media\/music)\/(?:[\w-]+\/)*[\w.-]+|test-errors\.js|version\.js)$/;   // no folder may start with a dot
 const STEP_MS = 100;

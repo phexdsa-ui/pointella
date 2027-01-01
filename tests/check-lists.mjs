@@ -27,6 +27,7 @@ import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
 import { readList, wrongs } from '../src/story/film-list.js';
+import { files as homeFiles } from '../ios/tools/home.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
 import { LANGS, allProblems, textProblems } from './texts.mjs';
 import { takeOut, takeOutAssets, takeOutOfGame } from './off-site.mjs';
@@ -469,9 +470,21 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
   check('and that list names only what is still there', !gone.length, gone.join('\n'));
 }
 
+// ---- the iPad app (ios/, docs/ipad-app.md) takes the sets of our Android apps: both sides agree on the key, the releases and the names ----
+{
+  const swift = ['PackSet', 'PackStore'].map((f) => readFileSync(join(ROOT, `ios/Pointella/${f}.swift`), 'utf8')).join('\n'), up = readFileSync(join(ROOT, 'android/tools/upload-res.sh'), 'utf8'), list = JSON.parse(readFileSync(join(ROOT, 'ios/packs.json'), 'utf8'));
+  check('the iPad app knows the same key as the Android apps', /static let key = "([^"]+)"/.exec(swift)?.[1] === appKey());
+  check('... and looks for big files in the releases the upload fills', /static let tags = \[(.*?)\]/.exec(swift)?.[1].replace(/[",]/g, '') === /^tags=\((.*)\)/m.exec(up)?.[1]);
+  const bad = list.packs.filter((p) => !existsSync(join(ROOT, p.page)) || !(p.app === p.release || GAME_APPS[p.app]?.release === p.release) || (p.art && !existsSync(join(ROOT, p.art)))).map((p) => p.id);
+  check('... and its games have a page, a release of ours and a picture', list.packs.some((p) => p.id === 'lms' && p.branch === 'live') && !bad.length, bad.join(', '));
+  check('... and the server lets each of them in that plays online', readFileSync(join(ROOT, 'server/lms/main.js'), 'utf8').includes("'pointella://lms'"));
+  const home = homeFiles(), lost = home.filter((f) => !existsSync(join(ROOT, f)));
+  check('... and its own page has all its files', home.length >= 6 && !lost.length, lost.join(', '));
+}
+
 // ---- full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen") ----
 {
-  const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
+  const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/ipad.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
   const bad = readdirSync(join(ROOT, 'games')).filter((f) => f.endsWith('.html')).map((f) => `games/${f}`).filter((f) => !(f in OTHER) && !hasFullKey(readFileSync(join(ROOT, f), 'utf8')));
   { const bad = ['games/lms.html', 'games/lms/hud.css'].flatMap((f) => coverProblems(readFileSync(f, 'utf8'))); check('every full screen view of Last Man Standing says whether it covers the map (games/lms/covers.js)', !bad.length, bad.join(', ')); }
   check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in ui/fullscreen.js)', !bad.length, bad.join(', '));
