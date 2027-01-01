@@ -490,6 +490,14 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
   check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in ui/fullscreen.js)', !bad.length, bad.join(', '));
 }
 
+// ---- a long press marks nothing blue (an iPad's text selection, Phex's photo of 2027-01-01; docs/ui-patterns.md, "Nothing to select") ----
+{
+  const TEXT = { 'games/index.html': 'a list of links', 'games/lms-privacy.html': 'a text to read', 'games/lms-signin.html': 'a code to copy', 'games/studio.html': 'a tool on a computer, with a console', 'games/assets.html': 'a list of files' };
+  const off = (css) => /(^|[\s,}])body\s*\{[^}]*-webkit-user-select:\s*none/.test(css), shared = off(readFileSync(join(ROOT, 'ui/viewer.css'), 'utf8'));
+  const bad = readdirSync(join(ROOT, 'games')).filter((f) => f.endsWith('.html')).map((f) => `games/${f}`).filter((f) => { const s = readFileSync(join(ROOT, f), 'utf8'); return !(f in TEXT) && !off(s) && !(shared && s.includes('ui/viewer.css')); });
+  check('on no page in games/ does a long press select words (ui/viewer.css, or -webkit-user-select: none on its body)', !bad.length, bad.join(', '));
+}
+
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {

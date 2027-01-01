@@ -223,6 +223,14 @@ our apps (full screen already) or where the browser has none. Where it sits (**c
 
 `tests/check-lists.mjs` fails on a page in `games/` without a key, `tests/test-fullscreen.html` taps each one.
 
+### 10. Nothing to select
+
+A long press on an iPad marks words, pictures and whole rooms blue, with two handles (Phex's photo from inside the mothership, 2027-01-01).
+So the body of every page in `games/` has `-webkit-user-select: none; user-select: none; -webkit-touch-callout: none`: a viewer page from
+`ui/viewer.css`, others in their own style, **with** the `-webkit-` form, the only one an iPad knows. A page over the game in a frame needs its
+own, the game's does not reach into it. Fields, codes and what other people wrote say `text` again. Pages that are for reading or copying are
+listed in `tests/check-lists.mjs`, which fails on any other page without it.
+
 ## Placing a new HUD part
 
 1. Put its element in `games/lms.html`, inside `#hud` if it can sit in the

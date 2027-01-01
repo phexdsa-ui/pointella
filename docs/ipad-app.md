@@ -82,4 +82,4 @@ Not now: both need Apple's paid developer account, which shows its holder's name
 - `ios/PointellaTests` (in the simulator): signature, broken packs, big files once, the way back, byte ranges, a pack running in a real web view (modules,
   worker, storage, WebGL2), the name the server sees. `ios/tools/test-packs.mjs` makes its packs with the tools that make the real ones.
 - `tests/test-ipad.html`: the page, with touches. `tests/check-lists.mjs`: both sides agree on key, releases and names. `server/test/lms.test.js`: the server lets it in.
-- Only a real iPad shows installing, renewing, speed, sound and the edge swipe: [gaps.md](gaps.md).
+- Only a real iPad shows installing, renewing, speed, sound and the edge swipe: [gaps.md](gaps.md) says what was tried.
