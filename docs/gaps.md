@@ -212,9 +212,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The studio ([studio.md](studio.md)): the page on a phone, and a talk with Claude in its console on Phex's PC (Claude Code starts in it; signing in and a whole change by it were not tried).
 - Big files from the pointella-assets site ([resources.md](resources.md), "The assets site"): the characters, ships and monsters pages
   and the released game loading from there on a phone (in a headless browser they do, 2026-12-28).
-- Browser tests ([testing.md](testing.md)): every push runs all pages it reaches again. Passes that could be kept are only counted since
-  2026-12-30 ("Kept passes" there): after about 30 runs with no `KEPT WRONG` in their logs, leave those pages out. `tests/affected.mjs` misses some pages
-  (`tests/phone.html` does not run `test-phone`, `src/story/arena.js` not `test-lms-wings`): the notes of what each page loaded can close that.
+- Browser tests ([testing.md](testing.md#which-pages)): `tests/affected.mjs` misses some pages (`tests/phone.html` does not run `test-phone`,
+  `src/story/arena.js` not `test-lms-wings`). The notes of what each page loaded ("Kept passes" there) can close that.
 - The Moves key on the rigged characters page ([characters.md](characters.md#more-moves)): smoothness, and the row of names under the thumb.
 - Nova's new model from Rodin ([characters.md](characters.md#models-made-with-rodin)): loading time and look on a phone.
 - Last Man Standing HUD after the chat's keyboard ([lms/hud.md](lms/hud.md#the-keyboard)): the relayout that

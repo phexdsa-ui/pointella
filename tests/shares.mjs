@@ -1,7 +1,7 @@
 // How the test pages are shared out over GitHub's machines (.github/workflows/browser-tests.yml, docs/testing.md):
 // by how long each really takes there (tests/times.json, seconds), not by its limit in tests.js.
 //
-//   node tests/shares.mjs < pages.txt                   how many machines these pages are worth
+//   node tests/shares.mjs [kept.txt] < pages.txt        how many machines these pages are worth, without the pieces in kept.txt (tests/kept.mjs)
 //   node tests/shares.mjs --times <job log> ...         puts the times in those logs of a run into times.json
 //   node tests/shares.mjs --self-test                   its own checks (tests/check-lists.mjs runs them on GitHub)
 //
@@ -12,6 +12,7 @@ import { mine, share } from './parts.js';
 
 export const MOST = 16;      // machines for one run: GitHub gives the account 20 jobs at once, all pull requests together
 export const MINUTES = 8;    // what one machine should get, beside its minute and a half to get ready
+export const LEAST = 4;      // ... and at least, when kept passes leave little to run
 const FILE = fileURLToPath(new URL('./times.json', import.meta.url));
 
 export const nameOf = (t, part = '') => t.file + (part ? `?part=${part}` : '');
@@ -22,7 +23,11 @@ export function units(tests, times = JSON.parse(readFileSync(FILE, 'utf8'))) {
     return { t, part, s: times[nameOf(t, part)] ?? whole / (t.parts ?? 1) };
   }));
 }
-export const machines = (list) => Math.min(MOST, list.length, Math.ceil(list.reduce((s, u) => s + u.s, 0) / 60 / MINUTES));
+const worth = (list, minutes) => Math.ceil(list.reduce((s, u) => s + u.s, 0) / 60 / minutes);
+// kept: a Set of names that are not run. What is left goes to as many machines as all of it would have got, to be done sooner, but each gets LEAST
+export const machines = (list, kept = new Set()) => { const left = without(list, kept); return Math.min(MOST, left.length, worth(list, MINUTES), worth(left, LEAST)); };
+export const without = (list, kept) => !kept.size ? list : list.filter((u) => !kept.has(nameOf(u.t, u.part)));
+export const keptIn = (file) => new Map(file ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t')) : []); // name → commit
 // share i of n: the longest first, each to the machine with the least so far
 export function shareOf(list, i, n) {
   const sum = Array(n).fill(0), out = [];
@@ -45,6 +50,10 @@ export function selfTest() {
     ['shares: a part has its own time, or its part of the page\'s; an unknown page a third of its limit', us.map((u) => `${nameOf(u.t, u.part)} ${u.s}`).join() === 'a?part=1/2 50,a?part=2/2 70,b 20,c 5,d 900'],
     ['shares: every page is in exactly one share, the longest alone', got.length === 5 && new Set(got).size === 5 && one.length === 1 && one[0].t.file === 'd'],
     ['shares: machines by the time they take, never more than there are pages', machines(us) === 3 && machines([]) === 0 && machines(Array(400).fill({ s: 60 })) === MOST],
+    ['shares: with kept passes the rest is spread over as many machines as before, but not for a few minutes each', (() => {
+      const l = Array.from({ length: 64 }, (_, i) => ({ t: { file: `p${i}` }, part: '', s: 60 })), but = (n) => new Set(l.slice(n).map((u) => u.t.file));
+      return machines(l) === 8 && machines(l, but(40)) === 8 && machines(l, but(8)) === 2 && machines(l, but(0)) === 0 && without(l, but(40)).length === 40;
+    })()],
     ['shares: the times out of a run\'s log', JSON.stringify(timesIn('Z pass  51.1 s  tests/x.html\nZ FAIL  9.0 s  tests/x.html  FAIL no\npass  3 s  tests/y.html?part=1/2')) === '{"tests/x.html":51,"tests/y.html?part=1/2":3}'],
   ];
 }
@@ -62,6 +71,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     writeFileSync(FILE, `{\n${kept.join(',\n')}\n}\n`); console.log(`${kept.length} times in tests/times.json`);
   } else {
     const pages = new Set(readFileSync(0, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean));
-    console.log(machines(units(TESTS.filter((t) => pages.has(t.file)))));
+    console.log(machines(units(TESTS.filter((t) => pages.has(t.file))), keptIn(how)));
   }
 }
