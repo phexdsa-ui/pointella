@@ -9,7 +9,8 @@ import { join } from 'node:path';
 const [apk, out, ...only] = process.argv.slice(2), APP = 'com.phex.pointella.launcher', PORT = 9333;
 const KEYS = only.length ? only : ['lms', 'brawl', 'dice/crosses', 'films/opening', 'lips'];
 mkdirSync(out, { recursive: true });
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 }).trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const run = (a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8, timeout: 90000 }).trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const adb = (...a) => { try { return run(a); } catch (e) { if (!/closed|offline|no devices/.test(String(e.stderr))) throw e; run(['wait-for-device']); return run(a); } }; // a busy phone drops the line now and then
 let bad = 0; const check = (what, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${!ok && more ? ` (${more})` : ''}`); };
 async function until(f, s) { for (const end = Date.now() + s * 1000; Date.now() < end; await wait(700)) { try { const v = await f(); if (v) return v; } catch { /* not there yet */ } } return null; }
 const shot = (name) => { try { writeFileSync(join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 })); } catch { /* a picture less */ } };
@@ -44,7 +45,9 @@ const pick = async (key) => { // its tab first
   } return false;
 };
 
-adb('install', '-r', '-g', apk); adb('logcat', '-c'); begin();
+adb('install', '-r', '-g', apk); adb('logcat', '-c');
+adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // Android's own "Viewing full screen" panel lies over the app and takes the first Back
+begin();
 check('the start screen runs', await until(() => home('window.__started === true'), 90));
 await wait(3000); shot('start');
 for (const key of KEYS) {
