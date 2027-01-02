@@ -170,7 +170,7 @@ final class HomeView: PageView, WKScriptMessageHandlerWithReply {
             do {
                 var p = try await pack(["id": id]); if let r = said.string(forKey: "from") { p.release = r }
                 try await get(p); try await open(p, item: said.string(forKey: "item"))
-            } catch { print("PACK FAILED \(error)") }
+            } catch { fputs("PACK FAILED \(error)\n", stderr) }
         }
     }
     #endif

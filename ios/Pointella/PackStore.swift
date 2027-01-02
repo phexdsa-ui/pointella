@@ -16,6 +16,20 @@ protocol Source: Sendable {
 
 /// The address has no such file (as against: no connection).
 struct NotThere: Error {}
+/// The address answered, but not with the file (too busy, or broken for a moment).
+struct Busy: LocalizedError { let code: Int; var errorDescription: String? { "the download answered \(code)" } }
+
+/// Asks again, twice, when a connection dropped or the other side was busy. Without the internet, or when the file is not there, it says so at once.
+func again<T: Sendable>(_ what: @Sendable () async throws -> T) async throws -> T {
+    let pauses: [UInt64] = [1, 3]
+    for pause in pauses {
+        do { return try await what() }
+        catch let e as URLError where ![.notConnectedToInternet, .badURL, .cancelled].contains(e.code) {}
+        catch let e as Busy where e.code == 429 || e.code >= 500 {}
+        try await Task.sleep(nanoseconds: pause * 1_000_000_000)
+    }
+    return try await what()
+}
 
 final class Web: NSObject, Source {
     private let session: URLSession = {
@@ -28,7 +42,7 @@ final class Web: NSObject, Source {
     private func check(_ r: URLResponse) throws {
         let code = (r as? HTTPURLResponse)?.statusCode ?? 0
         if code == 404 { throw NotThere() }
-        if code != 200 { throw PackError("the download answered \(code)") }
+        if code != 200 { throw Busy(code: code) }
     }
     func data(_ url: URL) async throws -> Data {
         let (d, r) = try await session.data(from: url); try check(r); return d
@@ -201,8 +215,10 @@ actor PackStore {
     /// A file with its signature beside it, checked before anything in it is read.
     private func signed(_ url: String) async throws -> Data {
         guard let u = URL(string: url), let s = URL(string: url + ".sig") else { throw PackError("a wrong address") }
-        async let list = source.data(u), sig = source.data(s)
-        let (d, g) = try await (list, sig)
+        let (d, g) = try await again { [source] in
+            async let list = source.data(u), sig = source.data(s)
+            return try await (list, sig)
+        }
         guard Signed.ok(d, g, key: key) else { throw PackError("the signature is not ours, so nothing was taken") }
         return d
     }
@@ -264,7 +280,7 @@ actor PackStore {
         var s = state(p.id)
         guard set.build > s.build else { return }
         guard let url = URL(string: "\(OpenPack.releases)\(p.release)/web-\(p.app).bin") else { throw PackError("a wrong address") }
-        let gz = try await source.file(url) { say("download", $0) }
+        let gz = try await again { [source] in try await source.file(url) { say("download", $0) } }
         defer { try? FileManager.default.removeItem(at: gz) }
         guard try hashOf(gz) == set.bundle.sha else { throw PackError("the download failed its check, try again") }
         say("unpack", 0)

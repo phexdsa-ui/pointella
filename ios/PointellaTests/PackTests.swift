@@ -8,15 +8,18 @@ final class Shelf: Source, @unchecked Sendable {
     static let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("build/test-packs")
     static let key = try! String(contentsOf: dir.appendingPathComponent("key.txt"), encoding: .utf8)
     private let lock = NSLock()
-    private var _home = "none", _now = "build-5", _asked: [String] = [], _offline = false
+    private var _home = "none", _now = "build-5", _asked: [String] = [], _offline = false, _drops = 0
     var now: String { get { lock.withLock { _now } } set { lock.withLock { _now = newValue } } }
     /// Which page of the app's own is out: none, home, home-bad
     var home: String { get { lock.withLock { _home } } set { lock.withLock { _home = newValue } } }
     var offline: Bool { get { lock.withLock { _offline } } set { lock.withLock { _offline = newValue } } }
+    /// So many of the next downloads break off.
+    var drops: Int { get { lock.withLock { _drops } } set { lock.withLock { _drops = newValue } } }
     var asked: [String] { lock.withLock { _asked } }
 
     private func place(_ url: URL) throws -> URL {
         if offline { throw URLError(.notConnectedToInternet) }
+        if lock.withLock({ _drops -= 1; return _drops >= 0 }) { throw URLError(.networkConnectionLost) }
         lock.withLock { _asked.append(url.absoluteString) }
         let name = url.lastPathComponent, d = Shelf.dir
         let f: URL
@@ -102,6 +105,14 @@ final class PackTests: XCTestCase {
         let b = try await text(p, "models/b.glb"); XCTAssertEqual(b, "model b", "without the internet")
         for i in [0, 39] { let v = try await text(p, "voices/\(i).ogg"); XCTAssertEqual(v, "voice \(i)", "a voice, without the internet") }
         let no = await fails { _ = try await p.file("each/d.glb") }; XCTAssertTrue(no)
+    }
+    func testADroppedConnectionIsTriedAgain() async throws {
+        shelf.drops = 3 // the list, its signature, and one more
+        try await store.install(toy) { _, _ in }
+        let s = await store.state("toy"); XCTAssertEqual(s.build, 5)
+        shelf.now = "build-6"; shelf.drops = 1000
+        let gone = await fails { try await self.store.install(self.toy) { _, _ in } }; XCTAssertTrue(gone, "not for ever")
+        let same = await store.state("toy"); XCTAssertEqual(same.build, 5)
     }
     func testUpdateWayBackAndTidy() async throws {
         try await store.install(toy) { _, _ in }

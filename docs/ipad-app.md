@@ -29,6 +29,7 @@ Nothing is built twice. *Choice made while building.*
 3. **A way back.** A new build whose page does not say `window.__started` in 40 seconds, or in three starts, gives way to the one before and is
    not offered again. Once it has started it is trusted.
 
+- **A dropped connection**: the list and the bundle are asked for twice more, after one and three seconds. Without the internet it says so at once.
 - **Files over 1 MB** are in the Android app, not in its set. The iPad gets them with the pack: three.js from its public address, the rest from the
   repo's `live` branch. Their hashes are in the signed list, so it does not matter who hands them out.
 - **Each pack has its own address**, `pointella://lms/...`, so its saved games and settings are its own. Remove takes the files; the saved game stays.
