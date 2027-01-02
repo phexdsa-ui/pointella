@@ -3277,8 +3277,6 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "New trees": "Cây mới",
 "Make commander": "Cho làm chỉ huy",
 "They bring their own gear": "Mang theo trang bị riêng",
-"Your {a} at {b} falls apart in a few hours: repair it": "Sẽ sụp đổ trong vài giờ, hãy sửa: {a}, {b}",
-"Your {a} at {b} is below half its health: repair it": "Dưới nửa độ bền, hãy sửa: {a}, {b}",
 "Trading post": "Trạm trao đổi",
 "Ivan sells it": "Ivan bán giúp",
 "At least {n}": "Ít nhất {n}",

@@ -3277,8 +3277,6 @@ window.POINTELLA_WORDS = { id: 'pl', words: {
 "New trees": "Nowe drzewka",
 "Make commander": "Mianuj dowódcą",
 "They bring their own gear": "Ma własny ekwipunek",
-"Your {a} at {b} falls apart in a few hours: repair it": "Rozpadnie się za kilka godzin, napraw: {a}, {b}",
-"Your {a} at {b} is below half its health: repair it": "Poniżej połowy stanu, napraw: {a}, {b}",
 "Trading post": "Punkt wymiany",
 "Ivan sells it": "Ivan to sprzeda",
 "At least {n}": "Co najmniej {n}",
