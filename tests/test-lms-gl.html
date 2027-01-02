@@ -11,7 +11,8 @@
     - colours read: #rgb, #rrggbb, rgb(), rgba(); others go to 2D
     - circles become GPU dots (none on 2D); a part circle, a mixed path, a
       stroke, text and a gradient that is no glow go to 2D
-    - a glow (radial gradient from a colour to clear) is a soft dot
+    - a glow (radial gradient from a colour to clear) is a soft dot, and a
+      wide one stays round with a phone's 16 bit floats (they showed a square)
     - the transform, see-through (globalAlpha) and save / restore hold
     - the GPU picture: a dot in its colour where it was drawn, the night round it
     - the page: lms.html draws its map with it (hundreds of dots a frame on
@@ -80,6 +81,22 @@ try {
   const moved = px(140, 50), half = moved[0], back = px(20, 20);
   check('the transform moves and scales a dot, globalAlpha makes it see-through', n === 2 && px(140, 59)[0] > 50 && half > 110 && half < 150, `${n} dots, ${moved}`);
   check('restore puts fillStyle and see-through back (the dot after it: blue as before, solid)', back[0] < 12 && back[2] > 240 && ctx.globalAlpha === 1 && ctx.fillStyle === '#0000ff', `${back} ${ctx.fillStyle}`);
+
+  section('wide glows on a phone');
+  {
+    // a phone works a shader that says mediump out in 16 bits, where nothing is above 65504; a computer does not. So here such a
+    // shader's distances get that limit put in
+    const S = 1300, wide = Object.assign(document.createElement('canvas'), { width: S, height: S }), g2 = wide.getContext('webgl2', { antialias: false, premultipliedAlpha: true, alpha: false }), src = g2.shaderSource.bind(g2);
+    g2.shaderSource = (sh, code) => src(sh, /precision mediump float/.test(code) ? code.replace(/length\((\w+)\)/g, 'sqrt(min(dot($1, $1), 65504.0))') : code);
+    const w = glDots(wide), d = w.wrap(document.createElement('canvas').getContext('2d')), p = new Uint8Array(4), sum = (x, y) => { g2.readPixels(x, S - 1 - y, 1, 1, g2.RGBA, g2.UNSIGNED_BYTE, p); return p[0] + p[1] + p[2]; };
+    const kinds = { 'a glow': () => { const gr = d.createRadialGradient(650, 650, 0, 650, 650, 600); gr.addColorStop(0, 'rgba(94,240,160,0.5)'); gr.addColorStop(1, 'rgba(94,240,160,0)'); d.fillStyle = gr; d.beginPath(); d.arc(650, 650, 600, 0, 7); d.fill(); },
+      'mist': () => d.glMist(650, 650, 600, [94, 240, 160], 0.5), 'an added glow': () => d.glGlow(650, 650, 600, [94, 240, 160], 0.5), 'a plain dot': () => d.glDot(650, 650, 600, [94, 240, 160, 1]) };
+    for (const [name, draw] of Object.entries(kinds)) {
+      w.begin(S, S, 1, '#000000'); draw(); w.end();
+      const corners = [[70, 70], [1230, 70], [70, 1230], [1230, 1230]].map(([x, y]) => sum(x, y)), heart = sum(650, 650), out = sum(650 + 400, 650);
+      check(`${name} 600 px wide is round: nothing in its square's corners`, corners.every((v) => v === 0) && heart > 150 && out > 20, `${corners} / ${heart} ${out}`);
+    }
+  }
 
   section('models (struct-art.js) on the GPU');
   {
