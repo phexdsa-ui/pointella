@@ -21,7 +21,8 @@
 //     .keep()  .rest(kept)    how it hangs now, seen from the hip, to hang so again later without a step (a film's cuts): { at, bones }
 //     .hangs()  .hang(list)   the cloth's bones, each seen from the bone it hangs on, seven numbers each: read, or put there without working anything out
 //     .copy()  .take(copy)    all there is to go on from here somewhere else, as plain data, and the swing made of it (twin): swing-far.js. Null while a hand holds it or a side is thrown back
-//     .rest()                 hangs as at rest from here on (another move of another place, a jump in time)
+//     .rest()                 hangs as at rest from here on (another move of another place, a jump in time). .rest(null, true): also forgets how it hung
+//                             before, so that the same pose always gives the same picture (90 steps: for a jump somebody asked for, not for a cut)
 //     .fit({ size, floor })   she stands in another world than the one she was made in: so many times as big as at first, on a floor at this height
 //     .sweep(name, side, k, turn)   one side of a coat (-1 her right, 1 her left) is thrown back round her by k (0 to 1) of `turn` radians and stays
 //                             there: the cloth goes there by itself, with its own weight. k 0 lets it fall
@@ -300,7 +301,7 @@ function createSwing(mesh, parts, { body = [], floor = null, askAll = false } = 
     parts, solid, bones: mesh.skeleton.bones, fit, bars, hangs, hang, copy, take, get ticks() { return ticks; }, // how many small steps so far: tests
     // how deep the worst thread of a part lies inside a limb, as a share of its thickness (0: none; not at the hip joint, where a coat lies close): tests
     inside(name, limb = /Thigh|Calf/) { let most = 0, worst = null; const s0 = new THREE.Vector3(), s1 = new THREE.Vector3(), ray = new THREE.Ray(); for (const { a, b, soft } of links) { if (a.p.name !== name || soft < 0.5) continue; for (const c of solid) { if (!limb.test(c.a.name)) continue; va.copy(c.b1).sub(c.a1); const l = va.length(); ray.origin.copy(c.a1); ray.direction.copy(va).divideScalar(l); const d = Math.sqrt(ray.distanceSqToSegment(a.now, b.now, s0, s1)), k = s0.distanceTo(c.a1) / l; if (k <= 1 && (k > 0.3 || !/Thigh/.test(c.a.name))) { const q = 1 - d / (c.r + (c.r2 - c.r) * k); if (q > most) { most = q; worst = `${c.a.name} ${k.toFixed(2)} ${a.b.name} ${b.b.name}`; } } } } this.worst = worst; return most; },
-    rest(kept = null) { fresh = true; given = kept; }, keep() { ma.copy(hip.matrixWorld).invert(); const at = new Float64Array(P.length * 3); P.forEach((x, i) => va.copy(x.now).applyMatrix4(ma).toArray(at, i * 3)); return { at, bones: hangs() }; }, sweep, stopper, grip, points: (name) => P.filter((x) => x.p.name === name).map((x) => x.now), at: P,
+    rest(kept = null, anew = false) { fresh = true; given = kept; if (anew) hung = null; }, keep() { ma.copy(hip.matrixWorld).invert(); const at = new Float64Array(P.length * 3); P.forEach((x, i) => va.copy(x.now).applyMatrix4(ma).toArray(at, i * 3)); return { at, bones: hangs() }; }, sweep, stopper, grip, points: (name) => P.filter((x) => x.p.name === name).map((x) => x.now), at: P,
     step(dt, { wind = [0, 0, 0] } = {}) {
       for (const p of parts) for (const L of p.lines) L.inv = (L.inv ?? new THREE.Matrix4()).copy(L.on.matrixWorld).invert();
       sweeps(); pressing(); reach(); if (fresh) settle(wind); else {

@@ -91,7 +91,7 @@ export async function wear(c, files, { body: made = BODY, bars = null, floor = n
   const fight = (size = 1) => swing.fit({ size, floor: 0 });
   // the buffers with other changes (bars.js), at once; fine: the stop at every point of the cloth is made anew as well, which takes a moment
   const setBars = (all, fine = false) => { body = withBars(made, all); swing.bars(body); if (fine) stops(); };
-  return { swing, meshes, wind, arms, step, fight, bars: { made, set: setBars, get now() { return body; } }, rest(kept) { fresh = true; swing.rest(kept); }, dispose() { for (const m of meshes) { for (const v of Object.values(m.material)) if (v?.isTexture && v !== m.material.envMap) v.dispose(); m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } } };
+  return { swing, meshes, wind, arms, step, fight, bars: { made, set: setBars, get now() { return body; } }, rest(kept, anew) { fresh = true; swing.rest(kept, anew); }, dispose() { for (const m of meshes) { for (const v of Object.values(m.material)) if (v?.isTexture && v !== m.material.envMap) v.dispose(); m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } } };
 }
 
 // What lies under the clothes is drawn in a little, so it can't come through (tools/model-kit/dress.mjs measured

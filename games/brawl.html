@@ -237,7 +237,7 @@ import { gameApp } from './game-app.js';
 import { createStage } from '../src/engine/stage.js';
 import { createLoader } from '../src/engine/loader.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
-import { GEAR, SCHEMES, GLOWS, cleanOutfit, toggleGear, gearFor } from '../src/chars/gear/gear.js';
+import { GEAR, SCHEMES, GLOWS, cleanOutfit, toggleGear, gearFor, bare } from '../src/chars/gear/gear.js';
 import { createGearFx } from './brawl/gear-fx.js';
 import { createRoom } from './brawl/room.js';
 import { takePicture } from './brawl/picture.js';
@@ -566,7 +566,7 @@ function board(open) {
 $('ships').onclick = $('menuLooks').onclick = () => board(!S.open); $('done').onclick = () => board(false); addEventListener('keydown', (e) => { if (e.key === 'Escape') board(false); });
 { let x = null; const R = $('room'); R.addEventListener('pointerdown', (e) => { e.preventDefault(); x = e.clientX; try { R.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } }); R.addEventListener('pointermove', (e) => { if (x === null) return; dressing.turn(e.clientX - x); x = e.clientX; }); for (const t of ['pointerup', 'pointercancel']) R.addEventListener(t, () => { x = null; }); }
 // the pictures of the select screen and VS show a dressed fighter dressed: taken from the model once it is there, kept on this phone
-const PICS = 'brawl.pics', pics = (() => { try { return JSON.parse(localStorage.getItem(PICS)) ?? {}; } catch { return {}; } })(), dressedAs = (o) => (o.gear.length || o.scheme !== 'original' || o.glow !== 'scheme' ? JSON.stringify(o) : '');
+const PICS = 'brawl.pics', pics = (() => { try { return JSON.parse(localStorage.getItem(PICS)) ?? {}; } catch { return {}; } })(), dressedAs = (o) => (bare(o) ? '' : JSON.stringify(o));
 function photo(i) {
   if (view.lost) return; const B = S.bodies[i], id = B?.id, O = B?.c.outfit, key = id ? dressedAs(outfitOf(id)) : ''; if (!B || (pics[id]?.key ?? '') === key || (key && (!O || dressedAs(O.outfit) !== key))) return;
   if (key) { const take = (pose) => takePicture({ three, scene, cam, body: B, pose, width: 420, height: 462, quality: 0.8 }); lamps.rotation.y = 0; pics[id] = { key, stand: take(['guard', 0]), ready: take(poseOf(id, O.grips)) }; view.size(); } else delete pics[id];

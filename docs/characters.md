@@ -311,6 +311,31 @@ For places with many people at once (first the station's crew, [interior-designe
 `node src/chars/cast/bake-small.mjs --modules <node_modules> [id]`: run it again when a textured model changes. The four pirates have one too (`SMALL_TOO`: they are not of the crew), for their live shot and the intro ([intro.md](intro.md)). The large models' pictures lie in
 thousands of scraps that fewer triangles would smear, so the small one gets a picture of its own, coloured from the large one's surface.
 
+Someone who wears a coat or a cape on an ordinary day has a small model of that look: `bake-small.mjs <id>:<look>` (needs `PW_MODULES` too) puts the clothes on in a
+browser without a window, lets them settle, and makes one piece of body and cloth, tied to the body's bones, with no swinging points of its own:
+`models/<id>/<look>/small.glb`, about 0.9 MB (Vesper, Nyx, Ivan). `smallFiles(id)` in `rigged.js` says what such a place loads.
+
+### Who wears what where
+
+Phex (2027-01-02): "actually integrate the new models everywhere where they should be". `day: true` on a look in `rigged.js` makes it what someone wears on an
+ordinary day, and `dayLook(id)` gives it. A new place that shows a character asks for that, never for a look by name.
+
+| Who | Everywhere | For a celebration |
+| --- | --- | --- |
+| Vesper | long coat and ponytail | |
+| Nyx | leather coat | |
+| Ivan | skirt, cape, long hair | |
+| Nova | work clothes | New Year coat and curls |
+| Delinda | navy suit | ball gown |
+| Jade | dots, on purpose | |
+| the others | their one model | |
+
+- Nova and Delinda: picked by Phex ("Parties only, work clothes on duty"). Vesper, Nyx and Ivan: a **choice** Phex was told, to confirm.
+- The places: the ship's rooms (`src/station/people.js`), the chill opening, the Relic dealer, the talking frame, the story scenes, Brawl and the staged fight, the
+  commander in the Hangar with the small portraits, the pirates' intro, and the Characters page, where they come up in it first. The parties and the concert dress their stars themselves.
+- **Gear** is measured on the body without the coat: with a piece or a colour on, someone comes in that one (`firstLook`, and `bare` in `gear.js`), and back when the last comes off.
+- Still as before: the portraits in dots (`games/lms/cast-dots.js`), the promo pictures, and the guests in the party's and the concert's crowd.
+
 ### Cloth and hair for a phone
 
 Ivan's and Future's cloth and hair were most of what the two cost near on Phex's phone (2027-01-02: 15 of 17 ms; Phex: "you dont think its
@@ -318,7 +343,7 @@ their cloth which is also too detailed?"). A look can name phone versions, `phon
 `buildTextured(scene, who, { look, phone: true })` puts those on. Ivan's cape look: 257 000 triangles, now 37 000; Future's gown look: 315 000, now 40 000
 (and her jewels). Made by `node src/chars/cast/bake-worn.mjs --modules <node_modules> [piece]` (`PHONE` in it says which, how many triangles and how large a picture): it
 takes triangles out, keeps the bones, weights and hanging points of the corners that stay, lays the surface out anew, and carries colour, shine and every fold of the full
-surface into new pictures (the folds as a normal picture). Run it again when a full piece changes; `tests/res-check.js` holds the two against each other. The sleeves have no fine detail: fewer
+surface into new pictures (the folds as a normal picture). Nyx's coat has an inside of its own, which came through the leather in such big triangles: its two sides are drawn apart by a hair (the last number in `PHONE`). Run it again when a full piece changes; `tests/res-check.js` holds the two against each other. The sleeves have no fine detail: fewer
 triangles on the same pictures. The full ones stay for computers and for videos.
 
 ### Gear and colours
@@ -383,6 +408,9 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
 - **Its own pieces.** A coat, hair or strap that is one mesh with the body can't move. Body, coat and hair are three models.
 - **`tools/model-kit/dress.mjs`** puts them on: `node tools/model-kit/dress.mjs dress.json` (the settings are beside the models, about a minute). It takes the
   lining away, closes holes, pushes the coat out of the body, and makes rows of swinging points from the waist down.
+- **A coat gathers, a skirt doesn't** (`press` in `swing-core.js`, set in `worn.js`): threads that withstood being pushed together made a board of the leather. In the fighting guard a lifted
+  thigh pushed up its whole lower half, and it stood out in a knob at the back (Phex: "shouldnt the coat simply be less bulky especially at her backside?"). Lengthways they now give way; across they
+  hold. A half that is thrown back and folded is as firm as before.
 - **`src/chars/swing.js`** (the code is in `swing-core.js`; on another processor core: [engine.md](engine.md#what-runs-where)) moves those points (threads with a fixed length, held together like cloth, kept out of legs and trunk; about 1 ms a frame for
   the coat on a computer without a graphics card, not measured on a phone). Every point is a bone, so the graphics chip bends the cloth.
 - **`src/chars/backstop.js`** is a stop behind the cloth (Phex: "top engines must have some serious cloth movement routine which avoids such colissions
