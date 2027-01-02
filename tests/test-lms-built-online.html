@@ -153,7 +153,7 @@ try {
   await tap(q('#built .bv-bar')); await until(() => rows().length === 2, 3000);
   await tap(q(`#built .bv-sys[data-sys="${farSys}"]`)); await until(() => L.builtView.at === farSys, 3000);
   await tap(q('#built .bv-far .bv-watch')); await until(() => L.watchView.isOn, 6000); await wait(200);
-  check('the Compass while watching: Galaxy and Station, never Inside', vis($('cam-galaxy')) && vis($('cam-home')) && !vis($('cam-inside')));
+  check('the Compass while watching: Galaxy and Station, never Inside', await until(() => vis($('cam-galaxy')) && vis($('cam-home')) && !vis($('cam-inside')), 3000));
   await tap($('cam-home')); await wait(300); check('…Station: back to your system, at your mothership', !L.watchView.isOn && wm.watched === 0 && Math.hypot(L.view.cam.x - L.g.P(L.ME).x, L.view.cam.y - L.g.P(L.ME).y) < 60);
   L.builtToggle(true); await wait(300); await tap(q('#built .bv-far .bv-watch')); await until(() => L.watchView.isOn, 6000);
   await tap($('cam-built')); await wait(300);

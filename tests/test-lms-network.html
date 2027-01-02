@@ -55,7 +55,7 @@ try {
   { const rich = { ore: 1e4, ice: 1e4, gas: 1e4, energy: 1e4 };
     check('not on the build list (it is built from the planet card)', !/data-kind="network"/.test(buildPills(rich, rich)) && /data-kind="turret"/.test(buildPills(rich, rich))); }
 
-  check('on the 🏗 page: its health and the team energy it takes, no level; it has its 3D model', statsOf({ kind: 'network', hp: 500, built: true }).map(([k, v]) => `${k}:${v}`).join(' ') === 'health:500/500 energy:−0.3/s' && structModel('network').n > 500);
+  check('on the 🏗 page: its health, the week it lasts without repair and the team energy it takes, no level; it has its 3D model', statsOf({ kind: 'network', hp: 500, built: true }).map(([k, v]) => `${k}:${v}`).join(' ') === 'health:500/500 time:168 h energy:−0.3/s' && structModel('network').n > 500);
   section('where it goes');
   {
     const { g, k, w, beat, at } = world();
