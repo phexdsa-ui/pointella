@@ -1,0 +1,137 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: your own things to build</title>
+<!--
+  Limits of your own, three drills on a deposit, decay, repair and taking over (docs/lms/own-things.md,
+  games/lms/build.js; Phex: "they need own things to build too", "structures decay and need to be repaird",
+  "make it health related so in combat zones repairing an attacked structure is worth it", "25% is right").
+  First the rules, then with touches: the sign under a worn structure, its page, Repair all.
+  The server's side (sleeping systems, other systems, mails): server/test/own-things.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px 430px 8px 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
+import { createGame } from '../games/lms/rules.js';
+import { STRUCT, OWN, DECAY, REPAIR, kOf, worn, lastsFor, decayOf, decayList, gainOf } from '../games/lms/build.js';
+import { RANK_AT } from '../games/lms/ranks.js';
+import { NEED, xpOf } from '../games/lms/levels.js';
+import { COMMANDS, cleanArgs, sum } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const run = (g, s) => { for (let i = 0; i < s * 10; i++) g.step(0.1); };
+function world(n = 4) {
+  const g = createGame({ seed: 11, teamSize: 10, mode: 'chill' }); g.pirateAt = 1e12;
+  for (let i = 0; i < n; i++) { g.seat(i, 'P' + i); const p = g.P(i); p.team = g.P(0).team; Object.assign(p, { ore: 5000, ice: 5000, gas: 5000, energy: 1000 }); }
+  let id = 70000; const a = g.P(0);
+  const add = (kind, owner, f = 1, more = {}) => { const s = { id: id++, kind, team: a.team, owner, x: a.x + (id % 9) * 300, y: a.y + 700, hp: STRUCT[kind].hp * f, built: true, since: 0, ...more }; g.structs.push(s); return s; };
+  return { g, a, add };
+}
+let frame = null;
+try {
+  section('limits of your own');
+  {
+    const { g, a, add } = world(), o = g.bld.own(0);
+    check(`at level 1: command ${OWN.cmd}, logistics ${OWN.log}`, o.cmd === OWN.cmd && o.log === OWN.log && !o.cmdUsed && !o.logUsed);
+    for (const k of ['drill', 'solar', 'turret']) add(k, 1);
+    check('a busy teammate takes none of your places', g.bld.own(0).cmdUsed === 0 && g.bld.own(1).cmdUsed === 3);
+    check('…nor the team\'s', g.bld.limits(a.team).cmdUsed === 0);
+    add('station', 1); add('shipyard', 1);
+    check('a station and a shipyard count on the team\'s and give everybody there logistics', g.bld.limits(a.team).cmdUsed === 2 && g.bld.own(0).log === OWN.log + 2 * OWN.hub && g.bld.own(1).cmdUsed === 3);
+    a.xp = NEED[RANK_AT[1]];
+    check('each rank\'s level: one more of both', g.bld.own(0).cmd === OWN.cmd + 1 && g.bld.own(0).log === OWN.log + 2 * OWN.hub + 1);
+    a.xp = NEED[RANK_AT[4]]; check('…four at the last rank', g.bld.own(0).cmd === OWN.cmd + 4); a.xp = 0;
+    check('the server says how many stand in other systems', g.setFar(0, 2).ok && g.bld.own(0).cmdUsed === 2);
+    g.setFar(0, 3); const r = g.build(0, 'turret', a.x + 500, a.y - 500);
+    check('…and they count: full', !r.ok && /your command is full: 3 of 3/.test(r.why), r.why);
+    g.unseat(0); g.seat(0, 'New'); check('a new person in the seat starts with none', g.bld.own(0).cmdUsed === 0);
+    check('a phone may not say so itself', ['setFar', 'payMend', 'mendFree'].every((c) => COMMANDS.includes(c) && cleanArgs(g, c, [1]) === null));
+  }
+
+  section('three drills on a deposit');
+  {
+    const { g } = world(5), d = g.deposits.find((x) => x.kind === 'ore'), at = (i) => [d.x + Math.cos(i * 1.5) * 170, d.y + Math.sin(i * 1.5) * 170];
+    const tries = [0, 1, 2, 3].map((i) => g.build(i, 'drill', ...at(i)));
+    check('three players each get one', tries.slice(0, 3).every((r) => r.ok), tries.map((r) => r.why).join(' | '));
+    check('a fourth does not', /has 3 drills/.test(tries[3].why ?? ''), tries[3].why);
+    check('nobody has two on it', /you have a drill/.test(g.build(0, 'drill', ...at(3)).why ?? ''));
+    g.structs.splice(g.structs.findIndex((s) => s.owner === 1), 1);
+    check('one gone: its place is free', g.build(3, 'drill', ...at(3)).ok);
+  }
+
+  section('everything wears down');
+  {
+    const { g, add } = world(), DAY = 86400, s = [1, 2, 3].map((lv) => add('solar', 0, 1, { lv })), st = add('station', 0), gate = add('gateway', 0), first = add('solar', 0, 1, { starter: true });
+    for (const q of s) q.hp = kOf(q).hp;
+    check('your own last 2, 3 and 4 days by level, the team\'s 7', s.map((q) => Math.round(lastsFor(q) / DAY)).join() === '2,3,4' && Math.round(lastsFor(st) / DAY) === 7);
+    check('a repaired ancient one and the first solar array do not', decayOf(gate, DAY) === 0 && decayOf(first, DAY) === 0);
+    const hp = s[0].hp; run(g, 20);
+    check('it goes on as the game runs', Math.abs(hp - s[0].hp - hp * 20 / (2 * DAY)) < hp * 2 / (2 * DAY), String(hp - s[0].hp));
+    const half = add('solar', 0, 0.49), ok = add('solar', 0, 0.51);
+    check('under half its health: half speed', worn(half) === 'half' && worn(ok) === 'fine' && gainOf(half) === 0.5 && gainOf(ok) === 1);
+    const w = world(1), e0 = w.a.energy = 0; w.add('solar', 0, 0.9); run(w.g, 10); const full = w.a.energy - e0;
+    const v = world(1); v.a.energy = 0; v.add('solar', 0, 0.4); run(v.g, 10);
+    const n = world(1); n.a.energy = 0; run(n.g, 10);
+    check('…it makes half', Math.abs((v.a.energy - n.a.energy) * 2 - (full - n.a.energy)) < 0.1, `${v.a.energy} ${full} ${n.a.energy}`);
+    const old = add('turret', 0, 1e-7); run(g, 0.3);
+    check('at nothing it falls apart', !g.structs.includes(old) && g.events.some((e) => e.type === 'fellApart' && e.id === old.id && e.pid === 0));
+    const L = decayList([{ ...s[0], hp: kOf(s[0]).hp }, { ...st }, { ...gate }, { ...s[0], id: 1, hp: 10, rep: 10, repHp: (kOf(s[0]).hp - 10) / 10 }], 1.5 * DAY);
+    check('a system asleep for a day and a half: a quarter left of yours, a running repair ended first', L.left.length === 4 && Math.abs(L.left[0].hp / kOf(s[0]).hp - 0.25) < 0.01 && Math.abs(L.left[3].hp / kOf(s[0]).hp - 0.25) < 0.01);
+    check('…after three days only the team\'s and the ancient one stand', decayList([{ ...s[0] }, st, gate], 3 * DAY).left.length === 2);
+  }
+
+  section('repair, and who keeps it');
+  {
+    const { g, add } = world(), low = add('turret', 0, 0.2), mid = add('turret', 0, 0.4);
+    const r1 = g.repair(1, mid.id), e1 = g.events.find((e) => e.type === 'mending' && e.sid === mid.id);
+    check('above a quarter: it stays the owner\'s, the help earns points', r1.ok && mid.owner === 0 && e1.helps && e1.took == null && xpOf(e1)[0]?.[0] === 1 && xpOf(e1)[0][1] > 0);
+    const r2 = g.repair(1, low.id), e2 = g.events.find((e) => e.type === 'mending' && e.sid === low.id);
+    check('under a quarter: who saves it keeps it', r2.ok && r2.took && low.owner === 1 && e2.took === 0);
+    run(g, REPAIR.s + 1); check('…and it is whole again', low.hp > kOf(low).hp * 0.99);
+    const low2 = add('turret', 0, 0.2); add('solar', 1); add('solar', 1);
+    check('no free place of your own: it stays theirs', !g.bld.canTake(1, low2) && g.repair(1, low2.id).ok && low2.owner === 0);
+    const st = add('station', 0, 0.1); g.banks[g.P(0).team].ore = g.banks[g.P(0).team].ice = 999;
+    check('the team\'s is never anybody\'s', g.repair(2, st.id).ok && st.owner === 0);
+    const own = add('turret', 2, 0.1); g.repair(2, own.id);
+    check('your own: no points for it', xpOf(g.events.find((e) => e.type === 'mending' && e.sid === own.id)).length === 0);
+    const copy = world().g; copy.load(JSON.parse(JSON.stringify(g.save()))); run(g, 5); run(copy, 5);
+    check('two copies of a game agree', sum(copy) === sum(g));
+  }
+
+  section('on the map, with touches');
+  {
+    frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&chill&seed=4'; document.body.append(frame);
+    await until(() => frame.contentWindow?.__lms?.g?.T > 0.3, 20000);
+    const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, g = L.g, q = (s) => d.querySelector(s);
+    w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); safeCapture(w);
+    if (L.galView?.isOpen) d.getElementById('cam-galaxy').click();
+    const me = g.P(L.ME), mate = g.players.find((p) => p.team === me.team && p !== me); g.pirateAt = 1e12; Object.assign(me, { ore: 900, ice: 900 });
+    let id = 70000; const add = (kind, owner, dx, dy, f) => { const s = { id: id++, kind, team: me.team, owner, x: me.x + dx, y: me.y + dy, hp: STRUCT[kind].hp * f, built: true, since: 0 }; g.structs.push(s); return s; };
+    const fine = add('turret', me.id, -100, 760, 0.9), half = add('solar', me.id, -450, 420, 0.4), save = add('turret', mate.id, 120, 420, 0.2);
+    L.view.cam.x = me.x - 150; L.view.cam.y = me.y + 400; L.view.cam.z = 0.34; L.view.cam.follow = false;
+    const sign = (s) => L.view.signs.find((x) => x.sid === s.id);
+    check('a sign stands under what is worn, none under what is fine', await until(() => sign(half) && sign(save), 3000) && !sign(fine));
+    const s = sign(save); await tap(d.getElementById('map'), { at: { x: s.x + s.w / 2, y: s.y + s.h / 2 } });
+    check('a tap on it opens its page', await until(() => L.builtView.isOpen && L.builtView.one === save.id, 2000), String(L.builtView.one));
+    const rep = q('.bv-act[data-act="repair"]');
+    check('Repair is lit: who saves it keeps it', rep.classList.contains('take') && !rep.disabled);
+    rep.click();
+    check('…and now it is yours', save.owner === me.id && save.rep > 0);
+    L.builtView.list(); await wait(50);
+    const key = q('.bv-mend');
+    check('the list: Repair all with how many', !key.hidden && key.textContent.trim() === '2', key.textContent);
+    key.click(); await wait(50);
+    check('a tap mends all of yours that is worn, and the key goes', half.rep > 0 && fine.rep > 0 && key.hidden);
+    d.getElementById('cam-built').click(); q('.bv-close')?.click();
+  }
+} catch (e) { check('no error', false, e.stack ?? String(e)); }
+frame?.remove();
+t.done();
+</script>

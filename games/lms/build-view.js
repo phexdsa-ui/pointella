@@ -5,6 +5,8 @@
 // at a monster sends a line of dots. And the build bar's HTML.
 //
 //   drawStructs(ctx, g, v)    v: { S(x, y) -> [sx, sy], z, t, W, H, team }   (under the fleets)
+//                             v.me: the seat looking on: what its team's worn structures need stands under them (docs/lms/own-things.md),
+//                             and v.signs gets each sign's place { sid, x, y, w, h } (view.signs, a tap opens its page)
 //   drawHaulers(ctx, g, v)    (over the fleets)
 //   drawPirates(ctx, g, v)    pirates: rose dot raiders with a health ring, their fire
 //   buildPills(p, bank)       the build bar: one pill a kind, with its cost
@@ -15,9 +17,9 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
-import { STRUCT, STRUCT_IDS, kOf } from './build.js';
+import { STRUCT, STRUCT_IDS, kOf, worn } from './build.js';
 import { RES_COLOUR } from './eco-view.js';
-import { ti } from '../../ui/icons.js';
+import { ti, drawIcon } from '../../ui/icons.js';
 import { res } from './words.js';
 import { drawBuildModel, drawRimShip } from './looks.js';
 import { dotP, TAU } from '../../src/core/paint2d.js';
@@ -25,6 +27,51 @@ import { t as txt } from '../../ui/text.js';
 
 const C = BRAND.color;
 export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'], gateway: C['mood-lilac'], forge: C['mood-rose'] ?? C['mood-coral'], beacon: C['mood-amber'], bastion: C['mood-mint'], network: C.dot, rig: C['mood-amber'], dock: C['mood-sky'], grid: C['mood-rose'] ?? C['mood-coral'] });
+// how worn a structure is: the colour of its ring (docs/lms/own-things.md; Phex: "need to be clearly visualised")
+export const WORN_COLOUR = Object.freeze({ fine: C['mood-mint'], half: C['mood-amber'], save: C['mood-coral'], rep: C['mood-sky'] });
+const RING = 36, SHOW = 0.97;   // dots round it; the ring shows from this much health down (choice)
+function drawWorn(g, s, x, y, r, t, flat = true) {
+  const K = kOf(s), k = Math.max(0, Math.min(1, s.hp / K.hp)), w = s.rep > 0 ? 'rep' : worn(s), col = WORN_COLOUR[w], rr = r * 1.25, d = Math.max(0.9, r * 0.05);
+  if (w === 'half' || w === 'save') {   // dimmer, and sparks that fly off it
+    if (flat) { g.globalAlpha = w === 'save' ? 0.5 : 0.35; g.fillStyle = C['night-900']; g.beginPath(); dotP(g, x, y, r * 1.02); g.fill(); }
+    const n = w === 'save' ? 10 : 3;
+    for (let i = 0; i < n; i++) { const u = (t * 0.45 + i * 0.618) % 1, a = i * 2.4 + Math.floor(t * 0.45 + i * 0.618) * 1.7, q = r * (0.2 + u * 0.95); g.globalAlpha = (1 - u) * 0.95; g.fillStyle = i % 3 === 0 ? C.ink : i % 3 === 1 ? C['mood-amber'] : C['mood-coral']; g.beginPath(); dotP(g, x + Math.cos(a) * q, y + Math.sin(a) * q - u * r * 0.25, Math.max(0.8, r * 0.05 * (1 - u * 0.5))); g.fill(); }
+  }
+  const on = Math.max(1, Math.round(RING * k)), blink = w === 'save' ? 0.45 + 0.55 * (Math.sin(t * 7) > -0.2 ? 1 : 0) : 1;
+  for (let i = 0; i < RING; i++) { const a = -Math.PI / 2 + i / RING * TAU; g.globalAlpha = i < on ? blink : 0.3; g.fillStyle = i < on ? col : C['ink-muted']; g.beginPath(); dotP(g, x + Math.cos(a) * rr, y + Math.sin(a) * rr, i < on ? d : d * 0.6); g.fill(); }
+  if (w === 'rep') for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + t * 2.2 - i * 0.13; g.globalAlpha = 1 - i * 0.18; g.fillStyle = C.ink; g.beginPath(); dotP(g, x + Math.cos(a) * rr, y + Math.sin(a) * rr, d * (1.3 - i * 0.12)); g.fill(); }
+  g.globalAlpha = 1;
+  return w;
+}
+// its icon as a picture: the map's dots are drawn on the GPU under this canvas, the sign stands on it
+const signIcons = new Map();
+function signIcon(key) {
+  let c = signIcons.get(key);
+  if (!c) { c = document.createElement('canvas'); c.width = c.height = 54; drawIcon(c.getContext('2d'), key, 27, 27, 48, 0); signIcons.set(key, c); }
+  return c;
+}
+// the sign under it: an icon and a few words, in the ring's colour
+function drawSign(g, s, x, y, r, t, w, mine, take, signs) {
+  if (w === 'fine' || r < (w === 'save' ? 9 : 14)) return;
+  const word = w === 'rep' ? `0:${String(Math.ceil(s.rep)).padStart(2, '0')}` : w === 'half' ? txt('Half speed') : take ? txt('Save it, keep it') : mine ? txt('Repair it') : txt('Save it');
+  g.font = `600 12px ${BRAND.font.text}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const wd = g.measureText(word).width + 37, h = 24, x0 = x - wd / 2, y0 = y + r * 1.25 + 8;
+  g.globalAlpha = 0.92; g.fillStyle = C['night-800'] ?? C['night-900']; g.beginPath(); g.roundRect(x0, y0, wd, h, h / 2); g.fill();
+  g.globalAlpha = 1; g.strokeStyle = WORN_COLOUR[w]; g.lineWidth = 1.5; g.stroke();
+  g.drawImage(signIcon(w === 'save' ? 'alert' : 'repair'), x0 + 7, y0 + 3, 18, 18);
+  g.fillStyle = C.ink; g.fillText(word, x0 + 27, y0 + h / 2 + 0.5);
+  signs?.push({ sid: s.id, x: x0, y: y0, w: wd, h });
+}
+// over the system in 3D (view.js overlay): the same ring and sign on the spot; v.zAt(x, y): pixels a unit there
+export function drawNeeds(g, game, v) {
+  const me = game.P(v.me);
+  for (const s of game.structs ?? []) {
+    if (!s.built || !(s.hp < kOf(s).hp * SHOW || s.rep > 0) || v.hidden(s.x, s.y)) continue;
+    const [x, y] = v.S(s.x, s.y), r = kOf(s).r * v.zAt(s.x, s.y); if (r < 5 || x < -60 || y < -60 || x > v.W + 60 || y > v.H + 60) continue;
+    const w = drawWorn(g, s, x, y, r, v.t, false);
+    if (me?.team === s.team) drawSign(g, s, x, y, r, v.t, w, s.owner === v.me, !!game.bld?.canTake?.(v.me, s), v.signs);
+  }
+}
 const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
 
 // which way a building looks: station and dock turn slowly, a turret and a grid to what they last shot at, the others
@@ -40,7 +87,7 @@ export function faceOf(s, game, t) {
   return FACE[s.kind] ?? 1.2;
 }
 export function drawStructs(g, game, v) {
-  const { S, z, t, W, H } = v;
+  const { S, z, t, W, H } = v, me = v.me != null ? game.P?.(v.me) : null;
   // the core's ruins (ancients.js): broken rings of grey dots, a dim mark of what they were; gone once a team works on one
   for (const ru of game.ruins ?? []) {
     if ((game.structs ?? []).some((s) => s.kind === ru.kind && s.x === ru.x && s.y === ru.y)) continue;
@@ -78,7 +125,7 @@ export function drawStructs(g, game, v) {
       }
       continue;
     }
-    const model = r >= 9 && drawBuildModel(g, s.kind, x, y, r, tc, faceOf(s, game, t), !(s.hp < K.hp));   // in 3D (docs/lms/model-ships.md)
+    const model = r >= 9 && drawBuildModel(g, s.kind, x, y, r, tc, faceOf(s, game, t), !(s.hp < K.hp * SHOW));   // in 3D (docs/lms/model-ships.md)
     if (!model) {   // no model yet, or far out: a lit disc in the team's colour, a ring of kind-coloured dots, a mood dot in the middle
     const q = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
     q.addColorStop(0, tc); q.addColorStop(1, 'rgba(10,14,30,0.9)');
@@ -107,9 +154,9 @@ export function drawStructs(g, game, v) {
       if (p) { const [px, py] = S(p.x, p.y); for (let i = 0; i < 6; i++) { const k = (t * 2.5 + i / 6) % 1; g.fillStyle = kc; g.beginPath(); dotP(g, x + (px - x) * k, y + (py - y) * k, Math.max(1, 5 * z)); g.fill(); } }
       s.shotP = null;
     }
-    if (s.hp < K.hp) {   // hurt: an arc of dots for what is left
-      const m = 12, left = Math.max(0, s.hp / K.hp);
-      for (let i = 0; i < m; i++) { const a = Math.PI * 0.75 + i / (m - 1) * Math.PI * 1.5; g.fillStyle = i / (m - 1) <= left ? C['mood-mint'] : 'rgba(255,79,163,0.7)'; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25, Math.max(1, r * 0.05)); g.fill(); }
+    if (s.hp < K.hp * SHOW || s.rep > 0) {   // worn or hurt: what is left as a ring of dots, and what it needs
+      const w = drawWorn(g, s, x, y, r, t);
+      if (me && me.team === s.team) drawSign(g, s, x, y, r, t, w, s.owner === me.id, !!game.bld?.canTake?.(me.id, s), v.signs);
     }
     const lv = s.lv ?? 1, nl = s.up ?? lv;
     if (s.built && nl > 1) {   // its level: amber dots over it (levels.md), the one on its way blinking

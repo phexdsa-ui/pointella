@@ -37,7 +37,7 @@ import { createTranslate } from './translate.js';
 import { createHud, hudAudit, insets, discLabel } from './hud.js';
 import { createOwnWindow } from './own-window.js';
 import { createPictureFit, shrink } from './picture-fit.js';
-import { STRUCT } from './build.js';
+import { STRUCT, kOf, ownKind } from './build.js';
 import { buildGalaxy, ZONES } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView, LAYERS } from './galaxy-view.js';
@@ -120,7 +120,7 @@ const ui = {
   get fleetOf() { return fleetOf; }, get boostFleets() { return boostFleets; }, get updateSide() { return updateSide; }, get mercToggle() { return mercToggle; }, get fairOpen() { return fairOpen; },
   get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
   get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
-  get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
+  get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, openBuilt(sid) { builtToggle(true); builtView.show(sid); }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
   get overview() { return overview; }, get hereSys() { return hereSys; }, get sysInfo() { return sysInfo; }, get goPlace() { return goPlace; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get flags() { return flags; }, get rally() { return rally; },
   get card() { return card; }, get opening() { return opening; }, get PLAY_TEAM() { return PLAY_TEAM; }, get isOffline() { return isOffline; },
   get teamSize() { return teamSize; }, get seedNow() { return seedNow; }, get battleSize() { return battleSize; }, get riftTeam() { return riftTeam; },
@@ -353,6 +353,16 @@ const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => M
   },
   // online in the galaxy (step 3): the bar opens the sheet of your team's systems, from the server
   online: () => !!net?.gal && typeof conn?.built === 'function', ask: (sys) => conn?.built?.(sys), galaxy: () => galaxy, here: () => (net?.gal ? net.sys : galHere),
+  // Repair all: online the server mends everything of yours in every system, as far as your bank pays; else what is here
+  onMend() {
+    if (net?.gal && conn?.mend) { conn.mend(); return; }
+    const sum = {}; let n = 0, left = 0;
+    for (const s of [...g.structs].filter((q) => q.owner === ME && ownKind(q.kind) && q.built && !(q.rep > 0) && q.hp < kOf(q).hp * 0.95).sort((a, b) => a.hp / kOf(a).hp - b.hp / kOf(b).hp)) {
+      const r = g.repair(ME, s.id); if (!r.ok) { left++; continue; }
+      n++; for (const [k, v] of Object.entries(r.cost)) sum[k] = (sum[k] ?? 0) + v;
+    }
+    mended({ n, left, cost: sum });
+  },
   onJump(sys) { builtToggle(false); galVisit(galaxy?.systems[sys]); },
   // 👁 Watch (step 4): the server sends that system's game, net.js keeps a copy following it
   onWatch(sys, s) { if (!conn?.watch) return; watchWant = { sys, x: s?.x ?? 0, y: s?.y ?? 0 }; conn.watch(sys); },
@@ -450,6 +460,7 @@ function arrived() { const p = goNext; goNext = null; if (p && p.sys === hereSys
 const keptPlaces = createKept('lms.places', KEEPS ? localStorage : null), partner = createPartner(KEEPS ? localStorage : null, { wings: () => net?.wingState?.list }), flags = createFlags(ui, { kept: keptPlaces, here: hereSys, partner });
 const rally = createRally(ui, { isTester });
 const placeCard = createPlaceCard({ onFlag: (p) => flags.open(p), onFull: () => hint(flags.full(), 2600), before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: keptPlaces, onShare: sharePlace, onCopy: copyPlace, onGo: goPlace, onMail: (p) => peopleView.write({ text: shortText(placeOf(p)) }) });
+const mended = ({ n, left, cost }) => hint(n ? txt(':repair: Mending {n}: {sum}', { n, sum: Object.entries(cost).map(([k, v]) => `${v} ${txt(k)}`).join(', ') }) + (left ? ' · ' + txt('not enough for {n} more', { n: left }) : '') : left ? txt('Not enough to pay for it') : txt('Nothing of yours needs it'), 3000);
 function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
   if (on && watchView.isOn) { watchStop(); on = false; }   // 🏗 while watching: back to your own system
@@ -1018,6 +1029,7 @@ function openNet() {
     // the walls: your team opened one (walls.js), told in the Team chat
     onOpened(m) { if (!net) return; const w = { veil: txt('the ion veil'), warden: txt('the Warden line'), rift: txt('the gravity rift') }[m.wall]; chat.news(m.by ? txt('{by} opened {w} for your team', { by: m.by, w }) : txt('Your team opened {w}', { w }), m.team); hint(txt('{w} is open for your team', { w: w[0].toUpperCase() + w.slice(1) }), 3000); },
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
+    onMended(m) { mended(m); },
     onBuilt(m) { builtOnline = (m.systems ?? []).reduce((n, s) => n + s.mine, 0); builtView.take(m); },
     onWing: (st) => wingGot(st),
     onMe(m) { peopleView.me(m); if (m.kept) showWho({ name: m.name, no: m.no, code: m.code, google: !!m.google?.linked }, !!m.google); },

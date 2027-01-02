@@ -167,6 +167,9 @@ export function createAim(ui) {
     }
     if (ui.fightPage.key) ui.fightPage.close();   // a touch elsewhere shuts a fight's ring, and does its own job
     if (!ui.mode && ui.flags.tap(sx, sy)) return;
+    // the sign under a worn structure of your team: its page, with Repair (own-things.md)
+    const sign = !ui.mode && ui.view.signs.find((q) => sx > q.x - 6 && sx < q.x + q.w + 6 && sy > q.y - 6 && sy < q.y + q.h + 6);
+    if (sign) { ui.closeRing(); ui.openBuilt(sign.sid); return; }
     if (!ui.mode && ui.fightTap(sx, sy)) return;
     // a shielded enemy mothership: ✸ comes up on it (see openBrk)
     const shielded = nearest(ui.g.players.filter((p) => ui.g.hostile(p.id, ui.ME) && p.shieldOn && !p.defeated), w, Math.max(110, 30 / ui.view.cam.z));

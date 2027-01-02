@@ -68,6 +68,7 @@ export function inServer(src) {
   const take = (a) => { if (literal(a)) out.push(unquote(a)); else if (a?.[0] === '`' && past(a, 0) === a.length) { let n = 0, s = '', i = 1; while (i < a.length - 1) if (a[i] === '$' && a[i + 1] === '{') { let d = 1, j = i + 2; for (; d; j++) { if ('\'"`'.includes(a[j])) j = past(a, j) - 1; else if (a[j] === '{') d++; else if (a[j] === '}') d--; } s += `{${'abcdef'[n++]}}`; i = j; } else s += a[i++]; out.push(s); } };
   for (const m of src.matchAll(/\bno\(/g)) take(args(src, m.index + 3)[0]);
   for (const m of src.matchAll(/\baway\(/g)) take(args(src, m.index + 5)[1]);
+  for (const m of src.matchAll(/\btellThing\(/g)) take(args(src, m.index + 10)[2]);
   for (const m of src.matchAll(/\bmail\.event\(/g)) take(args(src, m.index + 11)[2]);
   for (const m of src.matchAll(/\b(?:why|said|text|title):\s*(?=['`])/g)) { const i = m.index + m[0].length; take(src.slice(i, past(src, i))); }
   return out.filter(wordy);

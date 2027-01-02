@@ -30,7 +30,7 @@
 <script type="module">
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, defaultPlayers, RULES_VERSION } from '../games/lms/rules.js';
-import { STRUCT, STRUCT_IDS, BUILD } from '../games/lms/build.js';
+import { STRUCT, STRUCT_IDS, BUILD, OWN } from '../games/lms/build.js';
 import { ECO } from '../games/lms/economy.js';
 import { cleanArgs, sum, COMMANDS } from '../games/lms/sync.js';
 
@@ -99,7 +99,7 @@ try {
     const ore = g.deposits.find((d) => d.kind === 'ore');
     const d1 = g.build(p.id, 'drill', ore.x + 150, ore.y);
     check('a drill may sit on its asteroid in the belt', d1.ok, d1.why);
-    check('one drill a deposit', /has a drill/.test(g.build(p.id, 'drill', ore.x - 150, ore.y).why ?? ''));
+    check('one drill a player on a deposit', /you have a drill/.test(g.build(p.id, 'drill', ore.x - 150, ore.y).why ?? ''));
     check('an unknown kind is refused', !g.build(p.id, 'castle', p.x + 900, p.y).ok);
   }
 
@@ -107,14 +107,15 @@ try {
   {
     const g = chillGame(5), p = g.P(0);
     rich(g, p);
-    const L0 = g.bld.limits(p.team);
-    check(`before a station: command ${BUILD.cmd}, logistics ${BUILD.log}`, L0.cmd === BUILD.cmd && L0.log === BUILD.log && L0.cmdUsed === 0 && L0.logUsed === 0);
+    const L0 = g.bld.limits(p.team), O0 = g.bld.own(0);
+    check(`before a station: the team's command ${BUILD.cmd}, logistics ${BUILD.log}`, L0.cmd === BUILD.cmd && L0.log === BUILD.log && L0.cmdUsed === 0 && L0.logUsed === 0);
+    check(`…and your own: ${OWN.cmd} and ${OWN.log}`, O0.cmd === OWN.cmd && O0.log === OWN.log && O0.cmdUsed === 0 && O0.logUsed === 0);
     const a = build(g, p, 'solar'), b = build(g, p, 'solar'), c = build(g, p, 'solar');
     check('logistics caps the convoys flying at once', a.r.ok && b.r.ok && !c.r.ok && /logistics full: 2 of 2/.test(c.r.why), c.r.why);
     done(g, a.r.id); done(g, b.r.id);
     const d = build(g, p, 'solar'); done(g, d.r.id);
     const e = build(g, p, 'solar');
-    check('command caps the structures a team keeps (sites count)', d.r.ok && !e.r.ok && /command full: 3 of 3/.test(e.r.why), e.r.why);
+    check('your command caps your own structures (sites count), the team\'s stays free', d.r.ok && g.bld.limits(p.team).cmdUsed === 0 && !e.r.ok && /your command is full: 3 of 3/.test(e.r.why), e.r.why);
     g.structs.splice(0, 1);   // make room for the station
     Object.assign(g.banks[p.team], { ore: 500, ice: 200 });
     const st = build(g, p, 'station'); done(g, st.r.id);
@@ -311,11 +312,11 @@ try {
     check('…picked, the middle shows it short and builds nothing', (await tap(ringBox.querySelector('[data-kind=solar]')), await wait(150), mid.classList.contains('short')) && !mid.classList.contains('go') && mid.textContent.trim() === '');
     me.ore = keep.ore;
     { // every convoy and drone out: wait
-      const lim = g.bld.limits; g.bld.limits = (t) => { const L2 = lim(t); return { ...L2, logUsed: L2.log }; }; await wait(150);
+      const lim = g.bld.own; g.bld.own = (p) => { const L2 = lim(p); return { ...L2, logUsed: L2.log }; }; await wait(150);
       check('every convoy and drone out: the middle shows wait, with an hourglass sign', mid.classList.contains('wait') && mid.dataset.sign === 'wait' && mid.querySelectorAll('canvas.di').length === 1);
       const n1 = g.structs.length; await tap(mid); await wait(100);
       check('…pressing it builds nothing and says to wait', g.structs.length === n1 && /convoys and drones/.test(hintT()), hintT());
-      g.bld.limits = lim; await wait(150);
+      g.bld.own = lim; await wait(150);
     }
     { // the team already has its station: not allowed on the ring itself
       const fake = { ...site, id: -99, kind: 'station' }; g.structs.push(fake); await wait(150);

@@ -8,7 +8,9 @@
 //   g.structs:  [{ id, kind, team, owner, x, y, hp, built, dep?, dx?, dy?, store?, drone? }]
 //   g.haulers:  [{ id, kind: 'convoy' | 'drone', team, owner, x, y, to, from, load }]
 //   b.build(pid, kind, x, y)   a site: you pay (the team bank pays the station), a convoy carries it there
-//   b.limits(team)             { cmd, cmdUsed, log, logUsed }
+//   b.limits(team)             { cmd, cmdUsed, log, logUsed }   the team's, for what everybody uses
+//   b.own(pid)                 the same for what is a player's own (ownKind: drill, solar array, reactor, turret), over the whole galaxy
+//   b.room(pid, kind)          the one of the two that counts for a kind
 //   b.jump(f, s)               a fleet at a portal comes out at its twin
 //   b.turretHit(m, units, dt)  what the turrets near a monster add to a fight
 //   b.repair(pid, sid)         a hurt structure of your team mends over REPAIR.s; you pay up to half its cost, by the damage
@@ -20,11 +22,15 @@
 //   b.guardOf(k)               the monster whose lair is body k
 // Planet structures (planet: true, docs/lms/planets.md) sit on a planet or moon (s.on, riding it at s.dx, s.dy);
 // the team bank pays them (bank: true, Phex: "Team bank pays").
+//   b.mendFree(pid, sid)       the server's: it was paid somewhere else (the repair of all, server/lms/match.js)
+//   decayOf(s, seconds)        the health it loses in that time (DECAY); decayList(structs, seconds): a sleeping system's
 //   b.tick(dt)
 // Everything comes from the game clock and the commands, so every copy agrees.
 
 import { ECO } from './economy.js';
 import { isStarter, priceOf } from './repair.js';
+import { RANK_AT } from './ranks.js';
+import { levelAt } from './levels.js';
 import { sin, cos } from './system.js';
 import { t as txt, lower } from '../../ui/text.js';
 
@@ -65,6 +71,43 @@ export const REPAIR = Object.freeze({
   share: 0.5,      // all of the damage costs this share of the build cost
   back: 0.5,       // taking one down gives this share of its cost back
 });
+// what is a player's own and what the team's (docs/lms/own-things.md; Phex: "i am kinda not happy with players limited due to the team in
+// mining. they need own things to build too"). The numbers: choices
+export const OWN_KINDS = Object.freeze(['drill', 'solar', 'reactor', 'turret']);
+export const ownKind = (kind) => OWN_KINDS.includes(kind);
+export const OWN = Object.freeze({
+  cmd: 3, log: 2,       // at ship level 1; one more of each with every rank's level (ranks.js)
+  hub: 1,               // a station and each shipyard of your team: this much logistics of your own in their system
+  drills: 3,            // players with a drill on one deposit (Phex: yes)
+});
+// everything built wears down and has to be repaired (Phex: "structures decay and need to be repaird"); days from full to nothing: choices Phex agreed to
+export const DECAY = Object.freeze({
+  own: Object.freeze([2, 3, 4]), team: 7,   // by level; the team's
+  half: 0.5,            // under this share of its health it works at half speed
+  take: 0.25,           // under this a teammate who repairs it takes it over (Phex: "25% is right")
+});
+const lasts = (s) => (STRUCT[s.kind]?.ruin || s.starter ? Infinity : ownKind(s.kind) ? DECAY.own[Math.min(3, s.lv ?? 1) - 1] : DECAY.team) * 86400;
+export const decayOf = (s, sec) => (s.built && !(s.rep > 0) ? statOf(s.kind, s.lv ?? 1).hp * sec / lasts(s) : 0);
+export const lastsFor = (s) => (s.hp / statOf(s.kind, s.lv ?? 1).hp) * lasts(s);   // seconds until it is gone
+export const worn = (s) => { const k = s.hp / statOf(s.kind, s.lv ?? 1).hp; return !s.built || STRUCT[s.kind]?.ruin ? 'fine' : k < DECAY.take ? 'save' : k < DECAY.half ? 'half' : 'fine'; };
+const pace = (s) => (worn(s) === 'fine' ? 1 : 0.5);
+// a system that slept: what is left of its structures after that many seconds, and which fell apart
+export function decayList(structs, sec) {
+  const left = [], gone = [];
+  for (const s of structs ?? []) {
+    if (!STRUCT[s.kind] || !(sec > 0)) { left.push(s); continue; }
+    const q = { ...s }, full = statOf(q.kind, q.lv ?? 1).hp, k = q.rep > 0 ? Math.min(q.rep, sec) : 0;
+    if (k) { q.hp = Math.min(full, q.hp + (q.repHp ?? 0) * k); q.rep -= k; if (q.rep <= 0) { q.rep = null; q.repHp = null; } }   // a repair that was under way ends
+    if (q.built || q.fixAt == null) q.hp -= full * (sec - k) / lasts(q);   // a site nobody comes back to goes too
+    if (q.hp > 0) left.push(q); else gone.push(q);
+  }
+  return { left, gone };
+}
+// what mending s costs now: its share of the build cost, by the damage taken (whole units, at least 1 of each)
+export function mendCost(s) {
+  const K = statOf(s.kind, s.lv ?? 1), miss = Math.max(0, K.hp - s.hp) / K.hp;
+  return Object.fromEntries(Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => [k, Math.max(1, Math.ceil(n * REPAIR.share * miss))]));
+}
 // structure levels (docs/lms/levels.md): my numbers (choice), for Phex to confirm. Ruins and the veil anchor have one level.
 export const LEVEL = Object.freeze({
   max: 3,
@@ -102,7 +145,7 @@ export function statOf(kind, lv = 1) {
   return LV.get(key);
 }
 export const kOf = (s) => statOf(s.kind, s.lv ?? 1);
-export const gainOf = (s) => LEVEL.gain[Math.min(levels(s.kind), s.lv ?? 1) - 1];
+export const gainOf = (s) => LEVEL.gain[Math.min(levels(s.kind), s.lv ?? 1) - 1] * pace(s);
 const times = (cost, f) => Object.fromEntries(Object.entries(cost).map(([k, n]) => [k, Math.round(n * f)]));
 // what the next level costs (null at the top)
 export const upCost = (kind, lv = 1) => (lv < levels(kind) ? times(STRUCT[kind].cost, LEVEL.cost[lv]) : null);
@@ -130,8 +173,10 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
   const payer = (kind, p) => (teamPays(kind) ? g.banks[p.team] : p), whoseOf = (kind) => (teamPays(kind) ? txt('your team has') : txt('you have'));
   const guardOf = (k) => g.monsters.find((m) => m.on === k) ?? null;
   // the planet or moon nearest a spot, within reach of its disc
+  const ownHaul = (h) => h.kind === 'drone' || ownKind(byId(h.to)?.kind);   // flies for somebody's own structure
   const bodyNear = (x, y, slack) => { let best = -1, bd = Infinity; sys.bodies?.forEach((o, k) => { if (o.kind !== 'planet' && o.kind !== 'moon') return; const q = sys.at(k), d = Math.hypot(q.x - x, q.y - y) - o.r; if (d < slack && d < bd) { bd = d; best = k; } }); return best; };
 
+  const mend = (s) => { s.rep = REPAIR.s; s.repHp = (S(s).hp - s.hp) / REPAIR.s; };
   const b = {
     s: byId,
     guardOf,
@@ -150,11 +195,20 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const built = teamOf(t);
       return {
         cmd: BUILD.cmd + built.reduce((n, s) => n + (S(s).cmd ?? 0), 0),
-        cmdUsed: teamOf(t, false).filter((s) => !S(s).ruin && !s.starter).length,
+        cmdUsed: teamOf(t, false).filter((s) => !S(s).ruin && !ownKind(s.kind)).length,
         log: BUILD.log + built.reduce((n, s) => n + (S(s).log ?? 0), 0),
-        logUsed: g.haulers.filter((h) => h.team === t && !h.starter).length,
+        logUsed: g.haulers.filter((h) => h.team === t && !h.starter && !ownHaul(h)).length,
       };
     },
+    own(pid) {
+      const p = g.P(pid), up = RANK_AT.filter((n) => levelAt(p.xp ?? 0) >= n).length - 1;
+      return {
+        cmd: OWN.cmd + up, cmdUsed: g.structs.filter((s) => s.owner === pid && ownKind(s.kind) && !s.starter).length + (p.far ?? 0),
+        log: OWN.log + up + teamOf(p.team).filter((s) => s.kind === 'station' || s.kind === 'shipyard').length * OWN.hub,
+        logUsed: g.haulers.filter((h) => h.owner === pid && !h.starter && ownHaul(h)).length,
+      };
+    },
+    room: (pid, kind) => (ownKind(kind) ? b.own(pid) : b.limits(g.P(pid).team)),
     // why a kind can't go at x, y (null: it can); a drill also says its deposit
     spot(pid, kind, x, y) {
       if (g.fair != null) return { why: txt('nobody builds at a fair') };
@@ -194,8 +248,10 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (kind === 'drill') {
         let best = null, bd = K.near;
         for (const d of g.deposits) { const e = Math.hypot(d.x - x, d.y - y); if (d.kind !== 'energy' && e < bd) { bd = e; best = d; } }
+        const on = g.structs.filter((s) => s.kind === 'drill' && s.dep === best?.id);
         if (!best) return { why: txt('a drill goes next to ore, ice or gas') };
-        if (g.structs.some((s) => s.kind === 'drill' && s.dep === best.id)) return { why: txt('that deposit has a drill') };
+        if (on.some((s) => s.owner === pid)) return { why: txt('you have a drill on that deposit') };
+        if (on.length >= OWN.drills) return { why: txt('that deposit has {n} drills', { n: on.length }) };
         return { dep: best };
       }
       return {};
@@ -208,8 +264,8 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       // the start's first solar array (repair.js): one, cheaper, from your own ship, and beside the team's limits
       const starter = isStarter(p, kind), cost = priceOf(p, kind, K.cost);
       if (starter && g.fix.starter(pid)) return no(txt('it is on its way'));
-      const L = starter ? { cmd: 1, cmdUsed: 0, log: 1, logUsed: 0 } : b.limits(p.team);
-      if (L.cmdUsed >= L.cmd) return no(txt('command full: {cmdUsed} of {cmd} structures', { cmdUsed: L.cmdUsed, cmd: L.cmd }));
+      const L = starter ? { cmd: 1, cmdUsed: 0, log: 1, logUsed: 0 } : b.room(pid, kind), mine = ownKind(kind);
+      if (L.cmdUsed >= L.cmd) return no(mine ? txt('your command is full: {cmdUsed} of {cmd} structures of your own', { cmdUsed: L.cmdUsed, cmd: L.cmd }) : txt('command full: {cmdUsed} of {cmd} structures', { cmdUsed: L.cmdUsed, cmd: L.cmd }));
       if (L.logUsed >= L.log) return no(txt('logistics full: {logUsed} of {log} convoys and drones flying', { logUsed: L.logUsed, log: L.log }));
       // the station is the team's: the team bank pays it, and the planet structures (Phex); everything else you pay yourself (choice)
       const bank = payer(kind, p), whose = whoseOf(kind);
@@ -247,11 +303,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       ev({ type: 'jump', fid: f.id, pid: f.owner, fx, fy, x: f.x, y: f.y });
       return true;
     },
-    // what mending s costs now: its share of the build cost, by the damage taken (whole units, at least 1 of each)
-    repairCost(s) {
-      const K = S(s), miss = Math.max(0, K.hp - s.hp) / K.hp;
-      return Object.fromEntries(Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => [k, Math.max(1, Math.ceil(n * REPAIR.share * miss))]));
-    },
+    repairCost: mendCost,
     repair(pid, sid) {
       const p = g.P(pid), s = byId(sid);
       if (!p || !s || s.team !== p.team) return no(txt('not your team\'s'));
@@ -261,9 +313,17 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const cost = b.repairCost(s), bank = payer(s.kind, p), whose = whoseOf(s.kind);
       for (const [k, n] of Object.entries(cost)) if ((bank[k] ?? 0) < n) return no(txt('needs {cost} ({whose} {bank} {k})', { cost: fmt(cost), whose, bank: Math.floor(bank[k] ?? 0), k: txt(k) }));
       for (const [k, n] of Object.entries(cost)) bank[k] -= n;
-      s.rep = REPAIR.s; s.repHp = (S(s).hp - s.hp) / REPAIR.s;
-      ev({ type: 'mending', sid: s.id, pid, team: s.team, kind: s.kind, x: s.x, y: s.y, cost });
-      return yes({ cost });
+      // under a quarter of its health it is theirs who saves it, with a free place of their own; else the help earns points (levels.js)
+      const other = s.owner !== pid, took = other && b.canTake(pid, s), was = s.owner;
+      mend(s); if (took) s.owner = pid;
+      ev({ type: 'mending', sid: s.id, pid, team: s.team, kind: s.kind, x: s.x, y: s.y, cost, ...(other && { helps: true }), ...(took && { took: was }) });
+      return yes({ cost, ...(took && { took: true }) });
+    },
+    canTake(pid, s) { const L = ownKind(s.kind) && !s.starter && s.owner !== pid && worn(s) === 'save' ? b.own(pid) : null; return !!L && L.cmdUsed < L.cmd; },
+    mendFree(pid, sid) {
+      const s = byId(sid); if (!s?.built || s.owner !== pid || s.rep > 0 || s.hp >= S(s).hp - 0.5) return no('?');
+      mend(s); ev({ type: 'mending', sid: s.id, pid, team: s.team, kind: s.kind, x: s.x, y: s.y, cost: {}, far: true });
+      return yes({});
     },
     takeDown(pid, sid) {
       const p = g.P(pid), s = byId(sid);
@@ -288,7 +348,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const lv = s.lv ?? 1;
       if (s.up) return no(txt('its next level is on its way'));
       if (lv >= levels(s.kind)) return no(txt('top level'));
-      const L = b.limits(p.team);
+      const L = b.room(pid, s.kind);
       if (L.logUsed >= L.log) return no(txt('logistics full: {logUsed} of {log} convoys and drones flying', { logUsed: L.logUsed, log: L.log }));
       const cost = upCost(s.kind, lv), bank = payer(s.kind, p), whose = whoseOf(s.kind);
       for (const [k, n] of Object.entries(cost)) if ((bank[k] ?? 0) < n) return no(txt('needs {cost} ({whose} {bank} {k})', { cost: fmt(cost), whose, bank: Math.floor(bank[k] ?? 0), k: txt(k) }));
@@ -302,9 +362,9 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
     turretHit(m, units, dt) {
       let hit = 0;
       const teams = new Set(units.map((u) => g.P(u.owner).team));
-      for (const s of g.structs) if ((s.kind === 'turret' || s.kind === 'bastion') && s.built && teams.has(s.team) && Math.hypot(s.x - m.x, s.y - m.y) < S(s).range) { hit += S(s).dps * dt; s.shot = m.id; }
+      for (const s of g.structs) if ((s.kind === 'turret' || s.kind === 'bastion') && s.built && teams.has(s.team) && Math.hypot(s.x - m.x, s.y - m.y) < S(s).range) { hit += S(s).dps * pace(s) * dt; s.shot = m.id; }
       // a level 3 defence grid fights its planet's guard when it wakes, whoever fights it (planets.md)
-      for (const s of g.structs) if (s.kind === 'grid' && (s.lv ?? 1) >= 3 && m.on === s.on && b.upOn('grid', s.on, s.team) === s) { hit += S(s).dps * dt; s.shot = m.id; }
+      for (const s of g.structs) if (s.kind === 'grid' && (s.lv ?? 1) >= 3 && m.on === s.on && b.upOn('grid', s.on, s.team) === s) { hit += S(s).dps * pace(s) * dt; s.shot = m.id; }
       return hit;
     },
     tick(dt) {
@@ -347,6 +407,13 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
           ev({ type: 'delivered', team: h.team, pid: h.owner, load: { ...h.load }, x: to.x, y: to.y });
         }
       }
+      // everything wears down (DECAY); at nothing it is gone
+      for (const s of [...g.structs]) {
+        s.hp -= decayOf(s, dt); if (s.hp > 0 || !s.built) continue;
+        g.structs.splice(g.structs.indexOf(s), 1);
+        for (const h of [...g.haulers]) if (h.to === s.id || h.from === s.id) g.haulers.splice(g.haulers.indexOf(h), 1);
+        ev({ type: 'fellApart', id: s.id, pid: s.owner, team: s.team, kind: s.kind, x: s.x, y: s.y });
+      }
       for (const s of g.structs) {
         if (!s.built && s.fixAt != null && g.T >= s.fixAt) { s.built = true; s.fixAt = null; ev({ type: 'repaired', sid: s.id, pid: s.owner, team: s.team, kind: s.kind, x: s.x, y: s.y }); }
         if (!s.built) continue;
@@ -356,7 +423,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
         }
         // what a structure makes is its builder's earnings (a tenth to the team); the station's go to the team
         const K = S(s), p = g.P(s.owner), earn = (k, n) => (K.one ? (g.banks[s.team][k] += n) : g.eco.earn(p, k, n));
-        if (s.kind === 'solar') earn('energy', K.energy * dt);
+        if (s.kind === 'solar') earn('energy', K.energy * pace(s) * dt);
         if (s.kind === 'forge') g.banks[s.team].antimatter += K.make * dt;   // the team's (choice)
         if (s.kind === 'network') {   // power from the team bank; powered, the guard stays down (Phex: "for good" while it has power: my pick)
           const bank = g.banks[s.team], need = K.power * dt, was = !!s.dark;
@@ -364,12 +431,12 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
           if (!s.dark) { bank.energy -= need; const m = guardOf(s.on); if (m && !m.alive) m.back = g.T + NETWORK.wake; }   // so it wakes NETWORK.wake after the power or the network goes
           if (s.dark !== was) ev({ type: s.dark ? 'networkDark' : 'networkLit', sid: s.id, team: s.team, on: s.on, x: s.x, y: s.y });
         }
-        if (s.kind === 'reactor' && p.gas >= K.burn * dt && p.energy < ECO.energyMax) { p.gas -= K.burn * dt; earn('energy', K.energy * dt); }
+        if (s.kind === 'reactor' && p.gas >= K.burn * dt && p.energy < ECO.energyMax) { p.gas -= K.burn * pace(s) * dt; earn('energy', K.energy * pace(s) * dt); }
         if (s.kind === 'drill') {
           const d = g.eco.dep(s.dep);
-          if (d) { const take = Math.min(K.rate * dt, d.amt, K.store - s.store); d.amt -= take; s.store += take; }
+          if (d) { const take = Math.min(K.rate * pace(s) * dt, d.amt, K.store - s.store); d.amt -= take; s.store += take; }
           if (s.drone == null && s.store >= BUILD.load) {
-            const L = b.limits(s.team);
+            const L = b.own(s.owner);
             if (L.logUsed < L.log) {
               const h = { id: newId(), kind: 'drone', team: s.team, owner: s.owner, x: s.x, y: s.y, from: s.id, load: { [d?.kind ?? 'ore']: BUILD.load }, hp: 25 };
               s.store -= BUILD.load; s.drone = h.id; g.haulers.push(h);

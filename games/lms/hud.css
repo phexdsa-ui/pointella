@@ -494,6 +494,9 @@ body[data-built] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #built .bv-people { color: var(--ink-muted); font: 500 14px/1 var(--font-text); white-space: nowrap; }
 #built .bv-tabs { flex: none; }
 #built .bv-tabs .pt-tab { flex: 1 1 0; }
+#built .bv-mend { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 12px; color: var(--mood-amber); }
+#built .bv-mend .ti { width: 24px; height: 24px; } #built .bv-mend b { font: 400 16px/1 var(--font-display); }
+#built .bv-act.take { box-shadow: 0 0 0 2px var(--mood-coral), 0 0 14px color-mix(in srgb, var(--mood-coral) 60%, transparent); }
 #built .bv-sum { display: flex; gap: 14px; align-items: center; font: 400 14px/1 var(--font-display); color: var(--ink); flex: none; padding: 0 4px; }
 #built .bv-sum .ti { width: 20px; height: 20px; }
 #built .bv-map { width: 100%; height: clamp(90px, 24vh, 200px); border-radius: 14px; flex: none; display: block; cursor: pointer; }

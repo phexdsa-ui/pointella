@@ -191,6 +191,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/repair-start.md](../lms/repair-start.md)). Phex: "yes". Built.
 - [move-ring.jpg](lms/move-ring.jpg): the ring round the spot you tapped, and the see-through station
   ([../lms/rules.md](../lms/rules.md#sending)). Phex: "do it all". Built.
+- [decay.jpg](lms/decay.jpg): how worn a structure is, seen on the map ([../lms/own-things.md](../lms/own-things.md)). Built.
 - [points-down.jpg](lms/points-down.jpg), [profile-wing.jpg](lms/profile-wing.jpg): the points under the clock and the
   profile with its Wing banner ([../lms/profile.md](../lms/profile.md)). Phex: "under the clock but all going down". Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six

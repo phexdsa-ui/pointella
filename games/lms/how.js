@@ -9,7 +9,7 @@
 
 import { TYPES, RULES, MONSTERS, TEAMS } from './rules.js';
 import { MAX_LEVEL, XP } from './levels.js';
-import { STRUCT, BUILD, LEVEL, NETWORK } from './build.js';
+import { STRUCT, BUILD, OWN, DECAY, LEVEL, NETWORK } from './build.js';
 import { ECO } from './economy.js';
 import { PIRATE } from './pirates.js';
 import { MERC } from './mercs.js';
@@ -134,10 +134,13 @@ const chill = [
   chapter('build', txt('Build'), 'build', [
     { id: 'how', name: txt('Place it, a convoy brings it'), draw: (g, w, h, t) => { const s = min(w, h), u = (t % 5) / 5; drawMothership(g, w * 0.2, h * 0.5, s * 0.12, t, MINT, { hull: 1 }); way(g, w * 0.2, h * 0.5, w * 0.78, h * 0.5, C['mood-amber'], t); for (let i = 0; i < 3; i++) drawRimShip(g, 'hauler', w * (0.2 + 0.5 * u) - i * s * 0.11, h * 0.5 + sin(t + i) * 4, s * 0.05, MINT, 0); dots(g, w * 0.82, h * 0.5, s * 0.2, C.dot, 30, 1.8, t * 0.2, 0.8); icon(g, 'st-turret', w * 0.82, h * 0.5, s * 0.11, t); },
       about: txt('Nothing appears at once: three haulers carry it there. Until they arrive, look after them.'), steps: [['build', txt('Tap :build:, then the spot. A ring of what you can build opens.')], ['ok', txt('Green numbers: you have it. Red: that much is missing.')], ['nope', txt('It cannot go there. The hint says why when you tap it.')], ['wait', txt('All your haulers are out: wait a moment.')], ['ok', txt('Pick one, then press it in the middle.')]] },
-    { id: 'limits', name: txt('Command and logistics'), draw: discs(['command', 'logistics']), about: txt('Two limits for your team in each system.'),
-      steps: [['command', txt('Command: how many structures you can keep. {cmd}, and {cmd2} more with a station.', { cmd: BUILD.cmd, cmd2: S.station.cmd })], ['logistics', txt('Logistics: how many convoys and drones fly at once. {log}, {log2} more with a station, {log3} with a shipyard.', { log: BUILD.log, log2: S.station.log, log3: S.shipyard.log })]] },
+    { id: 'limits', name: txt('Command and logistics'), draw: discs(['command', 'logistics']), about: txt('Drills, solar arrays, reactors and turrets are your own and count on your own limits, in the whole galaxy. What everybody uses counts on your team\'s, in each system.'),
+      steps: [['command', txt('Your command: how many structures of your own you can keep. {cmd}, and one more with every rank of your ship.', { cmd: OWN.cmd })], ['logistics', txt('Your logistics: how many of your convoys and drones fly at once. {log}, one more with every rank, and one for a station and each shipyard of your team there.', { log: OWN.log })],
+        ['team', txt('Your team\'s: command {cmd}, {cmd2} more with a station. Logistics {log}, {log2} more with a station, {log3} with a shipyard.', { cmd: BUILD.cmd, cmd2: S.station.cmd, log: BUILD.log, log2: S.station.log, log3: S.shipyard.log })]] },
+    { id: 'worn', name: txt('Repair what you built'), draw: discs(['repair', 'alert']), about: txt('Everything built wears down, also while you are away. At nothing it falls apart and its place is free.'),
+      steps: [['time', txt('Your own last {a} days at level 1, {b} at level 2 and {c} at level 3. The team\'s last {n}.', { a: DECAY.own[0], b: DECAY.own[1], c: DECAY.own[2], n: DECAY.team })], ['repair', txt('Amber, under half its health: it works at half speed. Repair it in Buildings, or all of yours at once.')], ['alert', txt('Coral, under {n}%: a teammate who repairs it takes it over.', { n: DECAY.take * 100 })]] },
     ...[['station', txt('The heart of a base, one a team. Convoys start here and drones unload here.'), [['team', txt('The team bank pays it.')]]],
-      ['drill', txt('Sits by a deposit and digs for you. A drone carries it home.'), [['reach', txt('Within {near} of a deposit, one drill each.', { near: S.drill.near })], ['pirates', txt('Pirates hunt its drone: keep a turret near.')]]],
+      ['drill', txt('Sits by a deposit and digs for you. A drone carries it home.'), [['reach', txt('Within {near} of a deposit. Up to {n} players can drill there.', { near: S.drill.near, n: OWN.drills })], ['pirates', txt('Pirates hunt its drone: keep a turret near.')]]],
       ['solar', txt('Energy from the sun, all the time. Your first building.'), []],
       ['reactor', txt('Twice the energy of a solar array, for {burn} gas a second.', { burn: S.reactor.burn }), []],
       ['turret', txt('Shoots pirates, and helps your fleets against monsters.'), [['range', txt('Range {range}. The ring shows it before you build.', { range: S.turret.range })]]],
