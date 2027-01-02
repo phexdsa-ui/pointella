@@ -107,7 +107,7 @@ try {
     check(`${m}: his skirt swings and does not jump`, top < most && big / n <= often, `most ${top.toFixed(2)}, ${(1000 * big / n).toFixed(1)} of 1000`); }
   C.go(); await tap($('coat')); check('another tap takes them off', await until(() => R().who && !R().worn && !R().loading, 90000));
   frame.src = '../games/rigged.html?who=warrior&gear=blade&voice=0&px=1'; await wait(300); check('with gear on he comes in the look it fits', await until(() => R()?.who === 'warrior' && !R().loading, 90000) && !R().worn && R().outfit.gear.join() === 'blade', R()?.error);
-  frame.src = '../games/rigged.html?who=femme-fatale&voice=0&px=1'; await wait(300); check('Vesper still comes in her suit', await until(() => R()?.who === 'femme-fatale' && !R().loading, 90000) && !R().worn && !$('coat').hidden);
+  frame.src = '../games/rigged.html?who=femme-fatale&voice=0&px=1'; await wait(300); check('Vesper comes in her long coat by herself', await until(() => R()?.who === 'femme-fatale' && R().worn && !R().loading, 90000) && $('coat').classList.contains('on'));
   frame.src = '../games/rigged.html?who=femme-fatale&coat=1&voice=0&px=1'; await wait(300); await until(() => R()?.worn || R()?.error, 90000);
   check('Vesper keeps her Long coat and her revolver', $('coat').textContent.trim() === 'Long coat' && !$('gun').hidden, $('coat').textContent.trim());
   check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join(' '));

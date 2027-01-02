@@ -92,6 +92,8 @@ it straight away, in every mode; so does `lms.html?hangar=commander`.
 
 - **Who you are**: eleven names; a tap makes that one your commander, drawn large at the left (upright: on top). A drag
   turns them. Below the names a tab for each slot and one for the colours, as on the Characters page.
+- **Without gear and colours** Vesper, Nyx and Ivan stand there in their new outfits ([characters.md](characters.md#who-wears-what-where)). The first piece brings the body it was made for, and the coat is back
+  when the last one comes off.
 - **In my frame** (key under the character): their head and shoulders become the picture in your frame, and a new
   one is made with every change. Tapped again, your own photo is back; a new photo or "No picture" also takes them
   out. While it is on, others in the galaxy see your commander (below); a photo of your own stays on the phone.

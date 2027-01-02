@@ -9,7 +9,7 @@
 //     C.scale(px)                   the drawing's height in px over 2 tan(half the view angle)      C.around(texture)
 //     C.list                        [{ id, title, sits, there, group, at }]    C.dots()  who is where, for the small map      C.ready, C.error, C.away = true: nobody to be seen
 import * as THREE from 'three';
-import { RIGGED, SMALL } from '../chars/cast/rigged.js';
+import { RIGGED, SMALL, dayLook } from '../chars/cast/rigged.js';
 import { buildTextured } from '../chars/cast/build-textured.js';
 import { createActor, mixPose, poseAt, clip } from '../chars/moves/play.js';
 import { loadMore } from '../chars/moves/load-more.js';
@@ -19,7 +19,7 @@ import { createWalks, inShip } from './walks.js';
 
 // how tall each stands here (metres), how it walks, half its width, and what it does when it stands (a choice)
 const HOW = {
-  captain: { tall: 1.86 }, mechanic: { tall: 1.7 }, raider: { tall: 1.84 }, 'femme-fatale': { tall: 1.76, walk: 'elegant' }, warrior: { tall: 1.92 },
+  captain: { tall: 1.86 }, mechanic: { tall: 1.7 }, raider: { tall: 1.84 }, 'femme-fatale': { tall: 1.76, walk: 'elegant' }, warrior: { tall: 1.92, walk: 'proud' },
   delinda: { tall: 1.74, walk: 'elegant' }, 'punk-man': { tall: 1.85 }, 'punk-woman': { tall: 1.72 }, 'polar-bear': { tall: 2.15, wide: 0.44 }, doge: { tall: 1.6, wide: 0.34 },
 };
 const STANDS = { desk: ['calm', 'scratch', 'breathe'], machine: ['calm', 'lookout'], dock: ['lookout', 'calm'], extra: ['breathe', 'calm'], view: ['lookout', 'calm'], stand: ['calm'] };
@@ -67,7 +67,7 @@ export function createPeople({ root, around = null, still = false, seed = 7, war
     load(onStep = () => {}) {
       asked ??= (async () => {
         await loadMore();
-        for (const [n, id] of [...SMALL].sort((a, b) => called.includes(b) - called.includes(a)).entries()) { onStep(n / SMALL.length); const home = new THREE.Group(), c = await buildTextured(home, id, { small: true, gentle: GENTLE, pieces: C.pieces }); c.home = home; add(id, c); await warm([c.model, c.highlights]); deal(); await new Promise((r) => setTimeout(r, 30)); }
+        for (const [n, id] of [...SMALL].sort((a, b) => called.includes(b) - called.includes(a)).entries()) { onStep(n / SMALL.length); const home = new THREE.Group(), c = await buildTextured(home, id, { small: true, look: dayLook(id), gentle: GENTLE, pieces: C.pieces }); c.home = home; add(id, c); await warm([c.model, c.highlights]); deal(); await new Promise((r) => setTimeout(r, 30)); }
         C.ready = true; onStep(1);
       })().catch((e) => { asked = null; C.error = String(e?.message ?? e); });
       return asked;
