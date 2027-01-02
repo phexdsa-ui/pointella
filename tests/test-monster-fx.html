@@ -41,6 +41,20 @@ try {
     let out = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (Math.abs(x + 0.5 - bx) > hw + 1 || Math.abs(y + 0.5 - by) > hh + 1) { const i = ((S - 1 - y) * S + x) * 4; if (p[i] !== none[i]) out++; }
     check(`${name}: shows, and only in its box`, apart(p, none) > 4000 && !out && gl.getError() === 0, `${apart(p, none)} ${out}`);
   }
+  // one that still shines where its rectangle ends shows that rectangle: lines are looked at along its sides, round ones in its corners
+  const LONG = new Set([FX.arm, FX.flame, FX.beam, FX.light]);
+  for (const [name, kind] of Object.entries(FX)) {
+    let most = 0, when = '';
+    for (const f of [0, 0.15, 0.4, 0.7, 1]) for (const s of [0.3, 1.7]) {
+      const e = one(kind, { f, t: s }), [bx, by, hw, hh] = boxOf(e), p = shot(() => g.glFx(e));
+      for (let y = Math.ceil(by - hh); y < Math.floor(by + hh); y++) for (let x = Math.ceil(bx - hw); x < Math.floor(bx + hw); x++) {
+        const side = Math.min(x - bx + hw, bx + hw - x, y - by + hh, by + hh - y) < 2.5;
+        if (LONG.has(kind) ? !side : Math.hypot((x + 0.5 - bx) / hw, (y + 0.5 - by) / hh) < 1.05) continue;
+        const i = ((S - 1 - y) * S + x) * 4, v = Math.max(p[i], p[i + 1], p[i + 2]); if (v > most) { most = v; when = `${v} at ${x},${y} f ${f} t ${s}`; }
+      }
+    }
+    check(`${name}: its rectangle does not show`, most <= 1, when);
+  }
   { const dot = () => { g.fillStyle = '#00ff00'; g.beginPath(); g.arc(160, 160, 10, 0, 7); g.fill(); }, at = (p) => p[((S - 161) * S + 160) * 4 + 1], hide = one(FX.shadow, { w: 60 });
     check('what is drawn later lies on top', at(shot(() => { g.glFx(hide); dot(); })) === 255 && at(shot(() => { dot(); g.glFx(hide); })) < 120);
     shot(() => { g.glFx(one(FX.rift)); g.glShip({ k: beastModel('maw'), heading: 0, rgb: [255, 0, 0], phase: 0 }, 160, 160, 60); g.glFx(one(FX.blast)); dot(); });
