@@ -7,7 +7,7 @@ counters), `games/lms/profile.js` (the page). Test: `tests/test-lms-profile.html
 
 Phex, 2027-01-02: "under the clock but all going down". One column: Dot Coins, mission, exploration and team points
 ([mock-up](../mocks/lms/points-down.jpg)). Only where four rows find no room (on its side with the browser's bar) they stand two by two.
-A tap opens the profile's Points tab. They are not there while the ship is still broken, in battles and in Rift Breach. Upright, the line
+A tap opens the profile's Points tab. They are not there while the ship is still broken, while you watch another system, in battles and in Rift Breach. Upright, the line
 that tells something for a moment lies over them: they fade meanwhile.
 
 | Points | Where from | What for |
