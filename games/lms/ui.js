@@ -68,6 +68,7 @@ import { createAerieView } from './aerie-view.js';
 import { createBrawlDoor } from './brawl-door.js';
 import { createFairView } from './fair-view.js';
 import { createGameDoor } from './fair-doors.js';
+import { createRaceHost } from './race-host.js';
 import { FAIRS } from './fairs.js';
 import { createStoryDoor } from './story-door.js';
 import { createSimDoor } from './sim-door.js';
@@ -394,7 +395,7 @@ const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: (
 const markAt = (sx, sy) => view.fightMarks.find((m) => Math.hypot(m.x - sx, m.y - sy) < FIGHT_TAP) ?? null;
 // the star system in 3D (system-page.js, docs/lms/system-3d.md): yours, to play in, or the one you Watch, to look at
 const seenNow = () => (watchView.isOn ? watchView.view : view);
-const systemPage = createSystemPage({ before: $('hud'), hint, map: $('map'), view: () => view, watching: () => watchView.isOn, busy: () => aim.holds || flags.holds, changed: () => { const k = $('cam-3d'), on = systemPage.plays; k.classList.toggle('on', on); k.ariaPressed = String(on); }, game: () => (watchView.isOn ? net?.watched?.g : g), me: () => (watchView.isOn ? watchView.me : ME), fleetOf: (pid) => (watchView.isOn ? null : fleetOf(pid)), hall: () => (watchView.isOn ? null : net?.hall ?? null),
+const systemPage = createSystemPage({ before: $('hud'), hint, map: $('map'), view: () => view, watching: () => watchView.isOn, busy: () => aim.holds || flags.holds, changed: () => { const k = $('cam-3d'), on = systemPage.plays; k.classList.toggle('on', on); k.ariaPressed = String(on); }, game: () => (watchView.isOn ? net?.watched?.g : g), me: () => (watchView.isOn ? watchView.me : ME), fleetOf: (pid) => (watchView.isOn ? null : fleetOf(pid)), hall: () => (watchView.isOn ? null : net?.hall ?? null), race: () => (watchView.isOn ? null : raceHost.live),
   name: (pid) => (watchView.isOn ? net.watched.g.P(pid).name : pid === ME ? txt('You') : g.P(pid).name), title: () => (watchView.isOn ? watchView.name : sysInfo(hereSys()).name) || txt('Star system'), from: () => { const v = seenNow(); return { x: v.cam.x, y: v.cam.y, span: Math.min(v.size.W, v.size.H) / v.cam.z }; } });
 $('cam-3d').addEventListener('click', () => { closeRing(); closeBrk(); closeAim(); planetOpen(-1); fightPage.close(); placeCard.close(); if (mode) setMode(null); if (systemPage.isOpen) systemPage.leave(); else systemPage.open(); });
 function fightTap(sx, sy) {   // true: the tap was on a fight's centre
@@ -562,9 +563,11 @@ const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$
 function showAlways() { const b = $('storyAlways'), on = storyDoor.always; b.ariaChecked = String(on); b.firstElementChild.classList.toggle('on', on); }
 // the fairs (docs/lms/fairs.md): their board, the games' own pages over the game, the ferry
 const fairAbout = (s) => (s.spot === 0 ? FAIRS[s.fair].about : FAIRS[s.fair].name);
-const gameDoors = { brawl: brawlDoor, ...Object.fromEntries(['race', 'relic', 'dice'].map((id) => [id, createGameDoor(id)])) }, playing = () => Object.values(gameDoors).some((d) => d.isOpen);
-const fairView = createFairView({ before: $('hud'), onPlay: (id) => gameDoors[id].open(), onFerry: (k) => ferry(k), home: () => txt('The Aerie') });
-function ferry(k) { const s = k === null ? galaxy?.aeries[g.P(ME).team] : galaxy?.fairs[k][0], board = fairView.isOpen ? fairView : aerieView; if (s == null) return;
+const raceHost = createRaceHost({ net: () => (net?.gal ? net : null), gal: () => galaxy, g: () => g, mapOpen: () => !!galView?.isOpen, ferryTo: (s) => ferryTo(s) });   // the race for everybody
+const gameDoors = { brawl: brawlDoor, race: raceHost.door, ...Object.fromEntries(['relic', 'dice'].map((id) => [id, createGameDoor(id)])) }, playing = () => Object.values(gameDoors).some((d) => d.isOpen);
+const fairView = createFairView({ before: $('hud'), onPlay: (id) => gameDoors[id].open(), onFerry: (k) => ferry(k), home: () => txt('The Aerie'), race: raceHost });
+function ferry(k) { ferryTo(k === null ? galaxy?.aeries[g.P(ME).team] : galaxy?.fairs[k][0]); }
+function ferryTo(s) { const board = fairView.isOpen ? fairView : aerieView; if (s == null) return;
   if (net?.gal) { const r = g.jump(ME, s); if (!r.ok) { board.say(inLang(r.why)); return; } }
   fairView.close(); aerieView.close(); if (net?.gal) hint(txt('The ferry leaves…'), 3000); else galVisit(galaxy.systems[s]); }
 const fairOpen = () => { if (g.fair == null) return; if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); fairView.open(g.fair); fairView.place(FULL()); };
@@ -788,6 +791,7 @@ function loop(now) {
   }
   if (now > shipAt) { shipAt = now + 500; shipShow(); }
   chat.read();   // before view.frame, which empties the events
+  raceHost.tick(dt); view.race = raceHost.live; if (galView?.isOpen) galView.setRace(raceHost.live);
   music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
   repair.frame(now);   // the start, repairing your ship (repair-view.js)
   opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
@@ -1001,6 +1005,7 @@ function openNet() {
     onLooks: (m) => looksGot(m), onTales: (m) => crew.take(m), onOther: () => crew.forget(),
     onEvents: (m) => aerieView.take(m),
     onAnalysed(m) { const done = analysed; analysed = null; done?.(m.id ?? { why: m.why }); },
+    onRace: (m) => raceHost.take(m),
     onHall(n) { if (view) view.hall = hallSite(n.hall); galView?.setHalls(n.halls); },
     onWatch: (w) => watchGot(w),
     onFound(m) {
@@ -1506,7 +1511,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { raceHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

@@ -29,6 +29,8 @@ Everything below except the idea is a choice made while building, for Phex to co
 | --- | --- |
 | `course.js` | the course: curves, gates, rocks, rifts. `RIM_RUN` is the plan of the first one; another course is another plan |
 | `rules.js` | 60 ticks a second, no picture; `RULE` has every number. The same seed and steering give the same race |
+| `crew.js` | the computer's pilots, the colours, the ships there are |
+| `meet.js` | the race for everybody, on the server and on a phone |
 | `view.js` | the picture; `PLACES`: how each place looks and what stands along it |
 | `../../src/ships/pieces.js` (shared with our films) | the battle map's light models ([lms/model-ships.md](lms/model-ships.md)) as three.js meshes |
 | `sound.js` | engine, gates, rocks and rifts, made on the spot |
@@ -47,11 +49,13 @@ Everything below except the idea is a choice made while building, for Phex to co
 
 ## Later, if wanted
 
-More courses, a ghost of your best race, weapons, racing online: the race for real, seen by others, is the next step of the [fairs](lms/fairs.md).
+More courses, a ghost of your best race, weapons.
 
 ## In the game
 
 It is at the Racing fair in Last Man Standing. `?in=lms` gives the page a close key (not while you race) that leads back there.
+`&meet=1` is the race for everybody: other people in the other ships, seen in the galaxy ([lms/fairs.md](lms/fairs.md#the-race-for-real)). `rules.js` has
+`people`, `seat` and racers flown elsewhere (`far`, `put`, `pack`) for it.
 
 ## Its app
 

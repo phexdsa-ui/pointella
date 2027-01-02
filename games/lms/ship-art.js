@@ -18,6 +18,7 @@
 //   fleetThere(team, fleet)   that fleet's mothership is there (asks for it)
 //   flagshipOf(colour, flag, fleet)   its flagship's number; -1 for another colour and until that model is loaded
 //   fleetShipOf(colour, type, fleet)  its Dart's, Lance's or Ward's number, likewise
+//   dartOf(fleet)          any fleet's Dart in any colour, asked for when it is first drawn (the race, race-live.js)
 //   rimShip(id)            the convoys' 'hauler' and the pirates' 'raider', likewise
 //   buildModel(kind)       a building's (BUILD_IDS) or a place's (PLACES: the Aerie), likewise
 //   riftArt(id)            a Rift Breach place's (RIFT_PLACES), loaded the first time it is asked for; -1 until then
@@ -79,6 +80,11 @@ export function flagshipOf(colour, flag, fleet = null) {
 export function fleetShipOf(colour, type, fleet = null) {
   const k = teamOf(colour), i = TYPES3.indexOf(type), n = FLEET0 + k * TYPES3.length + i;
   return k >= 0 && i >= 0 && shipArt.ships[n] ? picked(k, fleet, 1 + FLAG_IDS.length + i, n) : -1;
+}
+// any fleet's Dart, in whatever team (the racers, race-live.js); asks for it, -1 until it is there
+export function dartOf(fleet) {
+  const t = FACTIONS.findIndex((f) => f.id === fleet), e = EXTRA.indexOf(fleet), n = t >= 0 ? FLEET0 + t * TYPES3.length : e >= 0 ? EXTRA0 + e * NINE + 1 + FLAG_IDS.length : -1;
+  if (n >= 0 && !shipArt.ships[n]) fetchShip(n); return shipArt.ships[n] ? n : -1;
 }
 export function buildModel(kind) { const n = LIST.indexOf(kind, BUILD0); return shipArt.ships[n] ? n : -1; }
 export function riftArt(id) { const n = LIST.indexOf(id, RIFT0); if (n >= 0 && !shipArt.ships[n]) fetchShip(n); return shipArt.ships[n] ? n : -1; }
