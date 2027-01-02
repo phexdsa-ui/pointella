@@ -187,6 +187,8 @@ tabs and in text, no emoji; resources in any text show icon + colour.
 - What moves in large numbers moves on the GPU ([docs/engine.md](docs/engine.md), "What runs where"; Phex: "ensure such things are rendered in gpu"): dots, sparks,
   crowds, cloth and hair as drawn. The processor only turns bones and swings a cloth's few hundred guide points: five small steps a picture at most, no run-up while it plays live. Live, that can go to other cores (`src/chars/swing-far.js`).
   A new scene or outfit is timed by detail (`src/engine/costs.js`, `tests/test-film-speed.html`) before it goes to a phone.
+- A fragment shader that measures in pixels says `precision highp float`: with `mediump` a wide glow is a flat square on a phone, and only there
+  ([docs/engine.md](docs/engine.md), "A phone counts less exactly than a computer").
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
 - A page that plays in the promo (`games/promo/shots.js`) loads
