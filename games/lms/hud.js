@@ -21,6 +21,7 @@ export const HUD_PARTS = [
   ['counter', '#gauges .gg'],
   ['avatar', '#cam-me'], ['badge', '#avBadge, #avLevel'],   // your name lies inside the frame's foot (the HUD page checks it stays there)
   ['time of day', '#dayClock'],   // yours and UTC, under your frame (day-clock.js)
+  ['points', '#pts'],   // Dot Coins and points, a column under the clock (points-view.js)
   ['avatar disc', '#cam-full, #cam-help'],
   ['own window', '#meWin'],   // a tap on your frame (own-window.js), over the rest; badge: testers (docs/lms/testers.md)
   ['minimap', '#minimap'], ['map disc', '#sideTop .pt-disc'],   // Rift Breach: #minimap is the front strip (wide)
@@ -36,6 +37,7 @@ export const HUD_PARTS = [
   ['place card', '#place'],   // a spot's coordinates (place-card.js): beside its spot, so it may lie over the rest
   ['flag time', '#flWhen'],   // an event flag's time (marks-view.js), beside the flag
   ['rally', '#rbar'],   // a rally you are in, its attack's count, its flight (rally-view.js)
+  ['story card', '#taleCard'],   // Future says who of the crew wants to talk (crew-view.js)
   ['repair card', '#repairCard'],   // the start: the crew's line and task (repair-view.js)
   ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
@@ -43,7 +45,7 @@ export const HUD_PARTS = [
 const LAP = new Set(['avatar|badge']);   // the tester badge and your ship's level on its corners
 // the open chat may lie over the rest (Phex: "actually the open chat window can overlay things and be larger")
 const OVER = new Set(['open chat', 'own window', 'planet card', 'place card']);
-const TAP = new Set(['avatar disc', 'map disc', 'fleet', 'fleet slot', 'order', 'skill', 'place', 'compass', 'avatar']);
+const TAP = new Set(['points', 'avatar disc', 'map disc', 'fleet', 'fleet slot', 'order', 'skill', 'place', 'compass', 'avatar']);
 
 // how far from each edge buttons and text stay, in px: the HUD's own edge, or the camera hole's strip where that is
 // wider (hud.css --in-*; #hud's padding is the same sum, worked out by the browser)
@@ -164,12 +166,22 @@ export function createHud(doc = document) {
   // what you do: a column right over the chat line, as tall as fits under your frame, then more columns; on a low screen in rows
   function placeActions({ laneTop }) {
     const at = $('skills'), H = window.innerHeight, up = upright(), n = shown('#skills > .pt-disc').length, narrow = !up && window.innerWidth < 700, s = up ? 42 : narrow ? 40 : 44, pitch = s + 16;
-    const under = (box($('dayClock')) ?? box($('cam-me'))).bottom + 12, foot = chatTop() - 10 - LABEL, room = Math.floor((foot - under - 50 - s) / pitch) + 1;
+    const clock = (box($('dayClock')) ?? box($('cam-me'))).bottom, foot = chatTop() - 10 - LABEL;
+    // Dot Coins and points going down under the clock (Phex); two by two where a column has no room over what you do (choice)
+    const pts = $('pts'), tight = low() && !up, most = foot - pitch - 14 - clock;
+    let under = clock + 12;
+    if (!pts.hidden) {
+      const size = tight ? [24, 1] : [30, 5], tall = 4 * size[0] + 3 * size[1], two = tall > most, side = two && 2 * size[0] + size[1] + 12 > most;   // not even two rows: one row beside the clock
+      cls(pts, { two: two && !side, side }); css(pts, { '--pr': `${size[0]}px`, '--pg': `${size[1]}px`, '--pl': `${Math.max(10, Math.ceil(insets(doc).left + 16 - $('avatar').getBoundingClientRect().left))}px` });   // clear of the Overview's tab at the edge
+      under = side ? clock + 12 : (box(pts)?.bottom ?? clock) + 8;
+    }
+    const room = Math.floor((foot - under - 50 - s) / pitch) + 1;
     const rows = !up && low() && n < 4 ? 1 : Math.max(1, Math.min(n || 1, low() ? 2 : 9, room));
     css(at, { '--s': s, '--b': H - foot, '--rows': String(rows), '--gx': narrow ? 12 : 18 });
-    // the Overview's tab: on the edge right over what you do, as tall as the gap to your frame lets it (overview.js)
+    // the Overview's tab: on the edge right over what you do, as tall as the gap to your frame lets it (overview.js);
+    // on a very low screen it reaches up at the edge, beside the points
     const gap0 = under - 10, gap1 = (box(at)?.top ?? foot - rows * pitch) - 10, h = Math.max(30, Math.min(54, gap1 - gap0));
-    css($('ovTab'), { top: Math.max(gap0, gap1 - h), height: h });
+    css($('ovTab'), { top: Math.max(clock + 2, gap1 - h), height: h });
     // your team's asks for help: under your frame, beside the column or over the rows
     const asks = $('asks'), beside = rows > 2; css(asks, { 'margin-top': 0, 'margin-left': beside ? s + 14 : 14, 'flex-direction': beside ? 'column' : 'row' });   // over the rows there is one line's room
     const t = under - asks.getBoundingClientRect().top, floor = beside ? laneTop - 8 : foot - rows * pitch;
@@ -181,7 +193,7 @@ export function createHud(doc = document) {
     const chill = doc.body.dataset.mode === 'chill', view = $('sk-view'), host = $(chill ? 'sideTop' : 'compass');   // a battle has no galaxy: the whole map takes its place in the corner
     if (view.parentElement !== host) host.prepend(view);
     const r = $('chatBar').hidden ? ($('chat').classList.contains('draft') ? $('chat').offsetHeight : 0) : $('chatBar').offsetHeight;
-    const s = `${doc.body.dataset.mode}|${inGalaxy()}|${r}|${building()}|${doc.querySelectorAll('#side .fl').length}|${[...$('cams').children, ...$('compass').children, ...$('skills').children].map((b) => (b.hidden ? 0 : b.classList.contains('new') ? 2 : 1)).join('')}`;
+    const s = `${doc.body.dataset.mode}|${inGalaxy()}|${r}|${building()}|${doc.querySelectorAll('#side .fl').length}|${[...$('cams').children, ...$('compass').children, ...$('skills').children, $('pts')].map((b) => (b.hidden ? 0 : b.classList.contains('new') ? 2 : 1)).join('')}`;
     if (s !== sig) { sig = s; place(); requestAnimationFrame(() => gauges.fit()); }
   }
   function place() {

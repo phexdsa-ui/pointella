@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Speed in the Character designer test</title>
+<!--
+  Speed in the Character designer (games/designer/speed.js, docs/designer.md "Speed"), with touches: Ivan with his cape and skirt is measured part by part, his cloth keeps to its few steps a picture,
+  everything is in the picture again afterwards; somebody without cloth is measured with their gear; the panel fits a phone upright and on its side. And the measuring itself (src/engine/costs.js). Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 720px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Character designer"></iframe>
+<script type="module">
+import { createChecks, frameErrors, keepStorage, tap, until, wait } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section, note } = t, restore = keepStorage(), frame = document.getElementById('stage');
+const W = () => frame.contentWindow, s = () => W().__designer, $ = (id) => frame.contentDocument.getElementById(id), open = async (who) => { frame.src = 'about:blank'; await wait(100); frame.src = `../games/designer.html?who=${who}&tab=check&px=0.4`; return until(() => s()?.ready || s()?.error, 90000); };
+const fits = () => { const r = $('speeds').firstChild.getBoundingClientRect(), b = $('speed-ok').getBoundingClientRect(), e = $('speeds').firstChild; return r.left >= 0 && r.top >= 0 && r.right <= W().innerWidth && r.bottom <= W().innerHeight && b.height >= 40 && e.scrollWidth <= e.clientWidth; };
+try {
+  section('Ivan, who has cloth'); check('he loads', await open('warrior') && !s().error, s()?.error); await tap($('speed'), { win: W() }); check('a tap on Speed measures him', await until(() => s().speed.open, 120000));
+  const m = s().measured; check('a picture and the processor\'s share of it', m.whole > 0 && m.cpu > 0 && m.cpu <= m.whole + 1, JSON.stringify(m)); note(`${m.whole.toFixed(1)} ms, ${m.parts.map((p) => `${p.name} ${p.ms.toFixed(1)}`).join(', ')}`);
+  check('body, cape and hair each on their own', ['Body', 'Cape', 'Hair'].every((n) => m.parts.some((p) => p.name === n && p.ms >= 0 && p.triangles > 1000)), m.parts.map((p) => p.name).join()); check('his cloth keeps to five steps a picture', m.steps > 0 && m.steps <= 5.01, m.steps); check('the processor\'s time for it is told', m.cloth > 0 && m.cloth <= m.cpu + 1, m.cloth);
+  check('the panel fits upright', fits()); frame.style.cssText = 'width: 720px; height: 360px'; await wait(300); check('and on its side', fits()); frame.style.cssText = ''; await wait(200);
+  { const c = s().speed.who; let gone = 0; if (c) c.mesh.parent.traverse((o) => { if (o.isMesh && !o.layers.mask) gone++; }); check('everything is in the picture again', c && gone === 0, gone); }
+  { let n = 0; s().stage.scene.traverseVisible((o) => { if (o.isSkinnedMesh && !['skirt', 'cape', 'hair', 'coat'].includes(o.name) && (o.geometry.index?.count ?? 0) > 3e5) n++; }); check('only one body is drawn: who was there before is gone', n === 1, n); check('the body is the drawn one, not the one that lends its bones', m.parts.find((p) => p.name === 'Body').triangles > 1e5); }
+  await tap($('speed-ok'), { win: W() }); check('Close closes it', !s().speed.open); check('and Check is there again', await until(() => s().tab === 'check' && s().ready, 90000));
+  section('somebody without cloth'); check('Marek loads', await open('captain') && !s().error, s()?.error); await tap($('speed'), { win: W() }); check('he is measured too', await until(() => s().speed.open, 60000) && s().measured.parts.some((p) => p.name === 'Body') && s().measured.steps === 0); await tap($('speed-ok'), { win: W() });
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check(`stopped: ${e.message}`, false, e.stack); }
+frame.src = 'about:blank'; restore(); t.done();
+</script>

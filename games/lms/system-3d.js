@@ -3,13 +3,18 @@
 // and every mothership, fleet, building, convoy, pirate, monster and whale where it is now. Nothing here changes the game. Loaded with three.js
 // only when someone looks.
 //
-//   const s3 = createSystem3d({ canvas, host, fleetOf })   throws without WebGL2. fleetOf(pid): the ships that player picked
+//   const s3 = createSystem3d({ canvas, host, fleetOf, also })   throws without WebGL2. fleetOf(pid): the ships that player picked; also: more fingers (map-view.js)
 //   s3.show(g, me, from)       that game from now on, me: whose; from: { x, y, span }: what the map shows, the flight in starts there
 //   s3.frame(dt, g, events)    every frame; dt: seconds; events: what happened (g.events)
 //   s3.follow(id)              the camera goes along with that one; null: no more. s3.home() your mothership, s3.whole() all of it
 //   s3.pick(x, y)              the id of what is there on the screen (CSS px), or null
 //   s3.items                   [{ id, kind, at, len, team, name, own, px, sx, sy, seen }] all that can be followed: kind 'ms', 'fleet', 'guard', 'struct', 'convoy',
 //                              'pirate', 'monster', 'whale', 'fight', 'place', 'world'; seen: on the screen and no world before it
+//   s3.look(x, y, z)           flies there, z: px a map unit takes, as the flat map's camera has it; s3.spot: { x, y, z } looked at now
+//   s3.lens                    the flat map's sums in this picture, for view.js (view.lens): at(x, y, h) on the screen, ground(sx, sy) the floor there, px(x, y) a
+//                              unit's px, tap(sx, sy) what a tap means, hidden(x, y), bodyR(k), ring(...) and line(...): dots on the floor, given anew every frame
+//   s3.play                    { selected, ghost }: your game: the picked fleets (Set), where a teleport would land ({ x, y }); null: only looking, a tap follows
+//   s3.race                    the race for everybody (race-live.js), or null
 //   s3.stage, s3.view (map-view.js), s3.state { ships, models, boxes, dots, flashes, following }
 import * as THREE from 'three';
 import { createStage } from '../../src/engine/stage.js';
@@ -19,7 +24,8 @@ import { createShipModels } from './ship-models.js';
 import { createSpace } from './system-space.js';
 import { R as WIDE, designOf } from './system-design.js';
 import { SUNS, skyFor } from './system-looks.js';
-import { beastModel, buildModel, flagshipOf, fleetShipOf, rimShip, shipOf } from './ship-art.js';
+import { WING } from './race-live.js';
+import { beastModel, buildModel, dartOf, flagshipOf, fleetShipOf, rimShip, shipOf } from './ship-art.js';
 import { formation } from './looks.js';
 import { MONSTERS, RULES, TEAMS, effectNow } from './rules.js';
 import { MONSTER_COLOUR } from './monsters.js';
@@ -31,6 +37,9 @@ import { RES_COLOUR } from './eco-view.js';
 import { whaleAt, whalesOf } from './whales.js';
 import { fightsOf, shotAt, sidesOf } from './fights.js';
 import { hallSpot } from './hall.js';
+import { fairDots, fairSpot } from './fair-art.js';
+import { FAIRS } from './fairs.js';
+import { dotColour } from './struct-art.js';
 import { ESCORT, guardName } from './guard.js';
 import { GUARD_FLEET } from './guard-view.js';
 import { H } from '../../src/core/paint2d.js';
@@ -43,15 +52,15 @@ const HIGH = 46;   // how high fleets fly over the map's floor
 const WHITE = new THREE.Color(1, 1, 1), BLUE = new THREE.Color(0.25, 0.55, 1), GOLD = new THREE.Color(1, 0.8, 0.38), FIRE = new THREE.Color(1, 0.5, 0.16), GREY = new THREE.Color(0.4, 0.44, 0.55);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export function createSystem3d({ canvas, host, fleetOf = () => null }) {
+export function createSystem3d({ canvas, host, fleetOf = () => null, also = null }) {
   const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 400), world = new THREE.Group();
   const stage = createStage({ canvas, host, cam, options: { alpha: false }, onSize: (w, h, px) => { space.scale(h * px); dotLook.uScale.value = h * px / (2 * Math.tan(cam.fov * Math.PI / 360)); } });
   const dotLook = { uScale: { value: 600 } }, space = createSpace(world, { unit: SIZE / WIDE });
   stage.scene.add(world); stage.three.setClearColor(0x05070f, 1);
   const lamp = new THREE.PointLight(0xffffff, 3.4, 0, 0), eye = new THREE.DirectionalLight(0xbfd2ff, 1.5); world.add(lamp); stage.scene.add(new THREE.HemisphereLight(0xc9d8ff, 0x4a4468, 2.1), eye, eye.target);
-  const ships = createShipModels(world), COL = TEAMS.map((t) => new THREE.Color(t.color)), of = new Map(), colour = (c) => { if (!of.has(c)) of.set(c, new THREE.Color(c)); return of.get(c); };
+  const ships = createShipModels(world, { shade: space.shade }), COL = TEAMS.map((t) => new THREE.Color(t.color)), of = new Map(), colour = (c) => { if (!of.has(c)) of.set(c, new THREE.Color(c)); return of.get(c); };
   let g = null, me = 0, U = 1, K = 1, T = 0, sys = null, pod = [], following = null, close = null, flashes = [], rise = 0;
-  const view = createMapView(canvas, { yaw: 0, pitch: 1.5, nearest: 0.008, farthest: 1.5, low: 0.1, high: 1.52, reach: SIZE, round: () => following !== null, tap: (x, y) => follow(pick(x, y)) });
+  const view = createMapView(canvas, { yaw: 0, pitch: 1.5, nearest: 0.008, farthest: 1.5, low: 0.1, high: 1.52, reach: SIZE, round: () => following !== null, tap: (x, y) => { if (!api.play) follow(pick(x, y)); }, also, flies: () => !api.play });
   const state = { ships: 0, models: 0, boxes: 0, dots: 0, get flashes() { return flashes.length; }, get following() { return following; } };
 
   // ---- light: one cloud of dots, filled anew every frame
@@ -60,7 +69,7 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
   const cloud = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: dotLook, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'uniform float uScale; attribute vec3 aC; attribute vec2 aS; varying vec3 c; void main() { vec4 m = modelViewMatrix * vec4(position, 1.0); c = aC; gl_Position = projectionMatrix * m; gl_PointSize = clamp(aS.x * uScale / -m.z, aS.y, 260.0); }',
     fragmentShader: 'varying vec3 c; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(c * exp(-d * 2.6) * (1.0 - d * d), 1.0); }' })); cloud.frustumCulled = false; cloud.renderOrder = 5; world.add(cloud);
-  let n = 0; const [P, C, S] = Object.keys(D).map((k) => geo.attributes[k].array);
+  const toy = new THREE.Color(); let n = 0; const [P, C, S] = Object.keys(D).map((k) => geo.attributes[k].array);
   function dot(x, y, z, c, k, size, least = 1.6) {   // size: in the picture's units; least: px of the screen
     if (n >= DOTS) return; const i = n * 3; P[i] = x; P[i + 1] = y; P[i + 2] = z; C[i] = c.r * k; C[i + 1] = c.g * k; C[i + 2] = c.b * k; S[n * 2] = size; S[n * 2 + 1] = least * stage.pixels; n++;
   }
@@ -119,7 +128,7 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
       }
       if (!it.seen) continue;
       dot(at.x - dir.x * it.len * 0.5, at.y, at.z - dir.z * it.len * 0.5, c, 0.8, it.len * (near ? 0.28 : 0.5), 2);
-      if (own) ring(at, Math.max(it.len * 0.75, near ? 62 * U : 0), 26, BLUE, 0.9, { spin: T * 0.4 });
+      if (own) { const r = Math.max(it.len * 0.75, near ? 62 * U : 0), on = api.play?.selected.has(f.id); ring(at, r, on ? 34 : 26, BLUE, on ? 1.4 : 0.9, { spin: T * 0.4, least: on ? 5 : 2.4 }); if (on) for (const [k, s] of [[1.2, 7], [1.36, 4.5]]) ring(at, r * k, 4, WHITE, 1.4, { spin: T * 0.4, least: s }); }   // picked: white points at its quarters, as on the flat map
       // its trail, and where yours go
       if (f.state === 'move') for (let i = 1; i < 9; i++) { const d = it.len * (0.5 + i * 0.32); dot(at.x - dir.x * d, at.y, at.z - dir.z * d, c, 0.5 * (1 - i / 9), it.len * 0.12, 1.2); }
       if (own && f.state === 'move' && f.path?.length) { let a = at; for (const w of f.path) { const b = spot(w.x, w.y, HIGH); line(a, b, Math.max(3, Math.min(60, Math.round(a.distanceTo(b) * perAt(at) / 9))), BLUE, 0.6, (T * 1.5) % 1); a = b; } }
@@ -170,6 +179,13 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
       const o = p.firing != null && (g.haulers.find((h) => h.id === p.firing) ?? g.structs.find((s) => s.id === p.firing)); if (o) line(at, spot(o.x, o.y, 20), 5, c, 1.1, (T * 3) % 1, 0.008);
     }
     if (g.station) { const s = g.station, at = spot(s.x, s.y), it = item('aerie', 'place', at, s.r * 2.1, 20, { team: s.team, what: 'aerie' }); if (it) { ship(buildModel(AERIE_MODEL), it, ahead(AERIE_DIR), COL[s.team] ?? BLUE); if (it.seen) ring(at, it.len * 0.6, 70, COL[s.team] ?? BLUE, 0.7, { spin: T * 0.04 }); } }
+    if (g.toy) { const s = fairSpot(g), at = spot(s.x, s.y), it = item('fair', 'place', at, s.r * 2, 34, { what: 'fair', name: g.hub ? FAIRS[g.fair].name : '' }); if (it?.seen) { const k = it.len * 0.5, y = at.y + k * 0.6; fairDots(g.toy, T, (a, b, c, i, size, light) => { const [r, q, v] = dotColour(i); toy.setRGB(r / 255, q / 255, v / 255); dot(at.x + a * k, y + b * k, at.z + c * k, toy, light, k * 0.022 * size, 1.1); }, it.px > 260 ? 1 : it.px > 90 ? 2 : 4); } }
+    const r3 = api.race?.solid(g); if (r3) {   // the race for everybody (race-live.js): its course over the floor, the racers with the four that fly along
+      for (const [x, y, c, s] of r3.dots) { const p = spot(x, y, HIGH); dot(p.x, p.y, p.z, colour(c), s > 1 ? 1.6 : 1.5, U * 30 * s ** 0.5, s > 1 ? 4.5 : 3.4); }
+      for (const l of r3.leaps) ring(spot(l.x, l.y, HIGH), U * 260 * (0.2 + l.k), 30, colour(l.colour), 1 - l.k, { least: 2 });
+      for (const o of r3.ships) { const at = spot(o.x, o.y, HIGH), it = item(`r${o.i}`, 'racer', at, 110, 14, { name: o.name, color: o.colour }), dir = ahead(o.dir), side = V(-dir.z, 0, dir.x), c = colour(o.colour), k = dartOf(o.fleet); if (!it) continue;
+        for (const [a, b, m] of WING) ship(k, it, dir, c, { wash: 0.5, at: at.clone().addScaledVector(dir, a * it.len * 0.5).addScaledVector(side, b * it.len * 0.5), len: it.len * m, px: it.px * m });
+        if (it.seen) ring(at, it.len * 0.8, 18, c, 1.1, { least: 2 }); for (let i = 1; i < 12; i++) { const d = it.len * (0.8 + i * 0.3); dot(at.x - dir.x * d, at.y, at.z - dir.z * d, c, 1.3 * (1 - i / 12), it.len * 0.2, 2.4); } } }
     if (hall) { const s = hallSpot(g), at = spot(s.x, s.y), it = item('hall', 'place', at, s.r * 2, 16, { team: hall.team, what: 'hall', name: `[${hall.tag}]` }); if (it?.seen) { for (let j = 0; j < 5; j++) { const p = at.clone(); p.y += (j - 1) * it.len * 0.12; ring(p, it.len * [0.5, 0.46, 0.36, 0.24, 0.1][j], 44 - j * 7, GOLD, 0.9, { spin: T * 0.08 * (j % 2 ? 1 : -1) }); } } }
   }
   function living(dt) {
@@ -195,6 +211,34 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
   const FLASH = { kill: [70, 7, 0.6], teleport: [240, 22, 1], msDown: [360, 30, 1.4], monsterDown: [300, 26, 1.4], beaten: [110, 11, 0.8], pickup: [90, 9, 0.7], monsterBack: [240, 20, 1] };
   let hall = null;
 
+  // ---- the flat map's marks on the floor (view.js, view.lens): ranges, ways, rings; and the see-through station of a teleport
+  let floor = [], ghostA = 0;
+  function marks() {
+    for (const [x, y, c, k, px] of floor) dot(x * U, 5 * U, y * U, c, k, 0, px); floor = [];
+    const o = api.play?.ghost; if (!o) return; const at = spot(o.x, o.y, 6), len = Math.max(LONG.ms[0] * U, LONG.ms[1] / perAt(at)), p = g.P(me); ghostA += 0.004;
+    ship(shipOf(TEAMS[p.team].color, fleetOf(me)), { at, len, px: len * perAt(at) }, ahead(ghostA), BLUE, { wash: 0.75 }); ring(at, len * 0.72, 44, BLUE, 1, { spin: T * 0.6, least: 2.4 });
+  }
+  const vp = V(), lens = {
+    at(x, y, h = null) { vp.set(x * U, h === null ? 0 : (h + lift(x, y)) * U, y * U).applyMatrix4(viewCam.matrixWorldInverse); if (vp.z > -cam.near) return [-1e5, -1e5]; vp.applyMatrix4(viewCam.projectionMatrix); return [(vp.x + 1) / 2 * stage.width, (1 - vp.y) / 2 * stage.height]; },
+    ground(sx, sy) {   // over the horizon: the system's rim that way
+      const p = view.ground(sx, sy), far = SIZE * 1.3; if (p && Math.hypot(p.x, p.z) < far) return { x: p.x / U, y: p.z / U };
+      const d = t2.set(sx / stage.width * 2 - 1, 1 - sy / stage.height * 2, 0.5).unproject(viewCam).sub(eyeAt), l = Math.hypot(d.x, d.z) || 1, dx = d.x / l, dz = d.z / l, b = eyeAt.x * dx + eyeAt.z * dz, q = b * b - (eyeAt.x ** 2 + eyeAt.z ** 2 - far * far), s = q > 0 ? Math.max(0, -b + Math.sqrt(q)) : 0;
+      return { x: (eyeAt.x + dx * s) / U, y: (eyeAt.z + dz * s) / U };
+    },
+    px: (x, y) => perAt(t2.set(x * U, 0, y * U)) * U,
+    hidden: (x, y, h = 30) => hidden(spot(x, y, h)),
+    bodyR: (k) => balls.find((b) => b.k === k)?.r ?? g.sys.bodies[k].r,
+    // a thing under the finger is that thing's place in the game, though it flies over the floor and is drawn larger from far away; else the floor
+    tap(sx, sy) {
+      let best = null, least = 1e9; const near = (d, r, k, x, y) => { if (d < r && k < least) { least = k; best = { x, y }; } };
+      for (const it of items) if (it.seen && !['whale', 'convoy'].includes(it.kind) && it.id !== 'hall') { const d = Math.hypot(it.sx - sx, it.sy - sy); near(d, Math.max(26, Math.min(it.kind === 'world' ? 1e4 : 120, it.px / 2 + (it.kind === 'world' ? 0 : 6))), d + (it.kind === 'world' ? 14 : it.kind === 'fight' ? 8 : 0), it.at.x / U, it.at.z / U); }
+      for (const o of [...(g.deposits ?? []), ...(g.bonuses ?? []).filter((q) => q.active)]) { const [x, y] = lens.at(o.x, o.y, 20), d = Math.hypot(x - sx, y - sy); if (d < 30 && !lens.hidden(o.x, o.y)) near(d, 30, d + 4, o.x, o.y); }
+      return best ?? lens.ground(sx, sy);
+    },
+    ring(x, y, r, c, { step = 14, size = 1.6, spin = 0, a = 1, some = null } = {}) { const n = Math.max(12, Math.min(260, Math.round(TAU * r * lens.px(x, y) / step))), q = colour(c); for (let i = 0; i < n; i++) if (!some || some(i)) { const t = i / n * TAU + spin; floor.push([x + Math.cos(t) * r, y + Math.sin(t) * r, q, a, size * 2]); } },
+    line(ax, ay, bx, by, c, { step = 10, size = 1.4, a = 1, off = 0 } = {}) { const [x0, y0] = lens.at(ax, ay), [x1, y1] = lens.at(bx, by), n = Math.max(3, Math.min(200, Math.floor(Math.hypot(x1 - x0, y1 - y0) / step))), q = colour(c); for (let i = 0; i <= n; i++) { const t = ((i + off) % (n + 1)) / n; floor.push([ax + (bx - ax) * t, ay + (by - ay) * t, q, a, size * 2]); } },
+  };
+
   // ---- the camera
   const farAt1 = () => { const fit = Math.tan(cam.fov * Math.PI / 360) * Math.min(1, cam.aspect); return SIZE / fit * ROOM; }, ROOM = 1.04;
   const all = () => (cam.aspect < 0.8 ? { pitch: 0.85, zoom: 1 } : { pitch: 0.62, zoom: 0.78 });   // upright there is height to fill: seen steeper; on its side a tilted system is flat: nearer
@@ -213,13 +257,16 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
     const design = designOf(sys, { sky: sys.plan?.sky ?? skyFor(g.seed ?? 1, sys.sun.kind) }); space.build(design); const [r, gr, b] = SUNS[sys.sun.kind] ?? SUNS.yellow; lamp.color.setRGB(r, gr, b).lerp(WHITE, 0.5);
   }
   const api = {
-    stage, view, state, get items() { return items; }, pick, follow, find, get space() { return space; },
+    stage, view, state, lens, play: null, race: null, get items() { return items; }, pick, follow, find, get space() { return space; },
     show(game, seat, from = null, standing = null) {
       g = game; me = seat; hall = standing; following = close = null; flashes = []; rise = 0; build(); stage.fit(); view.yaw = 0; view.pitch = 1.5;
       if (from) { view.seen.set(from.x * U, 0, from.y * U); view.zoom = from.span * U / (2 * SIZE * ROOM); } view.whole({ yaw: 0.3, ...all() });
+      if (api.play && from) { view.yaw = 0; view.go(from.x * U, from.y * U, view.zoom); view.lean(all().pitch); }   // to play it stays where the flat map was, the same way up, and leans back
     },
     whole() { following = close = null; view.whole(all()); },
     home() { return follow(`ms${me}`); },
+    look(x, y, z) { following = close = null; view.go(x * U, y * U, stage.height * U / (2 * Math.tan(cam.fov * Math.PI / 360) * farAt1() * z)); },
+    get spot() { return { x: view.seen.x / U, y: view.seen.z / U, z: stage.height * U / (2 * Math.tan(cam.fov * Math.PI / 360) * farAt1() * view.zoom) }; },
     frame(dt, game, events = []) {
       g = game; build(); T += dt; if (stage.lost) return;
       for (const e of events) { const f = FLASH[e.type]; if (f && e.x != null) flashes.push({ x: e.x, y: e.y, r: f[0], px: f[1], life: f[2], t: 0, c: e.team != null ? COL[e.team] ?? GOLD : GOLD }); } if (flashes.length > 40) flashes.splice(0, flashes.length - 40); for (const f of flashes) f.dt = dt;
@@ -232,8 +279,8 @@ export function createSystem3d({ canvas, host, fleetOf = () => null }) {
       rise += ((it ? it.at.y : 0) - rise) * (1 - Math.exp(-dt * 7)); const far = view.place(cam, 2 * SIZE, { room: ROOM, dt }); cam.near = Math.max(0.002, far * 0.03); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
       world.position.set(-view.seen.x, -rise, -view.seen.z); world.updateMatrixWorld(); eyeAt.copy(cam.position).sub(world.position); eye.position.copy(cam.position); viewCam.copy(cam, false); viewCam.position.copy(eyeAt); viewCam.updateMatrixWorld(); frustum.setFromProjectionMatrix(M4.multiplyMatrices(viewCam.projectionMatrix, viewCam.matrixWorldInverse));
       const per = stage.height / (2 * Math.tan(cam.fov * Math.PI / 360) * far) * U; space.move({ T: g.T, clock: T, cam, per }); space.sky.paint(stage.three);
-      balls = [{ x: 0, y: 0, r: sys.sun.r }]; sys.bodies.forEach((b, i) => { if (b.kind !== 'comet') { const p = sys.at(i); balls.push({ x: p.x, y: p.y, r: b.r * (b.kind === 'planet' ? space.grow(b.r, per) : 1) }); } });
-      items = []; n = 0; state.ships = state.boxes = 0; ships.begin(); worlds(); motherships(dt); fleets(dt); guards(dt); fights(); structures(); living(dt); small(); ships.flush();
+      balls = [{ x: 0, y: 0, r: sys.sun.r }]; sys.bodies.forEach((b, i) => { if (b.kind !== 'comet') { const p = sys.at(i); balls.push({ k: i, x: p.x, y: p.y, r: b.r * (b.kind === 'planet' ? space.grow(b.r, per) : 1) }); } });
+      items = []; n = 0; state.ships = state.boxes = 0; ships.begin(); worlds(); motherships(dt); fleets(dt); guards(dt); fights(); structures(); living(dt); small(); marks(); ships.flush();
       geo.setDrawRange(0, n); for (const [k, size] of Object.entries(D)) { const a = geo.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, n * size); a.needsUpdate = true; }
       state.dots = n; state.models = [...ships.models.values()].filter((q) => q.n).length; for (const [k, q] of helms) if (T - q.seen > 5) helms.delete(k);
       stage.judge(dt * 1000); stage.draw();

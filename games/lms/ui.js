@@ -50,9 +50,17 @@ import { rosterOf } from './mercs.js';
 import { createHallView } from './hall-view.js';
 import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
+import { createDepot } from './depot.js';
+import { createProfile } from './profile.js';
+import { createPointsView } from './points-view.js';
+import { levelAt, levelNews } from './levels.js';
+import { powerOf, COINS, addDeed, cleanPoints, cleanDeeds, cleanShow, passPoints } from './points.js';
+import { createCrewView } from './crew-view.js';
+import { CAST } from './cast-dots.js';
 import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned, packCommander, portraitOf, saveCommander } from './commander.js';
 import { fleetOk, loadPicks, savePicks } from './fleets.js';
 import { loadFleet, loadShipArt, shipArt } from './ship-art.js';
+import { mapCovered } from './covers.js';
 import { bootScreen } from './boot.js';
 import { createNews } from './news-tab.js';
 import { NEWS } from './calendar.js';
@@ -62,6 +70,14 @@ import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf, 
 import { hallSite, nearHall } from './hall-site.js';
 import { createAerieView } from './aerie-view.js';
 import { createBrawlDoor } from './brawl-door.js';
+import { createFairView } from './fair-view.js';
+import { createStandHost } from './stand-host.js';
+import { createMarketHost } from './market-host.js';
+import { createGameDoor } from './fair-doors.js';
+import { createRaceHost } from './race-host.js';
+import { createArenaHost } from './arena-host.js';
+import { ferryOf } from './travel.js';
+import { FAIRS, MARKET } from './fairs.js';
 import { createStoryDoor } from './story-door.js';
 import { createSimDoor } from './sim-door.js';
 import { createInsideDoor } from './inside-door.js';
@@ -90,7 +106,7 @@ import { createRepairView, roomOf } from './repair-view.js';
 import { broken } from './repair.js';
 import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
-import { clock, inLang, language, race, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
+import { clock, inLang, language, num, race, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
 import { createFleetBar } from './fleet-bar.js';
 import { createSkills } from './skills-view.js';
 import { createAsks } from './asks-view.js';
@@ -103,7 +119,7 @@ const ui = {
   get clampCam() { return clampCam; }, get fightPage() { return fightPage; }, get mode() { return mode; }, set mode(v) { mode = v; },
   get focusHome() { return focusHome; }, get unhint() { return unhint; }, get closeRing() { return closeRing; }, get tpClose() { return tpClose; },
   get tpStart() { return tpStart; }, get tpOpen() { return tpOpen; }, get toMap() { return toMap; }, get seenHelp() { return seenHelp; },
-  get fleetOf() { return fleetOf; }, get boostFleets() { return boostFleets; }, get updateSide() { return updateSide; }, get mercToggle() { return mercToggle; },
+  get fleetOf() { return fleetOf; }, get boostFleets() { return boostFleets; }, get updateSide() { return updateSide; }, get mercToggle() { return mercToggle; }, get fairOpen() { return fairOpen; },
   get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
   get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
   get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
@@ -193,7 +209,7 @@ function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {})
   g = createGame({ seed, setup, teamSize: size, mode: gm, players, ...more });
   bots = createBots(g);
   if (g.phase === 'setup' || gm === 'chill') wearFleets();
-  if (gm === 'chill') g.P(ME).xp = ship?.own() ?? 0;   // without a server the phone keeps your level
+  if (gm === 'chill') { g.P(ME).xp = ship?.own() ?? 0; ownPoints(g.P(ME)); }   // without a server the phone keeps your level, points and badges
   showGame();
 }
 // everything on the page that belongs to one game, for the game g
@@ -214,8 +230,8 @@ function showGame() {
   view.field.wipe(1);
   planetOpen(-1);
   chat.game(g, ME, !!net);
-  closeBrk(); fightPage?.reset(); systemPage?.reset(); $('cam-3d').hidden = !g.sys; placeCard?.close();
-  focusHome();
+  closeBrk(); fightPage?.reset(); $('cam-3d').hidden = !g.sys; placeCard?.close();
+  focusHome(); systemPage?.reset();
   buildSide();
   selectAll();
   mode = null;
@@ -292,7 +308,7 @@ const skills = createSkills(ui), { setMode, foldBuild, openBuild, updateBuild, o
 // ---------- top bar ----------
 let avReady = false;   // the avatar frame (below) is set up
 const hud = createHud(), gauges = hud.gauges;
-const dayClock = createDayClock($('dayClock'));
+const dayClock = createDayClock($('dayClock')), pointsView = createPointsView({ el: $('pts'), onTap: () => profile.open('points') });
 // a battle's time left races down in hundredths, so it is never taken for the time of day under your frame (docs/lms/hud.md)
 const clockEl = $('clock'), [clockM, clockH] = [document.createTextNode(''), document.createElement('small')]; clockEl.replaceChildren(clockM, clockH);
 function updateClock() {
@@ -367,29 +383,34 @@ planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, o
 } });
 let galVisit = () => {};   // the galaxy's Visit / Jump, set where the galaxy map is made
 let watchWant = null;
-const watchView = createWatchView({ before: $('hud'), onClose: () => watchStop(), gl: () => q.get('gl') !== '0' });
-function watchStop() { conn?.unwatch?.(); watchView.stop(); watchWant = null; }
+const watchView = createWatchView({ before: $('hud'), onClose: () => watchStop(true), gl: () => q.get('gl') !== '0' });
+function watchStop(back = false) { const stand = back && watchView.watched?.stand; conn?.unwatch?.(); watchView.stop(); watchWant = null; if (stand) fairOpen(); }   // from the stand back to its board
 function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: null)
-  if (!w) { watchView.stop(); return; }
+  if (!w) { if (watchView.watched?.stand) { watchView.stop(); fairOpen(); } else watchView.stop(); return; }
+  if (w.stand) { fairView.close(); systemPage.leave(); watchView.start(w, { name: standHost.title }); watchPlace(); return; }
   if (watchWant?.sys !== w.sys) return;
-  builtToggle(false);
+  builtToggle(false); systemPage.leave();
   watchView.start(w, { name: galaxy?.systems[w.sys]?.name ?? '', team: g.P(ME).team, x: watchWant.x, y: watchWant.y });
   watchPlace();
 }
 function watchPlace() {   // the bar under the avatar and the minimap
   if (!watchView.isOn) return;
   const av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
+  if (watchView.watched.stand) {   // nothing of your own beside it: on a wide screen it sits in the top row
+    const L = Math.max(av.right, $('cam-full')?.getBoundingClientRect().right ?? 0) + 12, R = innerWidth - mm.left + 12;
+    if (innerWidth - L - R >= 380) { watchView.place({ left: L, top: Math.round(mm.top), right: R }); return; }
+  }
   watchView.place({ left: insets().left, top: Math.round(Math.max(av.bottom, $('dayClock').getBoundingClientRect().bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom + 12) + 10), right: insets().right });
 }
 addEventListener('resize', watchPlace);
 // a fight's centre on the map (view.js drawFightMarks): its ring and the fight in 3D (fight-page.js, docs/lms/battles.md)
 const fightPage = createFightPage({ before: $('hud'), ring: $('bfring'), game: () => g, me: () => ME, picked: () => g.P(ME).fleets.filter((f) => view.selected.has(f.id)), fleetOf: (pid) => fleetOf(pid), name: (pid) => (pid === ME ? txt('You') : g.P(pid).name), hint, sent: () => updateSide(), items: fightItems });
 const markAt = (sx, sy) => view.fightMarks.find((m) => Math.hypot(m.x - sx, m.y - sy) < FIGHT_TAP) ?? null;
-// the star system in 3D, to look at (system-page.js, docs/lms/system-3d.md): yours, or the one you Watch
+// the star system in 3D (system-page.js, docs/lms/system-3d.md): yours, to play in, or the one you Watch, to look at
 const seenNow = () => (watchView.isOn ? watchView.view : view);
-const systemPage = createSystemPage({ before: $('hud'), hint, game: () => (watchView.isOn ? net?.watched?.g : g), me: () => (watchView.isOn ? watchView.me : ME), fleetOf: (pid) => (watchView.isOn ? null : fleetOf(pid)), hall: () => (watchView.isOn ? null : net?.hall ?? null),
+const systemPage = createSystemPage({ before: $('hud'), hint, map: $('map'), view: () => view, watching: () => watchView.isOn, busy: () => aim.holds || flags.holds, changed: () => { const k = $('cam-3d'), on = systemPage.plays; k.classList.toggle('on', on); k.ariaPressed = String(on); }, game: () => (watchView.isOn ? net?.watched?.g : g), me: () => (watchView.isOn ? watchView.me : ME), fleetOf: (pid) => (watchView.isOn ? null : fleetOf(pid)), hall: () => (watchView.isOn ? null : net?.hall ?? null), race: () => (watchView.isOn ? null : raceHost.live),
   name: (pid) => (watchView.isOn ? net.watched.g.P(pid).name : pid === ME ? txt('You') : g.P(pid).name), title: () => (watchView.isOn ? watchView.name : sysInfo(hereSys()).name) || txt('Star system'), from: () => { const v = seenNow(); return { x: v.cam.x, y: v.cam.y, span: Math.min(v.size.W, v.size.H) / v.cam.z }; } });
-$('cam-3d').addEventListener('click', () => { closeRing(); closeBrk(); closeAim(); planetOpen(-1); fightPage.close(); placeCard.close(); systemPage.open(); });
+$('cam-3d').addEventListener('click', () => { closeRing(); closeBrk(); closeAim(); planetOpen(-1); fightPage.close(); placeCard.close(); if (mode) setMode(null); if (systemPage.isOpen) systemPage.leave(); else systemPage.open(); });
 function fightTap(sx, sy) {   // true: the tap was on a fight's centre
   const m = markAt(sx, sy); if (!m) return false;
   closeRing(); closeBrk(); closeAim(); if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
@@ -412,7 +433,7 @@ async function copyText(text) {
 }
 function showSpot(p) {
   if (galView?.isOpen) galCloseFn();
-  systemPage.leave(); if (watchView.isOn) watchStop();
+  lookEnd();
   if (p.x === null) return;
   planetOpen(-1); closeRing(); closeBrk(); fightPage.close();
   view.cam.x = p.x; view.cam.y = p.y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam();
@@ -483,6 +504,19 @@ const hangarView = createHangarView({ before: $('hud'), team: () => teamColor(g?
   onWear: (slot, id) => { if (online()) conn?.treasure?.({ do: 'wear', slot, id }); }, onBuy: (id) => { if (online()) conn?.treasure?.({ do: 'buy', id }); },
   ships: { team: () => g?.P(ME)?.team ?? 1, get: myFleet, set: fleetSet, draw: drawShipTile },
   commander: { get: () => commander, set: commanderSet, picture: commanderPicture, crest: () => commander.crest } });
+// the Depot (depot.js, docs/lms/depot.md): everything you own on one page, from your own window
+const depot = createDepot({ before: $('hud'),
+  state: () => { const p = g?.mode === 'chill' ? g.P(ME) : null; return { bank: p, treasures: p?.found ?? (p ? {} : null), looks, crest: !!commander.crest, color: teamColor(g?.P(ME)?.team ?? 1), fleet: myFleet(), coins: p?.pts?.coins ?? null }; },
+  go: (kind) => ({ ...(g?.mode === 'chill' && galaxy?.fairs && { resources: toMarket, junk: toMarket }), looks: () => hangarView.open(looks), gear: () => hangarView.open(looks, 'commander'),
+    // a hall to open them at: only online; without one the Wing page, where you join or build
+    treasures: online() && !$('meWing').hidden ? () => { const m = wingView.state?.mine; if (m?.hall) hallOpen(m); else wingToggle(true); } : null })[kind] ?? null });
+// the voices over the map, the crew's here and at the repairs: one player, so that nobody talks over another
+let mapVoice = null; const theVoice = () => (mapVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock }));
+// the crew's stories (crew-view.js, docs/lms/crew.md): the first time you play a day Future says which of them wants to talk; you talk to them inside, or on the Crew page from your own window
+const crew = createCrewView({ before: $('hud'), online: () => online() && !!conn?.tales, ask: (have, tell) => conn?.tales?.(have, tell), go: () => goInside(null), voice: theVoice,
+  ready: () => running && !PRACTICE && (!TEST || q.has('tales')) && g?.mode === 'chill' && $('start').hidden && !repair.scene && !opening?.isOn && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id === 'map',
+  onChange: () => { callers(); if (ownWin.isOpen) ownWin.refresh(); } });
+setInterval(() => crew.tick(), 1500);
 // your commander (commander.js, docs/gear.md): on this phone; with "In my frame" on, they are your frame's picture,
 // and online others see them: by your name on the map, in the Wing page, large on a tap (commander-card.js)
 let commander = loadCommander(localStorage), cmdTimer = 0, cmdSent = '';
@@ -509,14 +543,44 @@ const myHall = () => {   // where the teleporter goes: your Wing's place, else y
   const at = (net?.halls ?? []).find(([, tag]) => tag === m.tag); return at ? at[0] : galaxy.owns?.[team] ?? null;
 };
 // Brawl, from the board: you are your commander, with the pieces you own
-const brawlDoor = createBrawlDoor({ me: () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {}) });
+const brawlMe = () => (commander.who ? { who: commander.who, outfit: owned(commander.who, outfitFor(commander, commander.who), (p) => (p === 'banner' ? !!commander.crest : ownsGear(looks, p))) } : {});
+const brawlDoor = createBrawlDoor({ me: brawlMe });
 const simDoor = createSimDoor({ me: () => ({ team: g.P(ME).team, ships: myFleet() }) });   // the battle simulator, from the board too
-const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; }, onMend: () => repair.mend() });   // your mothership's rooms, from the left side, in Chill
+const insideDoor = createInsideDoor({ onClose: () => { delete document.body.dataset.inside; }, onBusy: (on) => { document.body.dataset.inside = on ? 'busy' : ''; }, onMend: () => repair.mend(), onTalk: (id) => crew.talk(id) });   // your mothership's rooms, from the left side, in Chill
+const callers = () => insideDoor.callers(crew.news.map((id) => ({ id, label: txt('Talk to {name}', { name: CAST[id].name }) }))); callers();   // who waits for you in the rooms
 // your ship's level (levels.js): earned in Chill, shown on your frame's corner there; a battle has none of its own
 const ship = createShipLevel({ el: $('avLevel'), onRise: ({ level, opens }) => hint(opens ? txt('Ship level {level}: the {opens} opens. Tap Station, then Inside', { level, opens }) : txt('Ship level {level}', { level }), 5000) });
 let shipAt = 0;
+// ---------- Dot Coins, points, badges, power (points.js, docs/lms/profile.md) ----------
+// without a server this phone keeps them, as your level; while the game is shut the points go on coming back
+const PTS_KEY = 'lms.points'; let ptsKept = 0;
+function ownPoints(p) {
+  try { const k = JSON.parse(localStorage.getItem(PTS_KEY)); if (!k) return; p.pts = passPoints(cleanPoints(k.pts), Math.max(0, Date.now() - (k.at || Date.now())) / 1000); p.deeds = cleanDeeds(k.deeds); p.show = cleanShow(k.show, p.deeds); } catch { /* private mode: new ones */ }
+}
+function keepPoints(p) {
+  if (net || performance.now() - ptsKept < 3000) return; ptsKept = performance.now();
+  try { localStorage.setItem(PTS_KEY, JSON.stringify({ at: Date.now(), pts: p.pts, deeds: p.deeds, show: p.show })); } catch { /* only until the game closes */ }
+}
+// what you built, in the whole galaxy: the server says it (asked now and then), offline this system's
+let builtOnline = 0, builtAsked = -1e9;
+function builtAsk(wait = 90000) { if (net?.gal && conn?.built && performance.now() - builtAsked > wait) { builtAsked = performance.now(); conn.built(); } }
+function myPower() {
+  const p = g.P(ME), ships = p.reserve + p.fleets.reduce((n, f) => n + g.worth(f), 0), here = (g.structs ?? []).filter((s) => s.owner === ME && s.built).length;
+  return powerOf({ ships, level: levelAt(p.xp ?? 0), built: net?.gal ? builtOnline : here });
+}
+const profile = createProfile({ before: $('hud'), ask: () => builtAsk(5000),
+  onWing: () => wingToggle(true), onShow: (ids) => { g.showBadges?.(ME, ids); },
+  state: () => { const p = g.P(ME), m = wingView.state?.mine;
+    return { name: $('avName').textContent, pic: document.querySelector('.mw-pic').style.backgroundImage, wing: m ? { name: m.name, tag: `[${longTag(m.team, m.tag)}]`, crest: m.crest, role: m.role } : null,
+      level: levelNews(p.xp ?? 0), power: p.pts ? myPower() : powerOf({}), pts: p.pts ?? cleanPoints(null), deeds: p.deeds ?? {}, show: p.show ?? [] }; } });
+function pointsShow(on) {
+  const p = on ? g.P(ME) : null, here = !!p?.pts && !broken(p), room = $('repairCard')?.hidden !== false && !(document.body.dataset.galaxy !== undefined && innerHeight < 340);   // that card, and a very low galaxy map, need the place
+  pointsView.show(here && room && !watchView.isOn && $('taleCard')?.hidden !== false ? p.pts : null); $('avPower').hidden = !here; $('avatar').classList.toggle('pow', here);
+  if (!p?.pts) return; keepPoints(p); builtAsk(); if (here) { const t = num(myPower().total); if ($('avPower').lastElementChild.textContent !== t) $('avPower').lastElementChild.textContent = t; }
+}
 function shipShow() {
   const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on;
+  pointsShow(on);
   const n = on ? ship.seen(g.P(ME).xp ?? 0, !!net) : ship.news(!!net); insideDoor.tell(n); return n;
 }
 // Station and Inside are one key (Phex: "the inside could be simply a toggle when the mothership is focused and centered"):
@@ -525,7 +589,7 @@ let galHomeFn = () => {}, insideAt = 0;   // when it turned into Inside: a doubl
 function insideShow() {
   if (galView?.isOpen) { galHomeFn(); return; }
   const me = g.P(ME), b = $('cam-inside'), h = $('cam-home'), was = !b.hidden, { W, H } = view.size, c = view.cam;
-  const on = g.mode === 'chill' && !!me && !me.away && !fightPage.isOpen && !systemPage.isOpen && !watchView.isOn && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
+  const on = g.mode === 'chill' && !!me && !me.away && !fightPage.isOpen && !watchView.isOn && c.z >= Math.min(W, H) / 2200 && Math.hypot(c.x - me.x, c.y - me.y) * c.z < (was ? 72 : 36);
   if (on === was) return;
   const held = document.activeElement === (was ? b : h);
   b.hidden = !on; h.hidden = on; if (on) insideAt = performance.now();
@@ -533,25 +597,45 @@ function insideShow() {
 }
 function goInside(room = roomOf(repair.scene)) { insideDoor.tell(shipShow()); insideDoor.open(typeof room === 'string' ? room : null); document.body.dataset.inside = ''; }
 $('cam-out').addEventListener('click', () => insideDoor.close());
-function toMap() { if (fightPage.isOpen) fightPage.leave(); systemPage.leave(); if (watchView.isOn) watchStop(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
+const lookEnd = () => { if (!systemPage.plays) systemPage.leave(); if (watchView.isOn) watchStop(); };   // your own system in 3D stays: it is the map
+function toMap() { if (fightPage.isOpen) fightPage.leave(); lookEnd(); }   // the Compass works in every view: first out of a fight in 3D or a watched system
 const storyDoor = createStoryDoor();   // our films (docs/opening-film.md): the opening at every start, one before the first fight against players
 const storyAsks = (!TEST || q.has('story')) && !PRACTICE;
 const openingComes = () => storyAsks && !q.has('clock') && !window.__clock && !$('start').hidden && !net && tabNow !== 'news' && !['match', 'rift', 'chill', 'galaxy', 'room'].some((k) => q.has(k)) && storyDoor.comes();
 function showAlways() { const b = $('storyAlways'), on = storyDoor.always; b.ariaChecked = String(on); b.firstElementChild.classList.toggle('on', on); }
-const aerieView = createAerieView({ before: $('hud'), onBrawl: () => brawlDoor.open(), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
+// the fairs (docs/lms/fairs.md): their board, the games' own pages over the game, the ferry
+const fairAbout = (s) => (s.spot === 0 ? FAIRS[s.fair].about : FAIRS[s.fair].name);
+const raceHost = createRaceHost({ net: () => (net?.gal ? net : null), gal: () => galaxy, g: () => g, mapOpen: () => !!galView?.isOpen, ferryTo: (s) => ferryTo(s) });   // the race for everybody
+const arenaHost = createArenaHost({ net: () => (net?.gal ? net : null), g: () => g, me: brawlMe });   // Brawl for two
+const standHost = createStandHost({ net: () => (net?.gal ? net : null), g: () => g });   // Rift Breach to watch
+const marketHost = createMarketHost({ net: () => (net?.gal ? net : null), g: () => g, me: () => g.P(ME), trade: (a, b, n) => g.trade(ME, a, b, n), junk: () => looks.junk });   // Ivan and the trading post
+const gameDoors = { brawl: brawlDoor, arena: arenaHost.door, race: raceHost.door, relic: marketHost.door, ...Object.fromEntries(['dice'].map((id) => [id, createGameDoor(id)])) }, playing = () => Object.values(gameDoors).some((d) => d.isOpen);
+const fairView = createFairView({ before: $('hud'), onPlay: (id) => gameDoors[id].open(), onFerry: (k) => ferry(k), home: () => txt('The Aerie'), race: raceHost, arena: arenaHost, stand: standHost, market: marketHost });
+function ferry(k) { ferryTo(k === null ? galaxy?.aeries[g.P(ME).team] : galaxy?.fairs[k][0]); }
+function ferryTo(s) { const board = fairView.isOpen ? fairView : aerieView; if (s == null) return;
+  if (net?.gal) { const r = g.jump(ME, s); if (!r.ok) { board.say(inLang(r.why)); return; } }
+  fairView.close(); aerieView.close(); if (net?.gal) hint(txt('The ferry leaves…'), 3000); else galVisit(galaxy.systems[s]); }
+// from the Depot to the Market: its board when you are there, the ferry from an Aerie or another fair, else the way there in words
+function toMarket() { const hub = galaxy.fairs[MARKET][0]; if (g.fair === MARKET) fairOpen(); else if (ferryOf(galaxy, g.sysId, hub)) ferryTo(hub); else hint(txt('The Market: a free ferry goes there from your Aerie'), 5000); }
+const fairOpen = () => { if (g.fair == null) return; if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); fairView.open(g.fair); fairView.place(FULL()); };
+const aerieView = createAerieView({ before: $('hud'), onFerry: (k) => ferry(k), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
   hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? txt('[{tag}] · place {hall}', { tag: longTag(wingView.state.mine.team, wingView.state.mine.tag), hall: galaxy.systems[s].hall }) : txt('[{tag}] · your hall', { tag: longTag(wingView.state.mine.team, wingView.state.mine.tag) }); },
   onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(inLang(r.why)); return; } aerieView.close(); hint(txt('Teleporting to your Wing\'s hall…'), 3000); } });
 function placesShow() {   // the places at the bottom that not every game has
   $('meWing').hidden = !(net?.sys != null && typeof net?.wing === 'function');   // Wings live in the galaxy online
   $('meMerc').hidden = !g?.merc;   // mercs: chill worlds
 }
-function aerieShow() { const b = $('cam-aerie'); b.hidden = !(net?.sys != null && g?.dock != null && g.dock === g.P(ME)?.team); if (b.hidden && aerieView.isOpen) aerieView.close(); }
-$('cam-aerie').addEventListener('click', () => { if (aerieView.isOpen) { aerieView.close(); return; } if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); aerieView.open(); aerieWhere(); });
+function aerieShow() {   // the same disc is your Aerie's board there, and a fair's at the fair
+  const b = $('cam-aerie'), f = g?.fair != null ? FAIRS[g.fair] : null, own = net?.sys != null && g?.dock != null && g.dock === g.P(ME)?.team; b.hidden = !own && !f;
+  const is = f?.id ?? 'aerie'; if ((b.dataset.is ?? 'aerie') !== is) { b.dataset.is = is; b.title = f ? txt('{name}: its games and the ferry', { name: f.name }) : txt('The Aerie: events to join, the teleporter to your Wing\'s hall'); b.setAttribute('aria-label', b.title); dotIcon(b, f ? f.icon : 'aerie'); discLabel(b, f ? f.name : txt('Aerie')); }
+  if (!own && aerieView.isOpen) aerieView.close(); if (fairView.isOpen && fairView.at !== (g?.fair ?? -1)) fairView.close();
+}
+$('cam-aerie').addEventListener('click', () => { if (g.fair != null) { if (fairView.isOpen) fairView.close(); else fairOpen(); return; } if (aerieView.isOpen) { aerieView.close(); return; } if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); aerieView.open(); aerieWhere(); });
 // the pages from your frame and the Aerie's board open full screen, over the HUD (Phex: "such menus please full
 // screen"); each has its title and its ✕ at the top
 const FULL = () => insets();   // 8 px from the edges, clear of the camera hole
 function aerieWhere() { aerieView.place(FULL()); }
-addEventListener('resize', () => aerieView.isOpen && aerieWhere());
+addEventListener('resize', () => { if (aerieView.isOpen) aerieWhere(); if (fairView.isOpen) fairView.place(FULL()); });
 let analysed = null;   // the server's answer to an analysis: resolves hall-view's promise
 function looksGot(m) {
   if (m.start) {   // who you are: this phone says it; one that knows nobody yet takes what the server has
@@ -565,6 +649,7 @@ function looksGot(m) {
   if (!m.looks) return;
   looks = cleanCollection(m.looks); looksSaved();
   if (hangarView.isOpen) hangarView.open(looks);
+  depot.refresh(); marketHost.fill();
   hallView.setOwned?.(wingLooks(looks));
 }
 // your treasures by monster: in a chill game your own; the ?hall preview gets three to try (choice)
@@ -577,7 +662,7 @@ function hallOpen(mine = null) {
       if (!preview && online()) return new Promise((done) => { analysed = done; conn?.treasure?.({ do: 'analyse', kind }); });   // online the server draws it (step 4b)
       return rollLoot(Math.random, kind); },
     onTake(kind, id) { if (!preview && online()) { conn?.treasure?.({ do: 'take' }); return; }   // the server spends it and sends the looks
-      if (!preview && g?.mode === 'chill') { const p = g.P(ME); if (p.found[kind] > 0) { p.found[kind]--; p.treasures = Math.max(0, p.treasures - 1); } } takeLoot(looks, id); looksSaved(); hallView.setOwned?.(wingLooks(looks)); } };
+      if (!preview && g?.mode === 'chill') { const p = g.P(ME); if (p.found[kind] > 0) { p.found[kind]--; p.treasures = Math.max(0, p.treasures - 1); addDeed(p, 'finder', 1); p.pts.coins += COINS[lootOf(id).rarity]; } } takeLoot(looks, id); looksSaved(); hallView.setOwned?.(wingLooks(looks)); } };
   // with a Wing: its tier and level; without (?hall): a preview of every tier with every trophy to try (choice)
   const builtNow = mine?.hall && net?.sys != null ? unpackRecipe(mine.hall) : hallKept();
   hallView.open(mine ? { built: builtNow, tier: Math.max(1, mine.tier || 1), level: mine.level, earned: mine.earned ?? [], ...analysing } : { built: hallKept(), tier: 4, preview: true, earned: ['banner', 'banner', 'wreck', 'wreck', 'shard', 'vault'], ...analysing });
@@ -648,7 +733,7 @@ function mailShow() { const b = $('cam-mail'), n = peopleView.unread + peopleVie
   const c = peopleView.groupsNew; $('chatGroups').hidden = !net; $('chatGroups').querySelector('b').textContent = c ? Math.min(99, c) : ''; translateShow(); }
 $('chatGroups').addEventListener('click', () => { chat.toggle(false); peopleView.openGroups(); });
 $('cam-mail').addEventListener('click', () => peopleView.open(peopleView.unread ? 'mail' : peopleView.asks ? 'friends' : peopleView.events ? 'events' : 'mail'));
-$('cam-home').addEventListener('click', () => { if (systemPage.isOpen && !watchView.isOn) { systemPage.home(); return; } toMap(); focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
+$('cam-home').addEventListener('click', () => { toMap(); focusHome(); insideShow(); });   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
 let camAsk = { list: [], i: 0, t: 0 };
@@ -716,6 +801,20 @@ function drawBetween(draw) {
   try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } gl.forEach((q, i) => { [q.x, q.y] = was[i]; }); }
 }
 let boot = null;   // the loading screen (below)
+// Behind a view over the whole map (covers.js: the start screen, the ? menu, the Wing page ...) the map is drawn only until all of it
+// is there, then its picture stays and the match goes on: every frame of it, sky and planets, cost more than the start screen itself
+// (docs/lms/performance.md). Anything that changes it (another faction, game or size, a ship that loaded) draws it again.
+const behind = { key: [], drawn: 0, still: false };
+const BEHIND_S = 1.5, BEHIND_MAX = 15;   // seconds it is drawn after the last change; at most, when the sky never comes
+addEventListener('visibilitychange', () => { behind.drawn = 0; });   // a phone may drop the picture of a page it hid
+function behindStill(dt) {
+  if (opening?.isOn || !mapCovered(document, innerWidth, innerHeight)) { behind.drawn = 0; return (behind.still = false); }
+  const gd = $('mapgl').__glDots, sky = gd?.sky, c = view.cam, key = [g, innerWidth, innerHeight, devicePixelRatio, c.x, c.y, c.z, g.P(ME)?.team, ui.shipPicks.join(), shipArt.ready, shipArt.n, shipArt.got, systemPage.plays, systemPage.ready, !!gd?.worldArt?.ready(), !!gd?.lost];
+  if (key.some((v, i) => v !== behind.key[i])) { behind.key = key; behind.drawn = 0; }
+  behind.still = behind.drawn > BEHIND_MAX || (behind.drawn > BEHIND_S && (!sky || !sky.wanted || sky.shown >= 1));
+  if (!behind.still) behind.drawn += dt;
+  return behind.still;
+}
 function loop(now) {
   const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
   lastT = now;
@@ -739,6 +838,7 @@ function loop(now) {
   }
   if (now > shipAt) { shipAt = now + 500; shipShow(); }
   chat.read();   // before view.frame, which empties the events
+  arenaHost.tick(dt); standHost.tick(); marketHost.tick(dt); raceHost.tick(dt); view.race = raceHost.live; if (galView?.isOpen) galView.setRace(raceHost.live);
   music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
   repair.frame(now);   // the start, repairing your ship (repair-view.js)
   opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
@@ -746,15 +846,18 @@ function loop(now) {
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
   // nor under the loading screen until all is there, nor behind the logo's film (Phex: "start screen stutters")
-  if (galView?.isOpen || brawlDoor.isOpen || simDoor.isOpen || insideDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
+  if (galView?.isOpen || playing() || simDoor.isOpen || insideDoor.isOpen || storyDoor.isOpen || (boot?.on && !boot.loaded) || (logoPlaying() && !$('start').hidden)) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (fightPage.isOpen) { const ev = g.events.splice(0); drawBetween(() => fightPage.frame(dt, ev, dt * 1000)); }   // a fight in 3D covers the map
-  else if (systemPage.isOpen) { if (watchView.isOn) { net?.stepWatch?.(); g.events.length = 0; systemPage.frame(dt); } else { const ev = g.events.splice(0); drawBetween(() => systemPage.frame(dt, ev)); } }   // the system in 3D covers the map
+  else if (systemPage.isOpen && !systemPage.plays) { net?.stepWatch?.(); g.events.length = 0; systemPage.frame(dt); }   // a watched system in 3D covers the map
+  else if (systemPage.plays && !systemPage.ready) g.events.length = 0;   // yours in 3D: on its way
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
+  else if (behindStill(dt)) { g.events.length = 0; drawTiles(now / 1000); warTab.tick(now, overview.isOpen && overview.tab === 'war'); overview.tick(now); }
   else {
     drawBetween(() => {
       const t0 = fps ? performance.now() : 0;
       if (fps) view.parts = fps.open ? new Map() : null;
+      if (systemPage.plays) systemPage.frame(dt, g.events);   // in 3D: that picture first, then the map's marks over it
       view.frame(dt);
       const t1 = fps ? performance.now() : 0;
       if (fps) { fps.add('map', t1 - t0); fps.map(view.parts, t1 - t0); }
@@ -795,8 +898,9 @@ for (const b of lookKeys) b.addEventListener('click', () => { mapLook = b.datase
 showLook();
 const langKeys = createLanguageKeys({ box: $('langs'), key: $('langKey'), card: $('meLang') });
 for (const id of ['music', 'musicMenu', 'musicMe']) musicButton($(id), music);
-addEventListener('pointerdown', () => music.unlock(), true);
-addEventListener('click', () => music.unlock(), true);   // some browsers let sound start only from the end of a touch
+const soundOn = () => { music.unlock(); theVoice().unlock(); };   // without it the crew's lines stay silent: a browser lets sound start only from a touch
+addEventListener('pointerdown', soundOn, true);
+addEventListener('click', soundOn, true);   // some browsers let sound start only from the end of a touch
 
 // the menu (? on the avatar) over a running game, which goes on behind it (Phex: "a back to menu button? (the game
 // continues)"): how this game is played, and online who is in. The games' tabs are for the start screen.
@@ -919,7 +1023,7 @@ function openNet() {
     // the walls: your team opened one (walls.js), told in the Team chat
     onOpened(m) { if (!net) return; const w = { veil: txt('the ion veil'), warden: txt('the Warden line'), rift: txt('the gravity rift') }[m.wall]; chat.news(m.by ? txt('{by} opened {w} for your team', { by: m.by, w }) : txt('Your team opened {w}', { w }), m.team); hint(txt('{w} is open for your team', { w: w[0].toUpperCase() + w.slice(1) }), 3000); },
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
-    onBuilt(m) { builtView.take(m); },
+    onBuilt(m) { builtOnline = (m.systems ?? []).reduce((n, s) => n + s.mine, 0); builtView.take(m); },
     onWing: (st) => wingGot(st),
     onMe(m) { peopleView.me(m); if (m.kept) showWho({ name: m.name, no: m.no, code: m.code, google: !!m.google?.linked }, !!m.google); },
     onWho(who, google) { showWho(who, google); peopleView.arrived(); },
@@ -945,9 +1049,10 @@ function openNet() {
       const n = cleanName(name); if (n) { $('netName').value = n; netName(); }
       peopleView.close(); peopleView.noGroups(); openNet(); showLobby(); hint(others ? txt('Your other phones are signed out') : txt('Welcome back{more}', { more: n ? `, ${n}` : '' }), 3000);
     },
-    onLooks: (m) => looksGot(m),
+    onLooks: (m) => looksGot(m), onTales: (m) => crew.take(m), onOther: () => crew.forget(),
     onEvents: (m) => aerieView.take(m),
     onAnalysed(m) { const done = analysed; analysed = null; done?.(m.id ?? { why: m.why }); },
+    onRace: (m) => raceHost.take(m), onArena: (m) => arenaHost.take(m), onStand: (m) => standHost.take(m), onMarket: (m) => marketHost.take(m),
     onHall(n) { if (view) view.hall = hallSite(n.hall); galView?.setHalls(n.halls); },
     onWatch: (w) => watchGot(w),
     onFound(m) {
@@ -1079,7 +1184,7 @@ const myName = () => (g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.
 const ownWin = createOwnWindow({ box: $('meWin'), veil: $('meVeil'),
   inner: () => pictureFit.close(),
   onClose(keep) { $('meName').blur(); if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); } fitName(); },
-  tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill' }) });
+  tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill', tale: crew.news.length ? CAST[crew.news[0]].name : null, power: g.mode === 'chill' && g.P(ME)?.pts ? myPower().total : null }) });
 const meOpen = () => ownWin.isOpen;
 function openProfile() {
   closeRing(); setMode(null); overview.close();
@@ -1150,7 +1255,7 @@ window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => take
 $('mePlayer').addEventListener('click', () => { closeProfile(); peopleView.open('you'); });
 $('netPlayer').addEventListener('click', () => peopleView.open('you'));
 $('meWing').addEventListener('click', () => { wingToggle(true); });
-for (const [id, run] of Object.entries({ meWings: () => wingToggle(true), meLoot: () => hangarView.open(looks), meLooks: () => hangarView.open(looks), meInside: () => goInside(), meFriends: () => peopleView.open('friends'),
+for (const [id, run] of Object.entries({ meProfile: () => profile.open(), meWings: () => wingToggle(true), meLoot: () => depot.open(), meCrew: () => crew.open(), meLooks: () => hangarView.open(looks), meInside: () => goInside(), meFriends: () => peopleView.open('friends'),
   meMail: () => peopleView.open('mail'), meBlocked: () => peopleView.open('blocked'), meFull: () => $('cam-full').click(), meMenu: () => $('cam-help').click() })) $(id).addEventListener('click', () => { closeProfile(); run(); });
 $('meCommander').addEventListener('click', () => { closeProfile(); hangarView.open(looks, 'commander'); });
 $('cam-inside').addEventListener('click', () => { if (performance.now() - insideAt > 350) goInside(); });
@@ -1240,10 +1345,10 @@ $('again').addEventListener('click', () => {
 // opening scene") ----------
 // The first time you pick Chill on this device; the guide's Replay plays it again. With the galaxy (?galaxy, the
 // chill link) it starts on the galaxy map, without it (offline Chill) only the beats in your system play.
-let opening = null, repairVoice = null, galOpenFn = null, galCloseFn = null, galShowFn = null;
+let opening = null, galOpenFn = null, galCloseFn = null, galShowFn = null;
 const repair = createRepairView({ game: () => g, me: () => ME, view: () => view, running: () => running && $('start').hidden, gal: () => galView, here: () => (net?.gal ? net.sys : galHere), door: insideDoor,
   building: () => ({ on: mode === 'build', open: !$('bring').hidden, kind: skills.buildKind }), openRoom: (room) => goInside(room), openGal: () => galShowFn?.(), closeGal: () => { if (galView?.isOpen) galCloseFn?.(); }, focusHome: () => focusHome(),
-  voice: () => (repairVoice ??= createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock })), onChange: () => { hud.place(); updateSide(); updateSkills(); }, leave: PRACTICE ? () => location.replace(practiceUrl(false)) : null });
+  voice: theVoice, onChange: () => { hud.place(); updateSide(); updateSkills(); }, leave: PRACTICE ? () => location.replace(practiceUrl(false)) : null });
 function openingOf() {
   if (opening) return opening;
   // the cast's real voices (docs/voices.md); ?voice=0 or the promo's held clock: silent
@@ -1295,6 +1400,8 @@ checkFresh().then((f) => { for (const b of [freshButton(f, $('verMark'), { where
 // Chill is the galaxy (docs/lms/galaxy.md): Play goes into it from the start screen, the shared link (?chill, ?galaxy)
 // straight. The galaxy view over the game; offline its Jump starts that system here.
 if (q.has('hall')) hallOpen();
+if (q.has('profile')) profile.open(q.get('profile') || undefined);
+if (q.has('depot')) depot.open(q.get('depot') || undefined);
 if (q.has('hangar')) hangarView.open(looks, q.get('hangar') || undefined);
 function makeGalaxy() {
   if (galaxy) return;
@@ -1339,14 +1446,14 @@ function makeGalaxy() {
       const r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 3000); return; } closeGal(); hint(txt('Jumping to {place}…', { place: numbered(s) }), 3000); return; }
     const me = g.P(ME); let bring = null; if (broken(me)) { const r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 3000); return; } bring = r.carry; }   // the start's jump: what is yours comes along, offline too
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); if (bring) g.seat(ME, me.name, bring); running = true; updateTop(); updateSkills();
-    hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.aerie != null ? txt('{name}\'s Aerie, the Merc dock', { name: TEAMS[s.aerie]?.name ?? txt('a team') }) : s.zone === 'core' ? txt('in the core') : s.zone === 'inner' ? txt('a battle zone') : s.zone === 'wild' ? txt('{name}\'s wilds', { name: TEAMS[s.arm]?.name ?? txt('a team') }) : txt('{name} island', { name: TEAMS[s.arm]?.name ?? '?' })}`); arrived(); };
+    hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.fair != null ? fairAbout(s) : s.aerie != null ? txt('{name}\'s Aerie, the Merc dock', { name: TEAMS[s.aerie]?.name ?? txt('a team') }) : s.zone === 'core' ? txt('in the core') : s.zone === 'inner' ? txt('a battle zone') : s.zone === 'wild' ? txt('{name}\'s wilds', { name: TEAMS[s.arm]?.name ?? txt('a team') }) : txt('{name} island', { name: TEAMS[s.arm]?.name ?? '?' })}`); arrived(); };
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(txt('The server plays galaxy {seed}, this page shows {seed2}', { seed: n.gal.seed, seed2: galaxy.seed }), 4000);
     galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galView.setHalls(n.halls); galHere = n.sys;
     if (galView.isOpen && !opening?.isOn) closeGal();   // the opening scene closes it itself
     if (dockNext) setTimeout(dockHere, 200);   // the Mercs page's hot link: arrived in your Aerie
-    const s = galaxy.systems[n.sys]; if (s) hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.aerie != null ? txt('the Aerie, the Merc dock') : s.zone === 'core' ? txt('in the core') : ZONES.find((z) => z.id === s.zone)?.name ?? s.zone}`, 3000);
+    const s = galaxy.systems[n.sys]; if (s) hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.fair != null ? fairAbout(s) : s.aerie != null ? txt('the Aerie, the Merc dock') : s.zone === 'core' ? txt('in the core') : ZONES.find((z) => z.id === s.zone)?.name ?? s.zone}`, 3000);
     arrived();
   };
   // the connection, quietly (Phex: a pill "Can't reach the server" every 2 s "needs a better solution"): while it
@@ -1452,7 +1559,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { profile, pointsView, raceHost, arenaHost, standHost, marketHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
@@ -1467,6 +1574,7 @@ if (TEST) {
     get ME() { return ME; },
     set running(v) { running = v; },
     refresh() { updateSide(); updateSkills(); updateTop(); updateAsks(); },
+    get behindStill() { return behind.still; },
     boostFleets,
     newGame,
     get game() { return g; },

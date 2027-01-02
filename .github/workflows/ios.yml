@@ -1,0 +1,191 @@
+# Builds the iPad app (ios/, docs/ipad-app.md) on one of GitHub's Macs, tries it in an iPad simulator and puts it where an iPad can get it:
+#   main     -> release "ipad": pointella-ipad.ipa (not signed: AltStore signs it with the Apple ID of whoever installs it), packs.json, the
+#               signed list of what the app shows, and web-home.*, the app's own page, signed too
+#   main, when nothing of the app's own code changed (ios/tools/home.mjs native) -> only the list and the page, in a minute, no Mac:
+#               every iPad takes them by itself
+#   branches -> pre-release "preview-ipad-<branch>" with the same and pictures of the simulator
+# The games themselves are the signed sets of the Android apps (android-overlay.yml): nothing of them is built here.
+name: iPad app
+
+on:
+  push:
+    branches-ignore: [live]
+    paths:
+      - 'ios/**'
+      - 'games/ipad.html'
+      - 'thumbs/ipad/**'
+      - 'ui/brand.css'
+      - 'ui/icons.js'
+      - 'android/tools/check-web.mjs'
+      - 'android/tools/web-set.mjs'
+      - 'android/tools/sign-sets.mjs'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: 'Which Mac: xcode-27 has the newest iPadOS, when there is one free'
+        default: macos-26-intel
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  what:
+    name: A new app, or only its page
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.look.outputs.app }}
+    steps:
+      - name: Check out (SHA-256 repo)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          git config remote.origin.promisor true; git config remote.origin.partialclonefilter blob:none
+          git sparse-checkout set --no-cone '/ios/' '/games/**/*.js' '/games/ipad.html' '/src/**/*.js' '/ui/' '/thumbs/ipad/' '/media/fonts/' '/android/tools/' '/android/shell/src/main/java/' '/test-errors.js'
+          for n in 1 2 3; do timeout 300 git fetch -q --depth=1 --filter=blob:none origin "$GITHUB_SHA" && break; [ "$n" = 3 ] && exit 1; echo "fetch $n failed or hung"; done
+          git checkout -q FETCH_HEAD
+
+      - name: Is the app's own code still the released one?
+        id: look
+        env:
+          ASKED: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          curl -sSL --retry 3 -o out.json "https://github.com/${GITHUB_REPOSITORY}/releases/download/ipad/packs.json" || true
+          NOW=$(node ios/tools/home.mjs native); OUT=$(node -p 'try { const l = JSON.parse(require("fs").readFileSync("out.json")); `${l.native} ${l.core}` } catch { "none 0" }')
+          echo "here $NOW, released $OUT"
+          if [ "$ASKED" != true ] && [ "$NOW" = "${OUT% *}" ]; then echo "app=false" >> "$GITHUB_OUTPUT"; echo "CORE=${OUT#* }" >> "$GITHUB_ENV"; else echo "app=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: The page and the list
+        env:
+          WEB_SIGN_KEY: ${{ secrets.WEB_SIGN_KEY }}
+        run: |
+          node ios/tools/home.mjs set "$RUNNER_TEMP/page" $((1000 + GITHUB_RUN_NUMBER))
+          node ios/tools/home.mjs list packs.json $((1000 + GITHUB_RUN_NUMBER)) ${CORE:-$((1000 + GITHUB_RUN_NUMBER))}
+          node android/tools/sign-sets.mjs "$RUNNER_TEMP/page/web-home.json" packs.json
+
+      - name: Publish them (the app stays as it is)
+        if: github.ref == 'refs/heads/main' && steps.look.outputs.app == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f packs.json.sig ]
+          gh release upload ipad "$RUNNER_TEMP/page/web-home.bin" --clobber   # a list is never out before what it names
+          gh release upload ipad "$RUNNER_TEMP"/page/web-home.json* packs.json packs.json.sig --clobber
+
+  build:
+    needs: what
+    if: needs.what.outputs.app == 'true'
+    # GitHub has too few of its newer Macs (a job there is thrown away after 15 minutes in the queue, 2027-01-01); an Intel one comes at once
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}
+    timeout-minutes: 120
+    steps:
+      # The repo uses SHA-256 object ids, which actions/checkout can't fetch yet, so check out by hand.
+      - name: Check out (SHA-256 repo)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          git config remote.origin.promisor true; git config remote.origin.partialclonefilter blob:none
+          git sparse-checkout set --no-cone '/ios/' '/games/**/*.js' '/games/ipad.html' '/src/**/*.js' '/ui/' '/thumbs/ipad/' '/media/fonts/' '/android/tools/' '/android/shell/src/main/java/' '/test-errors.js'
+          timeout() { perl -e 'alarm shift; exec @ARGV' "$@"; } # a Mac has none
+          for n in 1 2 3; do timeout 300 git fetch -q --depth=1 --filter=blob:none origin "$GITHUB_SHA" && break; [ "$n" = 3 ] && exit 1; echo "fetch $n failed or hung"; done
+          git checkout -q FETCH_HEAD
+
+      - name: The app's own page, the packs for the tests
+        run: |
+          echo "BUILD=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          node ios/tools/home.mjs ios/build/home $((1000 + GITHUB_RUN_NUMBER))
+          node android/tools/check-web.mjs ios/build/home games/ipad.html
+          node ios/tools/test-packs.mjs ios/build/test-packs
+
+      - name: An iPad simulator
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E '^--|iPad' || true
+          ID=$(xcrun simctl list devices available -j | node -e '
+            const all = Object.entries(JSON.parse(require("fs").readFileSync(0)).devices).filter(([r]) => /iOS/.test(r)).flatMap(([r, d]) => d.map((x) => ({ ...x, r }))).filter((d) => /iPad Pro 13/.test(d.name));
+            all.sort((a, b) => b.r.localeCompare(a.r, "en", { numeric: true })); if (all[0]) console.log(all[0].udid);')
+          [ -n "$ID" ] || { echo "no 13-inch iPad Pro in this image"; exit 1; }
+          echo "SIM=$ID" >> "$GITHUB_ENV"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1
+
+      - name: Tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project ios/Pointella.xcodeproj -scheme Pointella -destination "id=$SIM" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO > "$RUNNER_TEMP/test.log" 2>&1 \
+            || { grep -E 'error:|failed|XCTAssert|Fatal' "$RUNNER_TEMP/test.log" | sort -u | head -60; tail -30 "$RUNNER_TEMP/test.log"; exit 1; }
+          grep -E "Test Case.*(passed|failed)|Executed|warning: .*ios/Pointella" "$RUNNER_TEMP/test.log" | sort -u
+
+      # The real thing: the app gets every pack as it is released, checks its signature, opens it, and its page says that it runs. On a branch
+      # the packs are those of the branch, when its Android build made some for this very commit.
+      - name: Every pack in the simulator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir shots; APP=com.phex.pointella.ipad; FROM=""
+          for n in $(seq 1 60); do
+            AT=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android-overlay.yml/runs?head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0].status // "none"' || echo unknown)
+            case "$AT" in none|completed) break;; esac; [ $((n % 10)) = 1 ] && echo "the Android build: $AT"; sleep 20
+          done
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            TAG="preview-$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-')"
+            OF=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .target_commitish 2>/dev/null) || OF=""
+            case "$([ -z "$OF" ] || gh api "repos/$GITHUB_REPOSITORY/compare/$OF...$GITHUB_SHA" --jq .status)" in ahead|identical) FROM="-from $TAG";; esac   # of this commit or one before it: not each push builds the Android apps
+          fi
+          echo "packs from: ${FROM:-the releases}"
+          xcrun simctl install "$SIM" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/Pointella.app"
+          xcrun simctl launch "$SIM" $APP; sleep 12; xcrun simctl io "$SIM" screenshot shots/home.png; xcrun simctl terminate "$SIM" $APP
+          DATA="$(xcrun simctl get_app_container "$SIM" $APP data)/Library/Application Support/Pointella/packs"; BAD=""
+          for WHAT in $(node -p 'JSON.parse(require("fs").readFileSync("ios/packs.json")).packs.flatMap((p) => p.items ? [p.items[0], p.items.at(-1)].map((i) => `${p.id}/${i.id}`) : [p.id]).join(" ")'); do
+            ID="${WHAT%/*}"; ITEM=""; [ "$ID" = "$WHAT" ] || ITEM="-item ${WHAT#*/}"
+            [ ! -f "$DATA/$ID/state.json" ] || sed -i '' 's/"ok":true/"ok":false/' "$DATA/$ID/state.json"   # the second one of a pack has to say it too
+            xcrun simctl launch --stderr="$RUNNER_TEMP/app.txt" "$SIM" $APP -pack "$ID" $ITEM $FROM > /dev/null
+            for n in $(seq 1 50); do grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null && break; sleep 3; done
+            [ "$ID" = films ] && sleep 30   # its models come first
+            sleep 12; xcrun simctl io "$SIM" screenshot "shots/$(echo "$WHAT" | tr / -).png" 2> /dev/null
+            if grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null; then echo "ok   $WHAT"; else echo "FAIL $WHAT $(cat "$DATA/$ID/state.json" 2>/dev/null)"; BAD="$BAD $WHAT"
+              grep "PACK FAILED" "$RUNNER_TEMP/app.txt" || tail -5 "$RUNNER_TEMP/app.txt" || true; fi
+            xcrun simctl terminate "$SIM" $APP || true
+          done
+          xcrun simctl launch "$SIM" $APP; sleep 12; xcrun simctl io "$SIM" screenshot shots/home-full.png
+          xcrun simctl shutdown "$SIM" || true   # it slowed the next step down to 37 minutes
+          [ -z "$BAD" ] || { echo "did not start:$BAD"; exit 1; }
+
+      - name: The app file (AltStore signs it)
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/Pointella.xcodeproj -scheme Pointella -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E 'error:' "$RUNNER_TEMP/build.log" | sort -u; exit 1; }
+          mkdir Payload; cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Pointella.app" Payload/
+          zip -qry pointella-ipad.ipa Payload; ls -l pointella-ipad.ipa; file Payload/Pointella.app/Pointella; /usr/bin/plutil -p Payload/Pointella.app/Info.plist | grep -E 'Version|Identifier'
+          [ "$(stat -f %z pointella-ipad.ipa)" -lt 20000000 ]   # the games are not in it
+
+      - name: The page and the list, signed
+        env:
+          WEB_SIGN_KEY: ${{ secrets.WEB_SIGN_KEY }}
+        run: node ios/tools/home.mjs set web-home "$BUILD" && node ios/tools/home.mjs list packs.json "$BUILD" && node android/tools/sign-sets.mjs web-home/web-home.json packs.json
+
+      - name: Publish for download
+        if: always() && env.SIM != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OK: ${{ job.status }}
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            [ "$OK" = success ] || exit 0
+            gh release delete ipad --cleanup-tag --yes || true
+            gh release create ipad pointella-ipad.ipa packs.json $(ls packs.json.sig web-home/*) --latest=false --target "$GITHUB_SHA" --title "Pointella for iPad" \
+              --notes "Built from ${GITHUB_SHA::7}, build ${BUILD}. One app that holds our games, films and tools. Open pointella-ipad.ipa in AltStore on the iPad; how: docs/ipad-app.md."
+          else
+            TAG="preview-ipad-$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-')"
+            gh release delete "$TAG" --cleanup-tag --yes || true
+            gh release create "$TAG" $(ls pointella-ipad.ipa packs.json packs.json.sig web-home/* shots/*.png "$RUNNER_TEMP"/*.log 2>/dev/null) --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Pointella for iPad (preview from ${GITHUB_REF_NAME})" --notes "Built from ${GITHUB_SHA::7}, build ${BUILD}: ${OK}."
+          fi

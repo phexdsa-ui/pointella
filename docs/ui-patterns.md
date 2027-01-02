@@ -223,6 +223,14 @@ our apps (full screen already) or where the browser has none. Where it sits (**c
 
 `tests/check-lists.mjs` fails on a page in `games/` without a key, `tests/test-fullscreen.html` taps each one.
 
+### 10. Nothing to select
+
+A long press on an iPad marks words, pictures and whole rooms blue, with two handles (Phex's photo from inside the mothership, 2027-01-01).
+So the body of every page in `games/` has `-webkit-user-select: none; user-select: none; -webkit-touch-callout: none`: a viewer page from
+`ui/viewer.css`, others in their own style, **with** the `-webkit-` form, the only one an iPad knows. A page over the game in a frame needs its
+own, the game's does not reach into it. Fields, codes and what other people wrote say `text` again. Pages that are for reading or copying are
+listed in `tests/check-lists.mjs`, which fails on any other page without it.
+
 ## Placing a new HUD part
 
 1. Put its element in `games/lms.html`, inside `#hud` if it can sit in the
@@ -237,6 +245,16 @@ our apps (full screen already) or where the browser has none. Where it sits (**c
    sizes and five states: no overlap, on screen, big enough to tap. An
    allowed overlap goes in `LAP`; a part that may lie over the rest in `OVER`.
 5. Look at it: `tests/hud-shots.mjs` writes pictures of every size and state.
+
+## A view over the whole map
+
+Phex, 2026-12-31: "why is the game even drawn when we are in a practically full screen menu?" and "there will be more (nearly) fullscreen
+views who shall work that way". So while a view covers the map, or nearly, the map is not drawn: its last picture stays and the match goes on.
+
+- A new full screen view gets a line in `COVERS` in `games/lms/covers.js`; `tests/check-lists.mjs` fails until it stands in one of the lists there.
+- A window that fills the screen only on a phone goes in `NEARLY`: it counts while it fills three quarters of the screen (choice).
+- It opens and closes by `hidden`. What it needs every frame it draws in its own loop.
+- The Overview and the chat are drawers at the side: the map beside them goes on.
 
 ## Behaviour that repeats
 

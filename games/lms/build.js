@@ -157,6 +157,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
     },
     // why a kind can't go at x, y (null: it can); a drill also says its deposit
     spot(pid, kind, x, y) {
+      if (g.fair != null) return { why: txt('nobody builds at a fair') };
       const p = g.P(pid), K = STRUCT[kind];
       if (!K) return { why: txt('no such structure') };
       if (K.one && g.structs.some((s) => s.team === p.team && s.kind === kind)) return { why: txt('your team has its {name}', { name: lower(K.name) }) };

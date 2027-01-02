@@ -10,7 +10,7 @@ plugins {
 val games = mapOf("brawl" to "Pointella Brawl", "race" to "Pointella Racer", "relic" to "Relic Dealer",
     // the tools
     "ship" to "Ship Designer", "character" to "Character Designer", "galaxy" to "Galaxy Designer", "system" to "System Designer",
-    "interior" to "Interior Designer", "scene" to "Scene Editor", "face" to "Face Tool", "lips" to "Lip Tool")
+    "interior" to "Interior Designer", "scene" to "Scene Editor", "face" to "Face Tool", "lips" to "Lip Tool", "films" to "Pointella Films")
 val plays = setOf("brawl", "race", "relic") // the games; a tool also saves files and uses what was copied (ToolActivity)
 val tools = rootProject.file("tools")
 

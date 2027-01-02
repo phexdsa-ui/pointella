@@ -24,6 +24,7 @@ Letters for the sector, then two digits. The letters and the way of counting are
 | A team's wilds | `MW01` to `MW10` |
 | A battle zone, between two teams | `MR`, `RA`, `AL`, `LM`, each 01 to 25 |
 | The core | `C01` to `C39`; the Heart is `C00` |
+| A [fair](fairs.md) | `FA`, `FR`, `FM`, `FS` (Arena, Racing, Market, Stadium), each 00 to 07; 00 is its station |
 | Wing halls | `MH01` to `MH15` by rank; your Wing's own hall is `MH00` |
 
 Low numbers are near: counted by lanes from the team's home (a battle zone: from the first team's home), in the core from

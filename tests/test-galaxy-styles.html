@@ -33,7 +33,7 @@ section('what lies in the void');
 
 section('the sectors of the tactical map');
 for (const seed of [1, 2, 5]) {
-  const gal = buildGalaxy(seed), M = T.wholeMap(gal, none), live = gal.systems.filter((o) => o.own == null), wrong = live.filter((o) => M.sectors[T.sectorAt(M, [o.x, o.y])]?.id !== G.regionOf(o)); check(`galaxy ${seed}: 13 sectors, every system in its own region's`, M.sectors.length === 13 && wrong.length === 0, `${wrong.length} wrong`);
+  const gal = buildGalaxy(seed), M = T.wholeMap(gal, none), live = gal.systems.filter((o) => o.own == null), wrong = live.filter((o) => M.sectors[T.sectorAt(M, [o.x, o.y])]?.id !== G.regionOf(o)); check(`galaxy ${seed}: 17 sectors, every system in its own region's`, M.sectors.length === 17 && wrong.length === 0, `${wrong.length} wrong`);
   const bad = G.REGIONS.filter(({ id }) => { const A = T.areaMap(gal, none, id), ids = A.sectors.flatMap((o) => o.ids); return new Set(ids).size !== ids.length || ids.length !== live.filter((o) => G.regionOf(o) === id).length || A.sectors.some((o, i) => o.code !== 'ABCDEFG'[i] || !o.ids.length || T.sectorAt(A, o.at) !== i); }); check(`galaxy ${seed}: from near every system counts once, no sector is empty, every letter stands in its own`, bad.length === 0, bad.map((r) => r.id).join());
 }
 { const A = T.areaMap(base, none, 'island0'), L = T.plotLines(A, base, 0.003), S = A.sectors.flatMap((o) => o.ids); check('every system has its own ground in its sector', S.every((id) => T.plotAt(A, base, [base.systems[id].x, base.systems[id].y]) === id));

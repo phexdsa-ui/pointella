@@ -109,6 +109,8 @@ steps 3 and 4 still hold:
   and an own-hall system a team (`gal.owns[team]`, `s.own`, one lane to the
   Aerie): 508 systems, ids 444 on, so the 444 before keep theirs. Calm, found
   from the start, yellow suns with one big planet (**choice**).
+- **The four fairs** (`LAYOUT` 7, [fairs.md](fairs.md)): eight systems each
+  behind the battle zones, 540 systems, ids 508 on. Only the free ferry goes there.
 - **What the vault breaks** at threat 10 (**Phex**, card: "Core + all 4
   battle zones", plus the wilds): everything built in the core, the four
   battle zones and the four wilds, 180 systems. The islands are never
@@ -241,7 +243,7 @@ map has the [Galaxy designer's](../galaxy-designer.md) two looks ([picture](../m
 ## The tactical map
 
 Phex, 2026-12-28, on the Galaxy designer's [tactical map](../galaxy-designer.md): "and in game this is the default galaxy map but the grid also can be
-switched off". So the galaxy map is that map: each of the 13 regions a sector with a border of light in its team's colour (a battle zone goes from one
+switched off". So the galaxy map is that map: each of the 17 regions a sector with a border of light in its team's colour (a battle zone goes from one
 team's to the other's), its letter, how many systems it has, a dot for each special place your team has found, and a fine border round every system.
 
 - **Grid** beside the galaxy's other buttons takes away one thing a tap: sectors and every system's border ("Grid", as it starts), sectors only

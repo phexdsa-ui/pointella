@@ -35,7 +35,7 @@ const near = (x, goal, k) => x + (goal - x) * k;
 export function createBody(c, { size = 1 } = {}) {
   const A = c.actor, M = createMotion('guard'), v = new THREE.Vector3();
   const feet = { L: { hold: null, go: null }, R: { hold: null, go: null } }; // hold: where it stands in the world; go: a step on its way
-  let seq = -1, was = null, stood = 0, low = 0, tuck = 0, plant = 1, idle = 0, guard = null, dead = 1, posed = null;
+  let seq = '', was = null, stood = 0, low = 0, tuck = 0, plant = 1, idle = 0, guard = null, dead = 1, posed = null;
   const b = {
     c, size, hit: null, motion: M, steps: 0, fist: 1,
     pos: { x: 0, y: 0, z: 0, face: 0 },
@@ -54,10 +54,10 @@ export function createBody(c, { size = 1 } = {}) {
     pose(name, part, fist = 1) { posed = { at: clip(name).secs * part }; b.fist = fist; M.go(name, { from: 0, speed: 1.2, stiff: 9 }); },
     // at ease in the dressing room (room.js), turned by yaw
     stand(dt, yaw) { if (M.name !== 'idle') { M.go('idle', { stiff: 12 }); posed = null; } Object.assign(b.pos, { x: 0, y: 0, z: 0, face: yaw }); const p = M.step(dt); place(); A.apply(p, { fist: 0.25 }); place(); },
-    reset() { posed = null; b.fist = 1; seq = -1; feet.L.hold = feet.R.hold = null; },
-    update(f, other, dt, at) {
+    reset() { posed = null; b.fist = 1; seq = ''; feet.L.hold = feet.R.hold = null; },
+    update(f, other, dt, at) { // which act it is: online another one can take the same number (net.js)
       Object.assign(b.pos, at);
-      if (posed) { if (M.t >= posed.at) M.speed(0); } else { if (f.seq !== seq) { seq = f.seq; change(f); } runs(f); }
+      if (posed) { if (M.t >= posed.at) M.speed(0); } else { const now = `${f.seq}${f.act}${f.move}${f.react}`; if (now !== seq) { seq = now; change(f, Math.max(0, f.at - 3)); } runs(f); }
       const pose = M.step(at.still ? 0 : dt), L = f.act === 'strike' ? LOOKS[f.move] : null, k = at.still ? 0 : 1 - Math.exp(-dt * 16);
       // ducking and drawing up the legs in the air: the feet move against the hips
       const crouched = f.act === 'duck' || (f.act === 'block' && f.low) || (f.act === 'strike' && MOVES[f.move].duck) ? 1 : f.act === 'jump' && f.y === 0 ? 0.55 : f.act === 'stand' && b.pos.y === 0 && was === 'jump' && f.at < 6 ? 0.5 : 0;
@@ -96,9 +96,10 @@ export function createBody(c, { size = 1 } = {}) {
   };
   function place() { c.place.position.set(b.pos.x, b.pos.y - A.floor * size, b.pos.z); c.place.rotation.y = b.pos.face; c.place.scale.setScalar(size); c.place.updateMatrixWorld(true); }
   // another act: which clip, from where
-  function change(f) {
+  // late: ticks it has been under way already (online the other one's moves are heard a moment later)
+  function change(f, late = 0) {
     const s = f.act; guard = null; b.aim = null; dead = 1;
-    if (s === 'strike') { const L = LOOKS[f.move], m = MOVES[f.move]; M.go(L.clip, { from: L.from, span: L.span, meet: [L.at, m.hit / TPS], stiff: m.hit < 9 ? 30 : 22 }); }
+    if (s === 'strike') { const L = LOOKS[f.move], m = MOVES[f.move], u = Math.min(0.8, late / m.hit); M.go(L.clip, { from: L.from + (L.at - L.from) * u, span: late ? 0 : L.span, meet: [L.at, m.hit * (1 - u) / TPS], stiff: m.hit < 9 || late ? 30 : 22 }); }
     else if (s === 'hurt') M.go(f.react === 'body' ? 'hitBody' : 'hitHead', { amp: f.react === 'body' ? 1.8 : 2.4, speed: 0.75, stiff: 34 });
     else if (s === 'air') { if (f.react === 'up') M.go('uppercut', { from: 0.12, speed: 1, stiff: 30 }); else M.go('fly', { from: f.react === 'juggle' ? 0.1 : 0.06, speed: f.react === 'legs' ? 1 : 0.55, stiff: 22 }); }
     else if (s === 'held') M.go('fly', { from: 0.08, speed: 0.12, stiff: 20 });

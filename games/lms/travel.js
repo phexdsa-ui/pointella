@@ -7,6 +7,7 @@
 //   jumpCost(gal, from, to, explore)  the energy a jump costs, null: no such lane
 //                               g.giveWing(pid, n): n ore out of your bank into your Wing bank (the server keeps it)
 //   teleportOf(gal, from, to)   the Aerie's teleporter goes there: your Aerie to your Wing halls and back, free
+//   ferryOf(gal, from, to)      the ferry goes there: any Aerie to any fair and back, and from fair to fair, free
 //   carryOf(p, T, g)            what a person takes along: their own bank, their treasures, their ship's points (levels.js), ships on their way home, their mercs (g.merc)
 //   systemRecord(g)             a sleeping system's changes from its fresh state from its seed
 //   wakeSystem(g, rec)          a fresh game from the seed, back to how it was put to sleep
@@ -19,6 +20,7 @@
 // "exploration phase". meaning players can teleport anywhere as they like for free"): explore lets a
 // jump go to any system and costs nothing. The server says which in every start message.
 
+import { addDeed, cleanPoints, cleanDeeds, cleanShow } from './points.js';
 import { wakeMarks } from './marks.js';
 import { XP_MAX } from './levels.js';
 import { FIX, STEP, broken } from './repair.js';
@@ -37,9 +39,16 @@ export const teleportOf = (gal, from, to) => {
   return !!a && !!b && ((a.aerie != null && hall(b) && b.arm === a.aerie) || (b.aerie != null && hall(a) && a.arm === b.aerie));
 };
 
+// the ferry to the fairs (docs/lms/fairs.md; choice: free, so all four are as near for every team). No way past a wall or into another
+// team's island: it lands only at a fair or at an Aerie, and another team's Aerie is shut as ever (walls.js border)
+export const ferryOf = (gal, from, to) => {
+  const a = gal?.systems[from], b = gal?.systems[to], port = (s) => s.fair != null || s.aerie != null;
+  return !!a && !!b && from !== to && port(a) && port(b) && (a.fair != null || b.fair != null);
+};
+
 export const jumpCost = (gal, from, to, explore = false) => {
   if (!gal?.systems[from] || !gal.systems[to] || from === to) return null;
-  if (explore || teleportOf(gal, from, to)) return 0;
+  if (explore || teleportOf(gal, from, to) || ferryOf(gal, from, to)) return 0;
   if (!gal.near[from].includes(to)) return null;
   const a = gal.systems[from], b = gal.systems[to];
   return Math.round(JUMP.base + JUMP.perUnit * Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)));
@@ -50,6 +59,7 @@ const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
 const onTheWay = (p, k, g) => { const s = g?.fix?.starter(p.id); return s && !s.built ? FIX.array[k] ?? 0 : 0; };
 // T: the clock of the system they leave (ships lost in a battle zone take the time they still need along, war.js)
 export const carryOf = (p, T = 0, g = null) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor((p[k] ?? 0) + onTheWay(p, k, g))])), ...(p.fix != null && { fix: p.fix }), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) }, xp: p.xp ?? 0,
+  ...(p.pts && { pts: { ...p.pts }, deeds: { ...p.deeds }, show: [...p.show] }),
   ...(p.comeback?.length && { comeback: p.comeback.map(([n, at]) => [n, Math.max(0, at - T)]) }),
   ...(g?.merc?.crews[p.id]?.length && { mercs: g.merc.carry(p.id) }) });
 
@@ -65,7 +75,8 @@ export function cleanCarry(c) {
   const mercs = Array.isArray(c.mercs) ? c.mercs.filter((q) => q && typeof q === 'object' && RANK_IDS.includes(q.rank) && n(q.left) > 0).slice(0, MERC.crews).map((q) => ({
     name: typeof q.name === 'string' && q.name.trim() ? q.name.trim().slice(0, 24) : 'Merc', rank: q.rank, look: MERC_LOOKS.includes(q.look) ? q.look : 'clockwork',
     left: Math.min(n(q.left), 8 * 3600), paid: q.paid ? 1 : 0, rest: Math.min(n(q.rest), MERC.breakS) })) : [];
-  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, xp: Math.min(n(c.xp), XP_MAX), ...(c.fix != null && { fix: Math.min(n(c.fix), STEP.done) }), ...(comeback.length && { comeback }), ...(mercs.length && { mercs }) };
+  const deeds = cleanDeeds(c.deeds);
+  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, xp: Math.min(n(c.xp), XP_MAX), pts: cleanPoints(c.pts), deeds, show: cleanShow(c.show, deeds), ...(c.fix != null && { fix: Math.min(n(c.fix), STEP.done) }), ...(comeback.length && { comeback }), ...(mercs.length && { mercs }) };
 }
 
 export function installJump(g, gal, here, explore = false) {
@@ -77,7 +88,7 @@ export function installJump(g, gal, here, explore = false) {
     const lane = jumpCost(gal, here, to, explore), cost = lane !== null && p.fix === STEP.jump ? 0 : lane;   // the first jump costs nothing (repair.js)
     if (cost === null) return { ok: false, why: to === here ? txt('you are there') : txt('no lane from here to there') };
     if ((p.energy ?? 0) < cost) return { ok: false, why: txt('the jump needs {cost} energy (you have {energy})', { cost, energy: Math.floor(p.energy ?? 0) }) };
-    p.energy -= cost; g.fix?.jumps(p);
+    p.energy -= cost; g.fix?.jumps(p); addDeed(p, 'traveller', 1);
     const carry = carryOf(p, g.T, g);
     g.unseat(pid);
     g.events.push({ T: g.T, type: 'jump', pid, team: p.team, to, x: p.x, y: p.y });
@@ -85,10 +96,12 @@ export function installJump(g, gal, here, explore = false) {
   };
   // a treasure analysed at a Wing hall (docs/lms/wings.md step 4b): the server's command when the bar is full, so every
   // copy of the game loses it at the same tick (not a phone's: cleanArgs refuses it)
-  g.spendTreasure = (pid, kind) => {
+  // coins: the Dot Coins that were in it (points.js COINS)
+  g.spendTreasure = (pid, kind, coins = 0) => {
     const p = g.P(pid);
     if (!p || p.away || !(p.found?.[kind] > 0)) return { ok: false, why: txt('No such treasure') };
     p.found[kind]--; p.treasures = Math.max(0, (p.treasures ?? 0) - 1);
+    addDeed(p, 'finder', 1); if (p.pts && coins > 0) p.pts.coins += Math.floor(coins);   // not by g.grant: that is a command of its own, and would count twice online
     return { ok: true };
   };
   // the Wing bank (docs/lms/wings.md step 3b): ore out of your own bank into your Wing's, which pays for the hall;

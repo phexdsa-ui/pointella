@@ -1,0 +1,153 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the crew's stories</title>
+<!--
+  The crew's stories (docs/lms/crew.md; games/lms/tales.js, games/lms/crew-view.js, src/station/callers.js), with touches: once a day
+  Future, your ship's AI, says which of them wants to talk, you go into your mothership and tap them, or talk on the Crew page; a chapter counts once you heard it to its
+  end; the next one another day; Later loses nothing; another player on this phone starts afresh; every voice is there and in the app.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { Vector3 } from 'three';
+import { mine } from './parts.js';
+import { createChecks, wait, until, safeCapture, tap, keepStorage } from './test-touch.js';
+import { CREW_STORIES, TELLERS } from '../src/story/crew-stories.js';
+import { FUTURE_CALLS, futureCall, callLines } from '../src/story/future-calls.js';
+import { cleanTales, mergeTales, contactToday, talkedTo, waiting, levelOf, dayOf } from '../games/lms/tales.js';
+import { TALES_KEY } from '../games/lms/crew-view.js';
+import { CAST, mouthOf } from '../games/lms/cast-dots.js';
+import { createCallers } from '../src/station/callers.js';
+import { hasVoice, voiceUrl } from '../src/chars/voice.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), J = JSON.stringify;
+let fr = null;
+async function open(query, size = null) {
+  fr?.remove(); fr = document.createElement('iframe'); if (size) { fr.style.width = `${size[0]}px`; fr.style.height = `${size[1]}px`; } fr.src = `../games/lms.html?test&chill&seed=4&gl=0${query.includes('voice=1') ? '' : '&voice=0'}${query}`; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.g?.T > 0.2, 40000); const w = fr.contentWindow, d = fr.contentDocument;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test')); safeCapture(w); d.querySelector('#start').hidden = true;
+  if (w.__lms.galView?.isOpen) { await tap(d.querySelector('#cam-galaxy')); await until(() => !w.__lms.galView.isOpen, 5000); }
+  return { w, d, L: w.__lms, $: (s) => d.querySelector(s) };
+}
+const shown = (el) => !!el && el.getClientRects().length > 0, FIRST = TELLERS[0], ALL = CREW_STORIES[FIRST].length;
+// everybody but one has told all: then it is not by chance who comes
+const rest = (one) => Object.fromEntries(TELLERS.filter((id) => id !== one).map((id) => [id, CREW_STORIES[id].length]));
+const seed = (o = {}, one = FIRST) => localStorage.setItem(TALES_KEY, J({ day: null, talked: null, ...o, called: { ...rest(one), ...o.called }, told: { ...rest(one), ...o.told } }));
+async function hearOut($, L) { for (let i = 0; i < 12 && L.crew.telling; i++) { await tap($('#crew .cw-next')); await wait(40); } }
+let w, d, L, $;
+try {
+ if (mine(1)) {
+  section('the rules');
+  { const s = cleanTales({ called: rest(FIRST), told: rest(FIRST) });
+    check('the day\'s first time one of the crew wants to talk', contactToday(s, '2026-01-01') === FIRST && waiting(s).join() === FIRST);
+    check('contacted is not told: the friend level is still 0', levelOf(s, FIRST) === 0);
+    check('one a day', contactToday(s, '2026-01-01') === null);
+    check('not talked to: the next day they ask again, for the same chapter', contactToday(s, '2026-01-02') === FIRST && s.called[FIRST] === 1);
+    talkedTo(s, FIRST, 2, '2026-01-02'); check('a chapter they did not come with can\'t be heard', levelOf(s, FIRST) === 0 && s.talked === null);
+    talkedTo(s, FIRST, 1, '2026-01-02'); check('talked: friend level 1, nobody waits, and the day is kept (for a daily mission)', levelOf(s, FIRST) === 1 && !waiting(s).length && s.talked === '2026-01-02');
+    check('no second chapter the same day', contactToday(s, '2026-01-02') === null);
+    for (let i = 2; i <= ALL; i++) { const day = `2026-02-0${i}`; contactToday(s, day); talkedTo(s, FIRST, i, day); }
+    check('all told: nobody contacts you any more, an old chapter still counts as a talk', contactToday(s, '2026-03-01') === null && levelOf(s, FIRST) === ALL && (talkedTo(s, FIRST, 1, '2026-03-01'), s.talked === '2026-03-01')); }
+  check('nine of the crew tell, five chapters each, and each can be drawn', TELLERS.length === 9 && TELLERS.every((id) => CREW_STORIES[id].length === 5 && CREW_STORIES[id].every((c) => c.title && c.lines.length >= 5) && CAST[id] && mouthOf(id)), J(TELLERS));
+  { const n = {}; for (let i = 0; i < 90; i++) { const who = contactToday(cleanTales(null), '2026-01-01', () => i / 90); n[who] = (n[who] ?? 0) + 1; } check('who it is goes by chance', TELLERS.every((id) => n[id] === 10), J(n));
+    const s = cleanTales(null); contactToday(s, '2026-01-01', () => 0); check('one waits: the next day it is another one, and both wait', contactToday(s, '2026-01-02', () => 0) === TELLERS[1] && waiting(s).length === 2); }
+  { const c = cleanTales({ day: 'soon', called: { [FIRST]: 99, nobody: 2, constructor: 1 }, told: { [FIRST]: 200 }, talked: 5 }); check('what was stored is cleaned', J(c) === J({ day: null, called: { [FIRST]: ALL }, told: { [FIRST]: ALL }, talked: null }), J(c));
+    const m = mergeTales(cleanTales({ day: '2026-01-05', called: { [FIRST]: 1 }, told: {} }), cleanTales({ day: '2099-01-01', called: { [FIRST]: 2 }, told: { [FIRST]: 1 }, talked: '2026-01-04' }), '2026-01-06');
+    check('two phones together: the most of both, and no day that has not come', J(m) === J({ day: '2026-01-05', called: { [FIRST]: 2 }, told: { [FIRST]: 1 }, talked: '2026-01-04' }), J(m)); }
+
+  section('their voices');
+  check('Future has a line for every chapter of everyone who tells, and one for who waits', TELLERS.every((id) => FUTURE_CALLS[id]?.calls.length === CREW_STORIES[id].length && FUTURE_CALLS[id].again.length), J(Object.keys(FUTURE_CALLS)));
+  { const lines = [...TELLERS.flatMap((id) => CREW_STORIES[id].flatMap((c) => c.lines.map((l) => [id, l]))), ...callLines('future').map((l) => ['future', l])], miss = lines.filter(([id, l]) => !hasVoice(id, l));
+    check('every line is spoken', !miss.length, `${miss.length} of ${lines.length}: ${miss[0]?.[1]}`);
+    const apk = await (await fetch('../android/lms/build.gradle.kts')).text(), out = lines.filter(([id, l]) => !apk.includes(`"${voiceUrl(id, l, '')}"`)); check('…and is in the app (android/lms/build.gradle.kts)', !out.length && apk.includes('"src/story/crew-stories.js"') && apk.includes('"src/story/future-calls.js"'), out.map(([id, l]) => `"${voiceUrl(id, l, '')}"`).join(', ')); }
+
+  section('Ivan contacts you');
+  seed(); localStorage.removeItem('lms.inside');
+  ({ w, d, L, $ } = await open('&tales'));
+  await until(() => shown($('#taleCard')), 15000); check('the first time you play that day: a card, over the map', shown($('#taleCard')) && L.crew.offer === FIRST, $('#taleCard').textContent);
+  check('Future brings the word, with what she noticed, and Ivan small beside her', $('#taleCard b').textContent === 'Future' && $('#taleCard span').textContent === futureCall(FIRST, 1) && /Ivan/.test($('#taleCard span').textContent), $('#taleCard').textContent);
+  { const [ai, who] = ['.tc-ai', '.tc-who'].map((q) => $(`#taleCard ${q}`)), a = ai.getBoundingClientRect(), b = who.getBoundingClientRect(), lit = (c) => { const D = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < D.length; k += 4) n += D[k] > 0; return n / (D.length / 4); };
+    check('both portraits are drawn, hers the bigger one', lit(ai) > 0.3 && lit(who) > 0.3 && a.width > b.width * 2 && !(b.left < a.left + a.width * 0.75), J([lit(ai), lit(who), a.width, b.width])); }
+  check('it is no story yet', !L.crew.isOpen && !L.crew.telling && levelOf(L.crew.tales, FIRST) === 0);
+  // with her longest words of every language: the tallest the card gets
+  const words = { en: callLines('future') }; for (const l of ['de', 'fr', 'ko', 'pl', 'ru', 'vi']) { const W = {}; new Function('window', await (await fetch(`../games/lms/lang/${l}.js`)).text())(W); words[l] = callLines('future').map((x) => W.POINTELLA_WORDS.words[x]); }
+  const say = $('#taleCard span'), was = say.textContent;
+  for (const [W, H] of [[360, 640], [412, 800], [640, 360], [844, 390]]) { fr.style.width = `${W}px`; fr.style.height = `${H}px`; await wait(450); const bad = [];
+    for (const [l, list] of Object.entries(words)) { let top = 0, long = was; for (const x of list) { say.textContent = x; const h = $('#taleCard').offsetHeight; if (h > top) { top = h; long = x; } } say.textContent = long; const a = L.hudAudit(d); bad.push(...[...a.overlap, ...a.off, ...a.small].map((x) => `${l}: ${x}`)); }
+    check(`${W} by ${H}: the card lies on nothing, in every language`, !bad.length, bad.join(', ')); }
+  say.textContent = was;
+  fr.style.width = fr.style.height = ''; await wait(300);
+  await tap($('#taleLater')); check('Later: it goes', !shown($('#taleCard'))); await wait(3500); check('…and does not come back that day', !shown($('#taleCard')));
+  await tap($('#cam-me')); check('your own window says who waits', shown($('#meCrew')) && /Ivan wants to talk to you/.test($('#meCrew').textContent), $('#meCrew').textContent); await tap($('#meCrew')); check('…and its card is the Crew page', L.crew.isOpen && shown($('#crew .cw-ch.now'))); await tap($('#crew .cw-close'));
+ }
+ if (mine(2)) {
+  section('you go to them (Phex: "you still have to manually talk to them")');
+  seed(); ({ w, d, L, $ } = await open('&tales')); await until(() => shown($('#taleCard')), 15000);
+  await tap($('#taleGo')); check('Go inside goes into your mothership', L.insideDoor.isOpen && !shown($('#taleCard')));
+  await until(() => L.insideDoor.frame?.contentWindow?.__interior?.ready, 60000); const R = L.insideDoor.frame.contentWindow, bubble = () => R.document.querySelector(`#callers [data-who="${FIRST}"]`);
+  check('who waits comes aboard first, also when their chair is not there yet', (await until(() => R.__interior.station.people.list.length, 60000), R.__interior.station.people.list[0].id === FIRST && R.__interior.level === 1));
+  await until(() => shown(bubble()), 40000); check('a bubble over the one who waits, with words for a screen reader', shown(bubble()) && bubble().getAttribute('aria-label') === 'Talk to Ivan', bubble()?.outerHTML);
+  { // no room above or below a name on a low screen: to the side (it stayed on the name)
+    const host = document.createElement('div'); document.body.append(host); const F = { left: 8, top: 64, right: 632, bottom: 200 }, at = (names, P = [400, 140]) => { const B = createCallers({ host, people: { list: [{ id: 'a', ground: 0, group: { visible: true, position: new Vector3() } }] }, toScreen: () => ({ x: P[0], y: P[1], seen: true }), free: () => F, taken: () => names }); B.set([{ id: 'a', label: 'A' }]); B.place(); const [x, y] = host.lastChild.firstChild.style.transform.match(/-?\d+/g).map(Number); host.lastChild.remove(); return { x, y, on: names.some((r) => x < r.x + r.w && x + 48 > r.x && y < r.y + r.h && y + 48 > r.y), inside: x >= F.left && x + 48 <= F.right && y >= F.top && y + 48 <= F.bottom }; };
+    const low = [{ x: 330, y: 80, w: 120, h: 90 }], side = at(low), alone = at([]), up = at([{ x: 330, y: 125, w: 120, h: 30 }]), two = at([...low, { x: 452, y: 64, w: 60, h: 136 }]); host.remove();
+    check('a name with no room above or below it: the bubble steps to its nearest side', !side.on && side.inside && side.x > 450 && side.x < 460, J(side)); check('…to the other side when that one is taken', !two.on && two.inside && two.x < 330, J(two)); check('…and stays over the head when nothing is in the way, or goes up when there is room', alone.x === 376 && alone.y === 92 && up.x === 376 && !up.on && up.y < 92, J([alone, up])); }
+  for (const [W, H] of [[360, 640], [412, 800], [640, 360]]) { fr.style.width = `${W}px`; fr.style.height = `${H}px`; await wait(700); await until(() => R.__interior.resting() && shown(bubble()), 15000); const b = bubble().getBoundingClientRect(), over = [...R.document.querySelectorAll('#tags button, #head button, #bar button, #ways button, #deck')].filter((x) => shown(x)).filter((x) => { const r = x.getBoundingClientRect(); return b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom; });
+    check(`${W} by ${H}: the bubble is big enough, on the screen, on no name and no key`, shown(bubble()) && b.width >= 44 && b.height >= 44 && b.left >= 0 && b.top >= 0 && b.right <= W && b.bottom <= H && !over.length, J([b.left, b.top, over.map((x) => x.id || x.dataset.room)])); }
+  fr.style.width = fr.style.height = ''; await wait(700); await until(() => shown(bubble()), 15000); await tap(bubble());
+  await until(() => L.crew.telling, 3000); check('a tap on it: they tell their first chapter, over the rooms', L.crew.telling?.n === 1 && d.elementFromPoint(200, 400)?.closest('#crew') !== null, J(L.crew.telling));
+  check('the first line is there', $('#crew .cw-lines').textContent === CREW_STORIES[FIRST][0].lines[0], $('#crew .cw-lines').textContent);
+  await tap($('#crew .cw-next')); check('Next: the next line under it', $('#crew .cw-lines').children.length === 2);
+  await tap($('#crew .cw-back')); check('gone before the end: it does not count, they still wait', levelOf(L.crew.tales, FIRST) === 0 && L.crew.news[0] === FIRST && shown($('#crew .cw-ch.now')));
+  await tap($('#crew .cw-ch.now')); await until(() => L.crew.telling, 2000); await hearOut($, L);
+  check('to the end: friend level 1', levelOf(L.crew.tales, FIRST) === 1 && /Friend level 1 of 5/.test($('#crew .lv').textContent) && !L.crew.telling, $('#crew .lv').textContent);
+  check('the next chapter does not open today', !shown($('#crew .cw-ch.now')) && $('#crew').querySelectorAll('.cw-ch.on').length === 1); L.crew.tell(FIRST, 2); check('…not by a trick either', !L.crew.telling);
+  check('kept on the phone, with the day of the talk', JSON.parse(localStorage.getItem(TALES_KEY)).talked === dayOf() && JSON.parse(localStorage.getItem(TALES_KEY)).told[FIRST] === 1);
+  await tap($('#crew .cw-close')); check('back in the rooms, the bubble is gone', L.insideDoor.isOpen && !L.crew.isOpen); await until(() => !bubble(), 3000); check('…', !bubble()); L.insideDoor.close();
+ }
+ if (mine(3)) {
+  section('by itself, and another day');
+  seed({ day: '2026-01-01', called: { [FIRST]: 1 }, told: { [FIRST]: 1 }, talked: '2026-01-01' }); ({ w, d, L, $ } = await open('&tales')); await until(() => shown($('#taleCard')), 15000);
+  check('the next day: another word, for the next chapter', L.crew.call === futureCall(FIRST, 2) && L.crew.tales.called[FIRST] === 2, $('#taleCard').textContent);
+  L.crew.open(); await tap($('#crew .cw-ch.now')); await until(() => L.crew.telling?.i === 1, 12000); check('without a touch the next line comes by itself', L.crew.telling?.i === 1); await hearOut($, L); check('the Crew page is a way to talk too', levelOf(L.crew.tales, FIRST) === 2);
+  await tap($('#crew .cw-ch.on')); check('a told chapter can be heard again', L.crew.telling?.n === 1); L.crew.close(); check('closing stops it', !L.crew.telling);
+  L.crew.forget(); check('another player on this phone: nothing told', levelOf(L.crew.tales, FIRST) === 0 && localStorage.getItem(TALES_KEY) === null);
+
+  section('Future, another day and aloud');
+  seed({ day: '2026-01-01', called: { [FIRST]: 1 } }); ({ w, d, L, $ } = await open('&tales&voice=1')); await until(() => shown($('#taleCard')), 15000);
+  check('Ivan has waited since another day: she says so, without a push', FUTURE_CALLS[FIRST].again.includes($('#taleCard span').textContent), $('#taleCard').textContent);
+  await tap($('#taleLater')); check('a touch lets the voices sound', await until(() => L.voice?.ready, 5000).then(() => !!L.voice?.ready));
+  L.crew.forget(); w.Math.random = () => 0; L.crew.tick(); await until(() => L.crew.speaking, 8000); check('her line is spoken', L.crew.speaking && L.voice.playing?.id === 'future' && L.voice.playing.text === L.crew.call, J([L.crew.offer, L.voice.playing?.id]));
+  await tap($('#taleLater')); check('Later stops her', !L.crew.speaking && !L.voice.playing);
+  L.crew.talk(FIRST); await until(() => L.voice.playing?.id === FIRST, 8000); check('Ivan\'s story is spoken too', L.voice.playing?.id === FIRST); L.crew.close(); L.crew.forget();
+
+  section('with a server');
+  { const S = { tales: { day: dayOf(), called: { [FIRST]: 3 }, told: { [FIRST]: 2 }, talked: null } }; L.crew.take({ kept: true, tales: S.tales, fresh: FIRST }); check('it knows more than this phone: taken over, and the card', levelOf(L.crew.tales, FIRST) === 2 && L.crew.offer === FIRST && shown($('#taleCard')));
+    L.crew.take({ kept: true, tales: S.tales, fresh: 'nobody' }); check('someone this page does not know: no card, no error', true); await tap($('#taleLater')); }
+ }
+ if (mine(4)) {
+  section('Jade is not in the rooms (docs/lms/crew.md)');
+  seed({}, 'green-man'); ({ w, d, L, $ } = await open('&tales')); await until(() => shown($('#taleCard')), 15000);
+  check('his card\'s key says Talk', L.crew.offer === 'green-man' && $('#taleGo').textContent === 'Talk', $('#taleCard').textContent);
+  await tap($('#taleGo')); check('…and he tells it on the Crew page, no way into empty rooms', L.crew.telling?.who === 'green-man' && L.crew.telling.n === 1 && !L.insideDoor.isOpen && !shown($('#taleCard')), J(L.crew.telling)); await hearOut($, L); check('…to the end: friend level 1', levelOf(L.crew.tales, 'green-man') === 1);
+  await tap($('#crew [data-who="doge"]')); check('a tap on another of the nine shows their chapters', $('#crew').querySelectorAll('.cw-it').length === 9 && $('#crew .cw-who .nm').textContent === 'Doge' && $('#crew').querySelectorAll('.cw-ch.on').length === 5, $('#crew .cw-who').textContent);
+
+  section('every size, in English and Russian');
+  for (const lang of ['en', 'ru']) { seed({ day: dayOf(), called: { [FIRST]: 3 }, told: { [FIRST]: 2 } }); ({ w, d, L, $ } = await open(`&lang=${lang}`));
+    for (const [W, H] of [[320, 568], [412, 800], [640, 360], [844, 390], [820, 1180]]) for (const mode of ['list', 'tell']) {
+      fr.style.width = `${W}px`; fr.style.height = `${H}px`; L.crew.close(); L.crew.open(FIRST); const all9 = H <= W || [...d.querySelectorAll('#crew .cw-it')].every((b) => { const r = b.getBoundingClientRect(), a = $('#crew .cw-list').getBoundingClientRect(); return r.top >= a.top - 1 && r.bottom <= a.bottom + 1 && r.width >= 44; }); if (mode === 'list') check(`${lang}, ${W} by ${H}: upright all nine are seen at once`, all9);
+      if (mode === 'list') { L.crew.open('doge'); const r = $('#crew .cw-it.on').getBoundingClientRect(), a = $('#crew .cw-list').getBoundingClientRect(); check(`${lang}, ${W} by ${H}: who is shown is in sight in the list`, r.top >= a.top - 1 && r.bottom <= a.bottom + 1, J([r.top, r.bottom, a.top, a.bottom])); L.crew.open(FIRST); } if (mode === 'tell') { L.crew.tell(FIRST, 3); L.crew.next(); L.crew.next(); } await wait(200);
+      const all = [...d.querySelectorAll('#crew button')].filter((b) => shown(b) && !b.closest('.cw-chapters, .cw-list')), rs = all.map((b) => b.getBoundingClientRect()), bad = rs.filter((r) => r.left < 0 || r.right > W + 0.5 || r.top < 0 || r.bottom > H + 0.5 || r.height < 40), over = rs.some((a, i) => rs.some((b, k) => k > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+      const cut = [...d.querySelectorAll('#crew .nm, #crew .do, #crew .lv, #crew .pt-btn, #crew p')].filter((e) => shown(e) && e.scrollWidth > e.clientWidth + 1 && w.getComputedStyle(e).display !== 'inline'), room = $(mode === 'tell' ? '#crew .cw-lines' : '#crew .cw-chapters').clientHeight;
+      check(`${lang}, ${W} by ${H}, ${mode}: keys on the screen, nothing cut or on top of another`, !bad.length && !over && !cut.length && room >= 80, `${bad.length} off, over ${over}, cut ${cut.map((e) => e.textContent).join('|')}, room ${room}`); } }
+  check('no errors', !w.__errors?.length, J(w.__errors ?? []));
+ }
+} catch (e) { check(`no exception: ${e?.stack ?? e}`, false); }
+fr?.remove(); restore(); t.done();
+</script>

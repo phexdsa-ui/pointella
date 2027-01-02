@@ -7,6 +7,8 @@
 //   side). There a page with `parts` in tests.js runs in parts (tests/parts.js); without SHARD every page runs whole.
 //   RERUN=1 a page that failed runs once more, alone, at the end; passed then, it counts as "flaky", not failed.
 //   SLOW=3 every page gets three times its limit (no graphics card: the dice table with many dice is that slow).
+//   NOTES=<file> writes down which files each page loaded and if it passed at once (one page at a time only), KEPT=<file> are the
+//   pieces that keep an earlier pass and are not run (tests/kept.mjs).
 //   On GitHub the results also go to the run's summary page (.github/workflows/browser-tests.yml).
 //
 // PW_MODULES: a node_modules with playwright, three@0.170.0 and cannon-es@0.20.0,
@@ -20,7 +22,8 @@
 // Verdicts as on the start page: pass, FAIL, look (no pass/fail: open it to look), and
 // timeout (still running at the page's limit). Exit code: 1 when a page failed or timed out.
 
-import { nameOf, shareOf, units } from './shares.mjs';
+import { keptIn, nameOf, shareOf, units, without } from './shares.mjs';
+import { blobs, note } from './kept.mjs';
 import { createRequire } from 'node:module';
 import { appendFileSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -42,7 +45,7 @@ const PAGES = process.env.PAGES && new Set(readFileSync(process.env.PAGES, 'utf8
 const LIST = shard(TESTS.filter((t) => (!ONLY || t.file.includes(ONLY)) && (!PAGES || PAGES.has(t.file))), process.env.SHARD);
 function shard(list, which) { // { ...test, name }: name is its file, with ?part=1/3 for a part
   if (!which) return list.map((t) => ({ ...t, name: t.file }));
-  return shareOf(units(list), ...which.split('/').map(Number)).map(({ t, part }) => ({ ...t, name: nameOf(t, part) }));
+  return shareOf(without(units(list), keptIn(process.env.KEPT)), ...which.split('/').map(Number)).map(({ t, part }) => ({ ...t, name: nameOf(t, part) }));
 }
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -60,8 +63,10 @@ function answer(file, asked) { // { status, headers, body } for a file, or a par
   }
   return { status: 200, headers: { 'content-type': type, 'accept-ranges': 'bytes' }, body };
 }
+const ASKED = new Set(); // what the page now running asked for
 const server = createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)); // no way out of the repo
+  ASKED.add(path.replace(/^\/+/, ''));
   const r = answer(join(REPO, path), req.headers.range);
   res.writeHead(r.status, { ...r.headers, 'cache-control': 'no-store' }); res.end(r.body);
 });
@@ -69,6 +74,7 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const HOME = `localhost:${server.address().port}`;
 
 async function run(browser, t) {
+  ASKED.clear();
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
   await ctx.route('**/*', (route) => {
     const u = new URL(route.request().url());
@@ -114,13 +120,17 @@ async function run(browser, t) {
 }
 
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader'] });
+const NOTES = AT_ONCE === 1 && process.env.NOTES, ALL = NOTES && blobs();
 const results = [], t0 = Date.now();
 const broken = (r) => r.verdict === 'FAIL' || r.verdict === 'timeout';
 const say = (r) => console.log(`${r.verdict.padEnd(7)} ${r.s.toFixed(1).padStart(6)} s  ${r.file}${r.verdict === 'pass' ? '' : '  ' + why(r).slice(0, 200)}`);
 const why = (r) => r.fails.join(' | ') || r.last;
 let next = 0;
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-  while (next < LIST.length) { const r = await run(browser, LIST[next++]); results.push(r); say(r); }
+  while (next < LIST.length) {
+    const t = LIST[next++], r = await run(browser, t); results.push(r); say(r);
+    if (NOTES && r.verdict !== 'look') appendFileSync(NOTES, JSON.stringify(note({ t, name: t.name, asked: ASKED, all: ALL, sha: process.env.SHA ?? '', bad: broken(r) })) + '\n');
+  }
 }));
 if (process.env.RERUN) {
   for (const r of results.filter(broken)) {

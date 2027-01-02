@@ -19,7 +19,7 @@
 <script src="lms/lang/pick.js"></script><!-- after the style sheets: a language's own letters go over the brand's fonts -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink);
-    font-family: var(--font-text); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
+    font-family: var(--font-text); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
   button { -webkit-tap-highlight-color: transparent; font-family: var(--font-text); }
   button:focus:not(:focus-visible) { outline: none; }
   #map, #mapgl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -248,7 +248,7 @@
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
   <!-- what looks round, beside the map (docs/lms/hud.md, "Every side has its job") -->
-  <div id="sideTop"><button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"></button><button class="pt-disc" id="cam-3d" title="This star system in 3D, to look at"></button><button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button></div>
+  <div id="sideTop"><button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"></button><button class="pt-disc" id="cam-3d" title="This star system in 3D, and back to the flat map"></button><button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button></div>
   <!-- the orders to your fleets, at their head -->
   <div id="orders"><button id="formAll" class="pt-disc" aria-pressed="false" title="Together: your fleets fly in formation, all as fast as the slowest"></button><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home"></button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
 </div>
@@ -271,6 +271,8 @@
   <i id="avBadge" class="ti" data-ic="tester" title="Tester" hidden></i>
   <i id="avLevel" title="Your ship's level" hidden></i>
   <span id="dayClock" title="Your time, and under it UTC, the time of the events"><b></b><small></small></span>
+  <button id="pts" title="Your Dot Coins and points: what they are for" hidden></button>
+  <span id="avPower" title="Your power: one number to compare before a fight" hidden><i class="ti" data-ic="power"></i><b></b></span>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
   <button class="pt-disc av" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
   <button class="pt-disc av" id="cam-full" title="Fullscreen"></button>
@@ -296,9 +298,11 @@
     <div class="mw-card mw-id"><button type="button" id="meFit"><span class="mw-pic"></span><i class="ti" data-ic="fit" hidden></i></button>
       <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">
       <div id="meRing"><button class="pt-disc me" id="mePhoto" title="Take a photo for your frame"></button><button class="pt-disc me" id="mePick" title="A picture from the phone"></button><button class="pt-disc me" id="meNoPic" title="No picture" hidden></button><button class="pt-disc me" id="meShare" title="Share the link"></button></div></div>
+    <button class="mw-card" id="meProfile" hidden><i class="ti" data-ic="power"></i><span><b>Profile</b><small></small></span></button>
     <button class="mw-card" id="meShip"><i class="ti" data-ic="inside"></i><span><b></b><small></small></span></button>
     <button class="mw-card" id="meWings"><i class="ti" data-ic="wing"></i><span><b>Your Wing</b><small>Its people, its hall</small></span></button>
-    <button class="mw-card" id="meLoot"><i class="ti" data-ic="treasure"></i><span><b></b><small>From the monsters you beat; they open as looks</small></span></button>
+    <button class="mw-card" id="meLoot"><i class="ti" data-ic="store"></i><span><b>Depot</b><small></small></span></button>
+    <button class="mw-card" id="meCrew"><i class="ti" data-ic="team"></i><span><b>Crew</b><small></small></span></button>
   </div>
   <div class="mw-pane" data-me="ship" role="tabpanel"><div class="mw-card mw-ship"><i class="ti" data-ic="inside"></i><span><b></b><span class="mw-bar"><i></i></span><small></small></span></div><button class="mw-card" id="meInside"><i class="ti" data-ic="inside"></i><span><b>Go inside</b><small>Your mothership's rooms, to walk through and furnish</small></span></button></div>
   <div class="mw-pane" data-me="outfit" role="tabpanel"><button class="mw-card" id="meCommander" title="Your commander: pick one, dress them"><i class="ti" data-ic="outfit"></i><span><b>Your commander</b><small>Pick one, dress them, put them in your frame</small></span></button><button class="mw-card" id="meLooks"><i class="ti" data-ic="treasure"></i><span><b>Ship looks</b><small>The Hangar: what your treasures gave you</small></span></button></div>

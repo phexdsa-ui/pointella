@@ -51,7 +51,7 @@ Phex, 2026-12-28: "i also would like to have some different styles with real nic
 Phex, 2026-12-28, with a picture of a round map cut into glowing sectors: "i also need a tactical map style. something like this but in our style. full
 galaxy and island view. factored in the galaxy map like we do now in the interior".
 
-- **The whole galaxy**: a slab of black glass with dots for each of the 13 regions, its border a line of light in the team's colour. A battle zone has the
+- **The whole galaxy**: a slab of black glass with dots for each of the 17 regions, its border a line of light in the team's colour (a [fair](lms/fairs.md): coloured lights). A battle zone has the
   stripes of both teams beside it, the core is amber. On it stand its letter (as in a [system's number](lms/coordinates.md)), how many systems it has, and a
   dot for each special place. The stars and lanes stay, dimmed.
 - **One region** (Phex's island view): tap it and the map goes in, the rest steps back. It is cut into sectors of its own, A to G on an island (three inside, four round them), five in the core and
@@ -102,15 +102,16 @@ A [studio file](studio.md), kind `pointella-galaxy`, `base: { seed, layout }`. U
 | Key | |
 | --- | --- |
 | `systems` | By number: `at`, `name`, `star`, `layout`, `special`, `zone`, `story`, `inside` (the `id` of a `pointella-system` file), `by` |
-| `added` | New systems, numbers from 508 on, each with `at`, `zone`, `arm` or `front`, `name`, `star`, `layout`, `special` and its own `seed`. `four` and `q` tie the same one on each side together |
+| `added` | New systems, numbers from 540 on, each with `at`, `zone`, `arm` or `front`, `name`, `star`, `layout`, `special` and its own `seed`. `four` and `q` tie the same one on each side together |
 | `lanes` | `add` and `cut`, pairs of numbers |
 | `void` | What lies between the systems, the whole list: `kind`, `at`, `size`, `turn`, `tint`, `seed`, `name`, `story`, `by`. Without it the 18 of the seed are there; the first change writes the list down. At most 80 |
-| `regions` | `island0` to `3`, `wild0` to `3`, `front0` to `3`, `core`: `move`, `turn`, `size`, `name`, `story` |
+| `regions` | `island0` to `3`, `wild0` to `3`, `front0` to `3`, `fair0` to `3`, `core`: `move`, `turn`, `size`, `name`, `story` |
 
 - `at` is a place in the generated frame; the region's move, turn and size come on top.
 - A generated system can't be taken away: the players' records hang on its number. A new one can; the numbers after it move up, so its `seed` is what tells it for good.
 - `shapeGalaxy(base, shape)` gives a galaxy of the same form as `buildGalaxy`: sector numbers, walls and system plans take it as it is (tested).
-- A file from an older `LAYOUT` is refused: the numbers mean other systems there.
+- A file from `LAYOUT` 6 opens as today's (`carryShape`: its own new systems go on after today's last). One from an older `LAYOUT` is refused: the numbers mean other systems there.
+- A fair's systems keep their zone and stay calm.
 
 Code: `games/lms/galaxy-shape.js` and `galaxy-void.js` (no DOM), `games/galaxy-designer/scene.js` (stars, lanes, marks), `deep.js` (the styles: sky, void, suns and planets), `tactical.js` with `games/lms/galaxy-sectors.js` (the tactical map), `pictures.js` (shelf and cards).
 Tests: `tests/test-galaxy-designer.html`, `tests/test-galaxy-styles.html` (styles, sectors and the void); the layout: `tests/test-viewers-tools.html`; what it costs: `tests/test-speed.html`.

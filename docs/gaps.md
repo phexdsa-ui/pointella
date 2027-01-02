@@ -7,7 +7,12 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The iPad app ([ipad-app.md](ipad-app.md)): on a real iPad (Phex, 2027-01-01, iPadOS 27.2.1) installing, updating, the opening film and the swipe back work. Not tried there: renewing after a week, speed, sound, the start page Stage with the other games, films and tools, a tool's Save and Paste,
+  that no long press marks the picture blue any more (fixed after Phex's photo, reaches the iPad with the next release of Last Man Standing), the camera, the Google sign-in's way back. Online only after the next release of Last Man Standing. Confirm the choices marked there.
 - The cards page's pictures ([cards.md](cards.md)) are of 2026-12-23; the Terran, Dice, Regal and Gravity ships were built anew since. `tools/cards/make.sh` makes new ones: put them in?
+- The crew's stories in Last Man Standing ([lms/crew.md](lms/crew.md)): not tried on a phone (is the bubble over somebody who walks easy to hit), the 293 recordings of the nine who tell and of Future not listened to.
+  To confirm: the chapters of Jade, Nova, Marek, Rook, Nyx, Spike, Vesper and Doge (written on the cores Phex agreed to), how Future brings the word (her lines, her white suit for the ship's AI), and the choices marked there. Delinda's and Bärchen's stories wait for Phex's own.
+  The translations of the stories were not read by a native speaker.
 - Render deploys are paused until 2027-01-05 ([lms-render.md](lms-render.md#deploys-are-paused-2026-12-29-to-2027-01-05)): then decide which ones come back (proposed: releases only, the dev server by hand).
 - The game's languages ([lms/languages.md](lms/languages.md)): confirm the choices marked there (the phone's language first, where the key stands). The translations were written by
   Claude: somebody who speaks French, Polish, Russian, Korean or Vietnamese should read them. Voices in other languages, one pack each: not started.
@@ -96,11 +101,14 @@ against the code, and what was closed is noted under [Solved](#solved).
 - `tests/test-lms-battles.html` fails now and then in the 3D fight's follow camera: "for as long as you like, always in the picture" (the followed fleet was outside it in 3 of 40 looks).
   The fight there runs on unseeded chance; 8 of 9 runs passed on a computer (2026-12-26). Not looked into: the camera may really lose a fleet at times.
 - Compressed pictures on the graphics card ([engine.md](engine.md)): Phex saw Bärchen on the phone (2026-12-27: "it looks fine"), but could not zoom in on him yet; how they look close up and how long the packing takes is open (Phone check, "Compressed pictures").
+- The Character designer's Story ([designer.md](designer.md#the-story)) is not tried on a phone: writing with the keyboard open, Copy for AI and Paste with a real answer. Phex to confirm the choices there. Jade's story is not in
+  the studio. The scene editor does not take chapters yet (next step); scenes as chapters in the game wait for Phex's yes.
 - The buffers in the Character designer ([designer.md](designer.md#buffers)) are not tried on a phone (dragging a dot at the edge, how fast the cloth runs there); the studio has no view of them; a buffer can't be added.
 - The Character designer ([designer.md](designer.md)) is not tried on a phone: its ring and dial, dragging a piece on the body and off the shelf, the plan, how long Check all takes there. No piece has been set with it yet: the worst
   finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.
 - The Ship designer ([ship-designer.md](ship-designer.md)) was tried by Phex on the phone in its first form ("nice", 2026-12-27). Not tried since: the ring and its dial, lifting a part off the shelf, the plan, two fingers and Centre, how fast a ship of 40 parts runs there (631,000 triangles, 174 draw calls with the largest parts). For Phex to judge: the look of
   the new parts, and which faction gets parts next. Not in it: taking existing ships of other fleets, a colour for one part alone.
+- The belts of ice, iron, crystal, ember, wreck and dust in the galaxy ([lms/star-system.md](lms/star-system.md#what-a-belt-is-made-of)) are not tried on a phone: how fast a crystal belt runs close up (`?fps`; its splinters are the costliest rock). For Phex to judge: which kind goes where. The ten shapes too: how fast a crescent or a triple ring runs (most rocks at once), and whether lairs in a necklace's rings are fun to reach. The System designer shows a shape but can't pick one.
 - The space behind a star system ([lms/star-system.md](lms/star-system.md#the-space-behind-it)) is not tried on a phone: how fast the map runs with it (`?fps`, against `?sky=off`), how the first seconds feel while it is painted, how long the System designer's dome takes. For Phex to judge: the ten kinds, how bright they are behind fleets and text. Shaped skies reach players only through `put-sky.mjs`.
 - The System designer ([system-designer.md](system-designer.md)) is not tried on a phone or with a real AI answer: the ring and its dial, dragging a planet, lifting a monster off the shelf, the map's fingers, how fast the belts' rocks and the planets' new surfaces run there, most of all close to a star. For Phex to judge: the seven belts, the seven comets and asteroids. The game does not read its files:
   whether and how shaped systems reach the players is Phex's word. Nor are the way over from the Galaxy designer (**Inside**) and opening a galaxy's file. Monsters that roam in the open are not in it, and a galaxy's file does not yet name the system files that belong to it (`inside`).
@@ -115,7 +123,9 @@ against the code, and what was closed is noted under [Solved](#solved).
   to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
 - Last Man Standing's logo ([lms/logo.md](lms/logo.md)): on a phone it stuttered while the start screen loaded; it now
   waits for a loading screen ([lms/start-screen.md](lms/start-screen.md)), which is not yet tried on a phone (smooth? too long a wait?). Confirm the choices marked there: the blocks' colours, the man in the ring, once a visit by itself.
-- Last Man Standing's start screen ([lms/start-screen.md](lms/start-screen.md)): not yet tried on a phone.
+- Last Man Standing's start screen: 52 frames a second on Phex's phone before the map behind it was held still (2026-12-31,
+  [lms/performance.md](lms/performance.md)); not measured there since. The panel's blur would be next.
+  Its design ([lms/start-screen.md](lms/start-screen.md)):
   Confirm the choices marked there: a faction decides your colour and island, what a move takes along,
   each game keeps its own side, chance picks the first one, the line about each faction.
 - Music ([music.md](music.md)): not yet heard on a phone (how loud it is against the voices, the round
@@ -127,6 +137,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   follow-ups. Not tried on a phone since: that, the hypers, ships and gear (how long to stay, what they cost the frame rate), and the fight
   against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. The end of a fight (the winner's pose, Continue): how smooth the camera swings. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
 - Doge ([relic.md](relic.md), [characters.md](characters.md)): not tried on a phone, his voice for Phex to listen to; in Brawl, his gear and as a commander in the Hangar neither; his tongue shows when he is angry too.
+- Future ([characters.md](characters.md), `models/future/README.md`): not tried on a phone; her voice for Phex to listen to; the braid round the back of her head may still change; her gown's shoulder shows two unicorn heads from the side, and the gown was looked at in dances and walking, not in falls; very close up her lashes are one solid black piece and a small part of one upper lid is brown. The Aerie's queen, but not in the game yet; as a targeting assistant in battles (Phex) neither. `eyes.mjs` (lashes beside the eye) and `tripo-gold.mjs` (`pearl`) have no test of their own: looked at on her.
 - The space raiders ([characters.md](characters.md), "The space raiders"): not tried on a phone; their voices for Phex to listen to; no gear, not in Brawl;
   Viktor's scars stand out like small sticks; Phex to confirm the jobs, colours and glowing eyes.
 - Relic dealer's workshop ([relic.md](relic.md#the-workshop)): not tried on a phone (typing with the keyboard open, the drop in frames with a character). Its lines have no voice. Phex to confirm the choices there.
@@ -190,10 +201,14 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- The New Year's concert ([concert-film.md](concert-film.md)): not tried on a phone: does it load and run with the lighter characters and, since the new hall (2026-12-31), with up to 2.5 million triangles a picture, how many pictures a second in the wide shots of the hall, and how the music sounds.
+- The films' app ([films.md](films.md)): not tried on a phone: installing, does it turn sideways and back, the screen's full picture rate, sound from the first second, the back key, the dance with a finger, a film newer than the app coming with one tap, a film from a branch and the way back. Confirm the choices marked there.
+- The New Year film ([new-year-film.md](new-year-film.md)): does it run smoothly on a phone, also at the cuts, since the third round of fixes (2026-12-31; with the cloth on other cores Phex had 44 pictures a second in the dance): do Ivan's and Future's phone versions of cloth and hair look right there and make "Ivan sulks" faster (69 ms one after the other before them), do those cores work in the films' app, whose web view may refuse workers; does the cloth lag behind fast legs, how fast is it with Ivan in fewer triangles and the guests' bones worked out once a picture (`tests/test-film-speed.html` on Phex's phone before it: 41 to 78 ms a picture at a sharpness of 2.0, cloth on the main core), are the black and white dotted lines across two shots gone (a laser sheet's far edge, `disco.js`; never seen on a computer), what does `tests/test-film-speed.html` say there, does Max detail run on a phone at all, do the stick and the dances feel right, does the music go round without a gap (measured, not heard)? Is Future too much for a phone (550 MB of graphics memory instead of 450), can one hear what she and Ivan say over the music? Is the countdown loud enough, do the drops sit on the cuts?
+- Nova's, Delinda's and Nyx's New Year looks and the eleven party moves ([characters.md](characters.md#what-swings)): how smooth they run.
 - The galaxy map's Neon and Realistic ([lms/galaxy.md](lms/galaxy.md#neon-and-realistic)): frames a second close by a few systems and over a whole region, how long the older dots show at the first opening, and
   whether the card's picture runs smoothly. To confirm: that it starts with Neon.
 - The galaxy in 3D ([lms/galaxy.md](lms/galaxy.md), "In 3D"): frames a second close by a system, and how long the first opening takes.
-- Your star system in 3D ([lms/system-3d.md](lms/system-3d.md)): frames a second in a full system and close to the star, and how long the first opening takes.
+- Your star system in 3D ([lms/system-3d.md](lms/system-3d.md)): frames a second in a full system and close to the star, how long the first opening takes, and how well a finger hits fleets and spots when you give orders in it.
 - Your picture's place in the frame ([lms/hud.md](lms/hud.md#your-own-window)): one and two fingers on it, and how sharp a photo taken in the app is when zoomed: the camera
   gives the app only a small picture (`DiceActivity`, made for a 192 px frame); a full one needs an app change.
 - Smooth moves and the studio's light on the Characters page ([characters.md](characters.md#smooth-moves)): frames a second with the shadow, and whether the
@@ -202,7 +217,6 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The studio ([studio.md](studio.md)): the page on a phone, and a talk with Claude in its console on Phex's PC (Claude Code starts in it; signing in and a whole change by it were not tried).
 - Big files from the pointella-assets site ([resources.md](resources.md), "The assets site"): the characters, ships and monsters pages
   and the released game loading from there on a phone (in a headless browser they do, 2026-12-28).
-- Browser tests ([testing.md](testing.md)): every push runs all pages it reaches again. Idea, not built: a page whose files did not change keeps its pass.
 - The Moves key on the rigged characters page ([characters.md](characters.md#more-moves)): smoothness, and the row of names under the thumb.
 - Nova's new model from Rodin ([characters.md](characters.md#models-made-with-rodin)): loading time and look on a phone.
 - Last Man Standing HUD after the chat's keyboard ([lms/hud.md](lms/hud.md#the-keyboard)): the relayout that
@@ -265,6 +279,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- Delinda's ball gown: with both arms straight up the bodice's edge stands off a little below the armpit; hanging hands can dip into the wide skirt.
 - The system in 3D ([lms/system-3d.md](lms/system-3d.md)): a Wing hall is only its gold rings there.
 - The studio ([studio.md](studio.md)): no step forward after a step back; new standards are not shown in it yet; how Claude joins in on a phone is open; its console has no Windows version.
 - A mouth opened very wide shows a torn patch under the chin on Nova, Delinda and Ivan (`src/chars/face-rig.js`: the chin goes down, the piece of throat behind it stays). Seen 2026-12-29 on the
@@ -306,6 +321,13 @@ against the code, and what was closed is noted under [Solved](#solved).
   tried. Choices for Phex to confirm in [lms/galaxy.md](lms/galaxy.md#online-step-2)
   (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
   jump cost once exploring ends, discovery per team and its looks).
+- Rift Breach to watch at the Stadium ([lms/fairs.md](lms/fairs.md#rift-breach-to-watch)): not tried on a phone or with a match of real people (is the camera calm enough, is a 25 against 25 smooth). Confirm the choices there: the house match, no rooms, 40 at most.
+- Brawl online at the Arena ([brawl.md](brawl.md#online)): only tried with made-up lines and computer players; not on a phone, not between two people (how it feels from Europe to the server in Canada, about 0.1 s there and back). Confirm the choices there. No tournament yet.
+- Last Man Standing's race for real ([lms/fairs.md](lms/fairs.md#the-race-for-real)): not tried on a phone, with several phones or over a slow line (how smooth the others fly, how fair a start with lag is). Confirm the choices there. The galaxy map's 3D step does not show it; Gate Racer's page speaks English only.
+- Last Man Standing's four fairs ([lms/fairs.md](lms/fairs.md)): not tried on a phone or in the built app (the three games' pages are in its APK now: size and first start). On the server 40 people at each of the four stations, standing still, took 0.8 ms a step (3 ms in one of twenty); how a phone draws that many ships at one station is not measured.
+- Last Man Standing's points, badges and profile ([lms/profile.md](lms/profile.md)): not tried on a phone. Mission and exploration points have nothing to spend them on yet, team points stay 0 until the events of the day. Phex to confirm: the coins of a treasure, the eleven badges and their levels, the power formula.
+- Last Man Standing's Market ([lms/market.md](lms/market.md)): not tried on a phone. Phex to confirm: 3 to 15 Dot Coins for a piece of junk, no limit a day, 60 for 100 at the trading post.
+- Last Man Standing's Depot and junk ([lms/depot.md](lms/depot.md)): not tried on a phone. Phex to confirm that 35% of the treasures hold junk, and the tabs.
 - Last Man Standing Wings ([lms/wings.md](lms/wings.md)): steps 1 to 4 built (Wings, Wing page and chat; the hall model and editor; the 15 hall places and the own-hall system, halls kept by the server and drawn, the teleporter, the Wing bank, the weekly ranking; treasures opened at the hall, looks kept by the server and seen by others, the Hangar), not tried on a phone or the real server. The Aerie's event board (step 5) and trophies earned (step 6) too. Not built: Wing points per event on the board, a way back to the galaxy after an event other than the start screen, Watch a hall, salutes, crest badge beside names, dragging works to slots, Wing members seeing the beam of an analysis, the vault trophy (waits on galaxy 4c).
 - Last Man Standing planets ([lms/planets.md](lms/planets.md)): the lair guard is not tried on a phone.
 - Last Man Standing galaxy zones (step 3a): the zone numbers are choices for Phex; not tried on a phone.

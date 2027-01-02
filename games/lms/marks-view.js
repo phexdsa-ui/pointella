@@ -323,7 +323,7 @@ export function createFlags(ui, { kept, here, partner = null, now = Date.now, do
   }
   return {
     open, close, tap, list, shown, frame, sheet,
-    get isOpen() { return !!(at || picked); }, get kind() { return kind; }, get spot() { return at; }, get ring() { return ringOf; },
+    get isOpen() { return !!(at || picked); }, get holds() { return !!hold; }, get kind() { return kind; }, get spot() { return at; }, get ring() { return ringOf; },
     draw(ctx, t) {
       said();
       const W = innerWidth, H = innerHeight;

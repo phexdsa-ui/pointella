@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the race for real</title>
+<!--
+  The race for everybody at the Racing fair (docs/lms/fairs.md "The race for real"; games/race/meet.js, games/lms/race-live.js, race-host.js),
+  with touches in a real galaxy (the server's own code on a made-up socket, its clock in the test's hand): the board, a place in the next
+  race, its start by the clock, steering that the server hears, leaving it; then watching: the course in the system, the fleets on it, their
+  jumps, the lights on the galaxy map, the 3D view's part, the winner on the board; and the race of the clock with no server.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; margin-right: 420px; }
+  iframe.t { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, drag, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { createCourse } from '../games/race/course.js';
+import { createRaceLive, laid } from '../games/lms/race-live.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { EVERY } from '../games/race/meet.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+for (const k of ['lms.token.racelive.test', 'lms.galaxy.racelive.test', 'pointella.race']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.racelive.test');
+let off = 0; const now = () => Date.now() + off, toStart = (s) => { const left = EVERY - (now() / 1000) % EVERY; off += (left - s) * 1000; };   // the next start in s seconds
+const lobby = createLobby({ seed: () => 5, now, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+class FakeSocket {
+  constructor(url) { this.url = url; this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10)); this.onopen?.(); }, 10); }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now(), fr = null;
+const clock = setInterval(() => { const at = performance.now(); lobby.step((at - last) / 1000); last = at; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+try {
+  section('the course in the three systems');
+  const course = createCourse(), gal = buildGalaxy(1), F = { x: 0.3, y: -0.12 };
+  for (const k of [0, 1, 2]) { const L = laid(course, k, 1, F); let far = 0, near = 9, step = 0, gate = 9, p = L.at(0); for (let i = 0; i <= 400; i++) { const q = L.at(Math.min(i / 400 * L.len, L.len - 0.01)); far = Math.max(far, Math.hypot(q.x, q.y)); near = Math.min(near, Math.hypot(q.x, q.y)); gate = Math.min(gate, Math.hypot(q.x - F.x, q.y - F.y)); step = Math.max(step, Math.hypot(q.x - p.x, q.y - p.y)); p = q; }
+    check(`${course.tracks[k].name}: inside its system, not through the star, through the big gate, in one line`, far < 0.85 && near > 0.07 && gate < 0.04 && step < 0.02, [far, near, gate, step].map((v) => v.toFixed(3)).join(' ')); }
+
+  section('with no server: the race of the clock');
+  { let at = EVERY * 1000 * 5000 + 40000, ms = 0; const rl = createRaceLive({ gal, time: () => at, now: () => ms }); check('nobody looks: nothing runs', rl.frame(0.1).length === 0 && !rl.f.race); rl.look(true); let jumps = 0;
+    for (let i = 0; i < 300; i++) { at += 100; ms += 100; jumps += rl.frame(0.1).filter((e) => e.kind === 'rift' || e.kind === 'back').length; }
+    const M = rl.marks(); check('looked at in the middle: six ships on their way, in their systems', M.length === 6 && M.every((m) => gal.fairs[1].slice(1, 4).includes(m.sys) && Math.hypot(m.x, m.y) < 1), JSON.stringify(M[0])); check('they jump between the systems', jumps >= 3, jumps); check('a line says the lap and who leads', /^Lap \d of 3/.test(rl.say()), rl.say()); rl.look(false); check('nobody looks any more: gone', !rl.f.race); }
+
+  section('the board');
+  fr = document.createElement('iframe'); fr.className = 't'; fr.src = '../games/lms.html?test&galaxy&film=0&server=ws://racelive.test/lms'; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.galView, 20000);
+  const w = fr.contentWindow, d = fr.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)], L = w.__lms, H = L.raceHost;
+  w.WebSocket = FakeSocket; w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(w);
+  check('online in your home, nothing of the race is sent', await until(() => L.net?.sys != null && L.running, 20000) && !H.live, `sys ${L.net?.sys}`);
+  const gx = lobby.galaxy, token = w.localStorage.getItem('lms.token.racelive.test'), team = gx.person(token).team, race = gx.gal.fairs[1], at = (sys) => until(() => L.net.sys === sys && L.running, 15000), disc = $('cam-aerie');
+  if (L.galView.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  toStart(100); L.g.jump(L.ME, gx.gal.aeries[team]); await at(gx.gal.aeries[team]); L.g.jump(L.ME, race[0]); check('at the Racing fair', await at(race[0]));
+  await until(() => vis(disc) && disc.dataset.icon === 'race', 3000); await tap(disc); await wait(300);
+  const row = (id) => q(`#fairBoard .wg-row[data-game="${id}"]`), says = (id) => row(id).textContent;
+  check('the board says when the next race starts', await until(() => /Next race in 1:\d\d/.test(says('meet')), 3000), says('meet'));
+  check('three keys to where it is seen, practice alone', qa('#fairBoard .fr-see').map((b) => b.textContent).join() === 'The Rim,Whale Road,The Maw' && vis(row('race')));
+  { const keys = qa('#fairBoard .pt-key').filter(vis).map((b) => b.getBoundingClientRect()); check('keys big enough, on the screen, none over another', keys.length > 8 && keys.every((a, i) => a.height >= 36 && a.left >= 0 && a.right <= w.innerWidth && a.bottom <= w.innerHeight && keys.every((o, j) => i === j || a.right <= o.left + 1 || o.right <= a.left + 1 || a.bottom <= o.top + 1 || o.bottom <= a.top + 1)), keys.length); }
+
+  section('flying in it');
+  await tap(row('meet').querySelector('.fr-play')); const D = H.door, P = () => D.frame?.contentWindow, S = () => P()?.__race, el = (id) => D.frame.contentDocument.getElementById(id);
+  check('a tap opens the race\'s page', D.isOpen && await until(() => S() && !S().loading, 60000), S()?.error); safeCapture(P());
+  check('you have a place in the next one, its page counts down', await until(() => lobby.meet.line.length === 1 && /Next start in \d:\d\d/.test(el('course').textContent), 5000), `${lobby.meet.line.length} ${el('course').textContent}`);
+  await tap(el('fleets').querySelector('[data-fleet="dice"]')); await tap(el('colours').children[3]); check('another ship and colour: the server knows', await until(() => lobby.meet.line[0]?.fleet === 'dice' && lobby.meet.line[0]?.colour === 3, 3000), JSON.stringify(lobby.meet.line[0]?.fleet));
+  toStart(9); check('the clock brings everybody to the grid', await until(() => S().mode === 'race' && S().race === S().meet.race, 15000), S().mode);
+  check('six ships, yours first, the others by name', S().race.all.length === 6 && S().meet.crew[0].person && S().meet.crew.slice(1).every((c) => c.name && !c.person));
+  check('it starts by the clock, all go', await until(() => S().race.t > 1.5 && S().race.all.every((r) => r.v > 5), 20000), S().race.t);
+  const mine = () => lobby.meet.race.all[0], stage = el('stage'); { const r = S().race.me, x = r.tx, was = r.x, to = x > 0 ? -1 : 1;   // away from the wall: in a bend a ship nobody steers is thrown against it
+    await drag(stage, { x: 200, y: 500 }, { x: 200 + to * 120, y: 500 }); const now = r.tx;   // read at once: the bend pulls at it again
+    check('a thumb steers it', (now - x) * to > 1.5 && await until(() => (r.x - was) * to > 0.5, 3000), `${x} to ${now}, ship ${was} to ${r.x}`); }
+  check('the server hears where your ship is', await until(() => mine().far && Math.abs(lobby.meet.race.along(mine()) - S().race.along(S().race.me)) < 80 && mine().s > 60, 5000), `${mine().s} ${S().race.me.s}`);
+  { const A = lobby.meet.race, B = S().race, late = Math.abs(A.t - B.t), off = [1, 2, 3, 4, 5].map((i) => Math.round(Math.abs(A.along(A.all[i]) - B.along(B.all[i])) - late * A.all[i].v));   // a slow machine draws an older moment: what they fly in that time does not count
+    check('the others are where the server has them', off.every((d) => d < 80), `${off.join()} at ${late.toFixed(1)} s`); }
+  await tap(el('leave')); check('its key leaves the race: the computer flies on', await until(() => mine().bot && S().mode === 'start', 5000), S().mode); check('…and you have a place in the next one', await until(() => lobby.meet.line.length === 1, 3000), lobby.meet.line.length);
+  await tap(el('out')); check('closed: back on the board, your place is free again', await until(() => !D.isOpen && lobby.meet.line.length === 0, 4000) && L.fairView.isOpen);
+
+  section('watching it');
+  await tap(q('#fairBoard .fr-see[data-at="1"]')); check('a key brings you to The Rim', await at(race[1]) && !L.fairView.isOpen, `sys ${L.net.sys}`);
+  const rl = () => H.live; check('the race is on here, all six', await until(() => rl()?.f.race?.all.length === 6, 4000)); let seen = 0, jumps = 0;
+  check('the fleets are seen on its course', await until(() => { const o = rl().solid(L.g); seen = Math.max(seen, o?.ships.length ?? 0); jumps = Math.max(jumps, rl().jumps().length); return seen >= 3; }, 8000), seen);
+  { const o = rl().solid(L.g), R = L.g.sys.R; check('…inside the system, with names and colours (also for the 3D view)', o.ships.every((s) => Math.hypot(s.x, s.y) < R && s.name && /^#/.test(s.colour) && Number.isFinite(s.dir)) && o.dots.length > 200); }
+  check('they jump', await until(() => { jumps = Math.max(jumps, rl().jumps().length); return jumps > 0; }, 40000), jumps);
+  { let ships = 0, dots = 0; const ctx = new Proxy({}, { get: (_, k) => (k === 'glShips' ? () => true : k === 'glShip' ? () => ships++ : k === 'arc' ? () => dots++ : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => undefined), set: () => true }), z = 0.05; rl().draw(ctx, L.g, { S: (x, y) => [x * z + 400, y * z + 400], z, t: 1, W: 800, H: 800 }); check('the map draws the course', dots > 100, dots); }
+  $('cam-galaxy').click(); await until(() => L.galView.isOpen, 3000); await wait(300); check('on the galaxy map: a light each', rl().marks().length === 6 && rl().looks); $('cam-galaxy').click(); await wait(300);
+  off += 110000; check('after it the winner is known', await until(() => lobby.meet.last && rl().f.last, 15000), JSON.stringify(lobby.meet.last));
+  await tap(disc); await wait(300); check('…and stands on the board', await until(() => says('see').includes(rl().f.last.name), 9000), says('see'));
+  await tap(q('#fairBoard .fr-home')); await at(gx.gal.aeries[team]); check('away from the fair nothing more is sent', await until(() => !rl()?.looks, 3000));
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); } finally { clearInterval(clock); fr?.remove(); restore(); t.done(); }
+</script>

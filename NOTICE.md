@@ -27,12 +27,14 @@ reserved there and in this repository's history.
 | The dice apps' icons (Pointella Dice, Pointella Tower) and their generators | `android/dice/src/*/res/mipmap-*/ic_launcher*.png`, `android/tools/dice-icon.py`, `android/tools/tower-icon/`, `media/icons/` |
 | The battle simulator's app icon (Pointella Battle) and its generator | `android/sim/src/main/res/mipmap-*/ic_launcher*.png`, `android/tools/sim-icon.py` |
 | The mini-games' app icons (Pointella Brawl, Pointella Racer, Relic Dealer), Pointella Assets' and their generator | `android/games/src/*/res/mipmap-*/ic_launcher*.png`, `android/store/src/main/res/mipmap-*/ic_launcher*.png`, `thumbs/assets.jpg`, `android/tools/game-icons.py` |
+| The iPad app's icon | `ios/Pointella/Assets.xcassets/AppIcon.appiconset/icon.png` |
 | The start page thumbnails | `thumbs/` |
 | The Discord server's picture and the pictures and clips of its news | `server/discord/icon.png`, `server/discord/posts/` |
 | The ships made from Phex's pictures (frigate, destroyer, cruiser; the Terran, alien and dice sets of 2026-12-21): their models and view pictures | `src/ships/models/<name>/` (models, views, source pictures) |
 | The Rim ships made for Pointella with Sogni (hauler, mining ship, pirate raider): their models and source pictures | `src/ships/models/hauler/`, `src/ships/models/miner/`, `src/ships/models/raider/` |
 | The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien, dice and Gravity looks) and the Gravity mothership and dart: their models and source pictures | `src/ships/models/flag-*/`, and `alien-`, `dice-` and `gravity-` with `shift`, `pierce`, `guard`, `jam`, `burst`, `src/ships/models/gravity-mothership/`, `src/ships/models/gravity-dart/` |
 | The news picture of the Dice colossus, the Walker and the pirate nest | `thumbs/titans.jpg` |
+| The New Year's concert film's palace, golden room, statues and musicians | `src/story/concert/models/` |
 | The Wing halls' pieces built by code in Blender and their news picture | `src/builds/hall/`, `thumbs/wing-hall.jpg` |
 | The ships and buildings built by code in Blender (Dice, Regal, eight Terran and seven Gravity ships, ten buildings) and their news picture | their folders in `src/ships/models/` and `src/builds/models/`, `thumbs/regal-code.jpg` |
 | The Dusk ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/dusk-*/`, `models-full/ships/dusk-*` |
@@ -48,6 +50,7 @@ reserved there and in this repository's history.
 | The monsters and space whales made for Pointella with Sogni (kraken, void maw, star wyrm, hive queen, crystal spider, watcher, whale calf, space whale, elder whale): their models and source pictures | `src/beasts/models/` |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
 | Doge (made for Pointella with Sogni and Hyper3D Rodin): his model, views, face lines and source picture | `src/chars/cast/models/doge/` |
+| Future (made from Phex's pictures with Tripo and Hyper3D Rodin): her models, curls, jewels, views, face lines and source pictures | `src/chars/cast/models/future/` |
 | The space raiders Grimm, Echo, Viktor and Rivet (made for Pointella with Sogni and Hyper3D Rodin): their models, views, face lines and source pictures | `src/chars/cast/models/grimm/`, `echo/`, `viktor/` and `rivet/` beside it |
 | The characters' gear: its models and source pictures | `src/chars/gear/models/` |
 | The small portraits of the characters | `src/chars/gear/portraits/` |

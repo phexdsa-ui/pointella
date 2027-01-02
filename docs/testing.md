@@ -52,14 +52,36 @@ a run of every page: `node tests/shares.mjs --times <log> ...`.
 `tests/affected.mjs` picks the pages: it follows the quoted file paths in each test page, and in the files those name.
 The start page's lists and the games hub's (`games/list.js`) only link to pages, so those are not followed.
 It would rather run a page too many. Try it: `echo games/dice.html | node tests/affected.mjs`; `--self-test` checks it.
-A file loaded by a path put together at run time from parts it can't see is missed; the night run covers those.
+A file loaded by a path put together at run time from parts it can't see is missed. So a pull request also runs the pages that loaded a changed
+file in an earlier run (the notes of "Kept passes" below; `node tests/kept.mjs loads`); what both miss, the night run covers.
 
 The machines have no graphics card, so every page gets three times its limit (`SLOW`), and they are no phone: speed, touch feel, sound and everything Android stay for a phone.
+
+### Kept passes
+
+On a pull request a page keeps its pass, and is not run again, while every file it loaded is still the same, byte for byte (Phex: "ok",
+2026-12-30). `tests/kept.mjs` does it:
+
+- `tests/run-all.mjs` serves the files, so it knows what a page really loaded, also what it asked for and did not find. It writes that down for
+  each page; a machine uploads its notes when it ends, also when a newer commit stops it.
+- The next run reads the notes of the branch's last ten runs and main's last three. Its summary page says how many pieces and minutes keep
+  their pass, and lists them with the commit each passed on.
+- A page that failed, or needed its second try, keeps no older pass: it runs until it passes at once. A pass is kept for 7 days at most.
+- A changed runner, workflow (it names the browser's and libraries' versions) or limit in `tests.js` keeps nothing.
+- What is left is spread over as many machines as all of it would have had, at least four minutes each, so the run is done sooner.
+
+**Every page, whatever was kept:** the night run, and Actions, "Browser tests", Run workflow on any branch. **Off for all pull requests, with no
+commit:** the repo's Settings, Secrets and variables, Actions, Variables, a new one `KEEP_PASSES` with the value `off`.
+
+Before it was switched on it was only counted, in 68 runs from 2026-12-30 to 31: 2,546 of 10,386 pieces could have been kept, a fifth of the time.
+Six of them failed when they ran all the same, two of these twice: the Google sign-in test was too slow on a busy machine, and the crew's talk
+bubble lay on a name only now and then, a real bug. The commits under test had caused neither, but a kept pass would have hidden both until a full run.
+*Choices made while building.*
 
 ## On a computer
 
 `PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [part of a name]`; the setup and the options
-(`SHOW_OUT`, `PAGES`, `SHARD`, `RERUN`, `SLOW`) are at the top of the file. It serves the repo on `http://localhost:<port>/`,
+(`SHOW_OUT`, `NOTES`, `KEPT`, `PAGES`, `SHARD`, `RERUN`, `SLOW`) are at the top of the file. It serves the repo on `http://localhost:<port>/`,
 because audio worklets need a real server on a secure address.
 
 ## On the phone

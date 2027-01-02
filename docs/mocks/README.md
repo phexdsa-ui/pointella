@@ -169,6 +169,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/battles.md](../lms/battles.md#the-battle-simulator)). Phex: "looks good" (the ninth version). Built.
 - [fight-rings.jpg](lms/fight-rings.jpg): the top of the 3D fight, a ring for each side with its types left, three ways
   ([../lms/battles.md](../lms/battles.md#the-fight-in-3d)). Phex picked B2 (the middle one). Built.
+- [star-system-belt-shapes.jpg](lms/star-system-belt-shapes.jpg): nine of the ten shapes of a main belt (all but the double ring) on the game's map, and all ten in 3D
+- [star-system-belts.jpg](lms/star-system-belts.jpg): the seven belts, four of the comets and asteroids on the game's map, and an ember belt in 3D
 - [star-system-worlds.jpg](lms/star-system-worlds.jpg): sun, planet, belt and comet on the game's map, before and after the real worlds
   ([../lms/star-system.md](../lms/star-system.md#look-choice)). Built.
 - [win-screen.jpg](lms/win-screen.jpg): how a won battle ends in the simulator, A victory flight, B parade, C the hero
@@ -189,6 +191,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/repair-start.md](../lms/repair-start.md)). Phex: "yes". Built.
 - [move-ring.jpg](lms/move-ring.jpg): the ring round the spot you tapped, and the see-through station
   ([../lms/rules.md](../lms/rules.md#sending)). Phex: "do it all". Built.
+- [points-down.jpg](lms/points-down.jpg), [profile-wing.jpg](lms/profile-wing.jpg): the points under the clock and the
+  profile with its Wing banner ([../lms/profile.md](../lms/profile.md)). Phex: "under the clock but all going down". Built.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.
 
@@ -221,7 +225,12 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 
 - [skies.jpg](systems/skies.jpg): the ten kinds of space behind a star system, on the game's map (2026-12-30; Phex: "All 5 and more to be designed")
 - [system-3d.jpg](systems/system-3d.jpg): your star system in 3D from the game, as built (2026-12-30; Phex: "the map stays 2D from usability. 3D is for viewing it")
+- [system-3d-play.jpg](systems/system-3d-play.jpg): the same view to play in, with an order, building, a teleport and a planet's shadow, as built (2026-12-31; Phex: "i would say all interactions. if one wants to flip back they can do it")
 - [galaxy-3d.jpg](galaxy/galaxy-3d.jpg): the galaxy map in 3D, all of it, a region and your system, as built (2026-12-30; Phex: "just add it to the existing view toggle button")
 - [neon-realistic.jpg](galaxy/neon-realistic.jpg): the galaxy map in Neon (left) and Realistic, all of it and close by, as built (2026-12-30; Phex: "neon and realistic. make a setup switch")
 - [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,
   C real by day and glass by night ([../system-designer.md](../system-designer.md), "Planets and suns"). Phex picked B. Built.
+
+## iPad app
+
+- [start-stage.jpg](ipad/start-stage.jpg): the start page "Stage" (2027-01-01), one of three, behind [../ipad-app.md](../ipad-app.md).

@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="../ui/brand.css">
 <style>
 /* The pirates' story as an intro, played live (docs/intro.md). */
-html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #000; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #stage { position: fixed; inset: 0; } #view { width: 100%; height: 100%; display: block; }
 #dark { position: absolute; inset: 0; background: #000; pointer-events: none; }
 #head { position: absolute; left: max(24px, env(safe-area-inset-left), 5vw); top: max(20px, env(safe-area-inset-top), 9vh); max-width: min(560px, 74vw); pointer-events: none; opacity: 0; text-shadow: 0 2px 14px #000c, 0 0 3px #000a; }

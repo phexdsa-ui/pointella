@@ -74,7 +74,7 @@ try {
     check('?chill: straight into a running chill world, no menu', L.g.mode === 'chill' && L.g.phase === 'play' && $('start').hidden && L.g.T > 0);
     check('👤 is there: your avatar frame, with your name', getComputedStyle($('cam-me')).display !== 'none' && $('cam-me').getBoundingClientRect().width > 60 && $('avName').textContent.length > 0);
     await tap($('cam-me'));
-    check('a tap opens your own window, with your name to change and the share disc', !$('meWin').hidden && !$('meShare').hidden && !$('meName').hidden && !d.getElementById('profile') && ['mePhoto', 'mePick', 'meShare'].every((id) => !!$(id).dataset.icon));
+    check('a tap opens your own window, with your name to change and the share disc', !$('meWin').hidden && !$('meShare').hidden && !$('meName').hidden && $('profile').hidden && ['mePhoto', 'mePick', 'meShare'].every((id) => !!$(id).dataset.icon));
     const link = new URL($('meShare').dataset.link);
     check('the link is this page with ?chill and nothing else (no test, no seed)', link.pathname.endsWith('/games/lms.html') && link.search === '?chill', link.href);
     $('meName').value = 'x';

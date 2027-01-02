@@ -74,6 +74,7 @@ the others open beside it at levels 3, 6, 9 and 14, so the row stays even.
 lowest level first; Delinda, Spike, Nyx, Bärchen and Doge walk about (who does what is a choice). More chairs than five: those who walk sit
 down too. Jade is not there yet (he is dots, with no small model), and the space raiders are no crew.
 
+- In the game, who wants to talk to you is loaded first and walks about even without a chair ([lms/crew.md](lms/crew.md)).
 - They walk to things and look at them, stand at the far wall and look out, and rest on a sofa. Through the doors and round the corridor, on
   the right, from room to room, and round whatever stands in the way (`src/station/walks.js`).
 - **Nobody walks through anybody**: a walk is planned whole, with its times, against everyone else's, and only taken if nobody is met on it.

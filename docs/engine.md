@@ -13,6 +13,7 @@ three.js stays underneath for drawing models. The engine is what every page had 
 | --- | --- | --- |
 | `stage.js` | the 3D view: starts three.js, fits its element, runs the frames, fewer pixels on a slow phone, the picture back after lost graphics memory | new |
 | `pace.js` | when a slow phone gets fewer pixels | Brawl |
+| `once.js` | places and skeletons worked out once a picture, however often it is drawn in it | the New Year film |
 | `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
 | `slice.js` | long work in pieces, so the picture keeps moving meanwhile | the station's crew |
 | `surroundings.js` | what polished things mirror, drawn once and drawn anew after lost memory | Gate Racer, the ships page |
@@ -38,8 +39,15 @@ tools build on it, never the other way round.
 
 A page says which frames count, `view.judge(gap)`: not while loading, in a menu or in slow motion. A phone that stays under 45
 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot of the
-screen (`least`). `?px=` on a page keeps them fixed. A new size empties the canvas, so the stage draws its last scene again at once:
+screen (`least`). `?px=` on a page keeps them fixed. With `rise: true` (the films' page) the pixels come back after three seconds
+without a slow picture; when that was too much, the next try waits twice as long. A new size empties the canvas, so the stage draws its last scene again at once:
 no empty frame flashes up.
+
+Fewer pixels help only a slow graphics card. A page that says how long its own code took, `view.judge(gap, work)`, keeps its pixels when that is more than 70 % of the frame, and with `rise` gets them back. The films' page does:
+Phex's phone stood at 0.8, the least, while the processor was the limit.
+
+The films' page never goes under 1.3 (`least`): 0.8 looked blurred on Phex's phone ("sharpness 0.8 is bad or?"). In the New Year film's dance it took 40 ms a picture at 2.0 and 23 at 0.8, so about half of the graphics card's time goes with the
+pixels there. Tried and taken out again: giving pixels back when fewer of them did not help. That takes three seconds to see and a film cuts sooner, so it compared one shot with another and stayed at 2.0 with 25 pictures a second.
 
 **60 and 120 are not always ours.** A phone with an adaptive screen goes from 120 to 60 Hz when nobody touches it, and back at a
 touch. In the frame counter everything doubles at once then: 8.5 to 17 ms a frame, and the code's time too (the processor probably
@@ -69,7 +77,7 @@ has no zoom function") keeps what is between them in its place, so a pinch on th
 
 ## Moving over a map
 
-`const view = createMapView(canvas, { reach })` (`src/engine/map-view.js`), then every frame `view.place(cam, size, { dt })` and the world at minus `view.seen`: a flat world moved
+`const view = createMapView(canvas, { reach })` (`src/engine/map-view.js`; `also` lets the fingers of an element over it move it too, `view.lean(pitch)` tilts), then every frame `view.place(cam, size, { dt })` and the world at minus `view.seen`: a flat world moved
 like a map, with the fingers of Last Man Standing's 3D fights ([lms/battles.md](lms/battles.md), "You steer"). One moves, two zoom, turn and tilt, two taps fly there. `view.go` and
 `view.whole` fly by themselves, `view.ground(x, y)` is the spot under a finger. `tap: (x, y) => ...` gets a tap, `round: () => true` makes one finger turn and tilt (while something is
 followed). The System designer and the game's system in 3D ([lms/system-3d.md](lms/system-3d.md)) use it; the fights still have their own, which also follow fleets.
@@ -98,6 +106,8 @@ For a scene that should look filmed (first the pirates' live shot, [story-scene.
 and lose colour, corners darken, a little grain. The options are at the top of the file. Not together with `createGlow`: it has its own glow, which picks light softly from all pixels.
 
 - Soft picture and glow are worked out at half the size and less: 15 small steps a frame. The scene itself is drawn once.
+- **Edges** are smoothed once more on the finished picture (`SMOOTH` in `film.js`; Phex, 2026-12-31: "looks a bit sharp in edges ... it needs smoothening"). The four samples a pixel has are mixed as bright light, before
+  highlights roll off, so beside a lamp an edge was a stair again. The grain comes after it.
 - Only what is behind the focus goes soft, not what is in front of it.
 - A page calls `stage.judge` before it draws, and draws in `onSize`: a new size empties the canvas, and `stage` cannot draw a film by itself.
 - A material that writes colours as the eye sees them (the mouth's inside in `src/chars/face-rig.js`) shines in a picture of light: turn them into light first (`seen()` there).
@@ -112,6 +122,8 @@ Phex, 2026-12-28, on the Interior designer's whole ship: "the central view is fl
 - **A glow that flashes.** The library's own pass looked at one spot in every 4 x 4 pixels, and took its light whole or not at all. `glow.js` has its own
   now: all 16 count, one very bright pixel only a little, and light comes in softly.
 - **Patterns finer than a pixel.** A shader's dots or seams grow fewer or fainter with `fwidth` before they get that small (`deck()` in `src/station/view.js`).
+- **One broken pixel.** A shader that divides by nothing gives a pixel that is no number, and a glow spreads it into a black block for one frame (the concert
+  film's first look at the palace). `film.js` leaves such pixels out before the glow (`tests/test-engine.html`, "a broken pixel stays one pixel").
 
 To look for flicker, turn the view by a hair a frame and compare the light in small blocks over three frames: moving things change evenly, flicker jumps
 (`tests/test-interior-designer.html`, "a picture that does not flicker").
@@ -148,6 +160,63 @@ bytes sent, MB of pictures and models. It counts and does not time, so the numbe
 browser tests, so a change that makes a page dearer turns its pull request red. Then: make it cheaper, or put the new number into the
 file and say in the pull request why it is worth it. `?table` prints the numbers as they are, `?only=ships,dice` just some pages.
 Script time is only a rough guard, since GitHub's machines are slow and uneven. How smooth a page is, only a phone shows.
+
+### What runs where
+
+Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1 frame every 3 seconds", and "ensure such things are rendered in gpu".
+
+| On the graphics card | On the processor |
+| --- | --- |
+| Every triangle and dot, bent by its bones; the guests (one model, 230 places); sparks, confetti, beams (a shader works out where each is from the time) | The bones of a pose, the 200 to 350 guide points of a character's cloth and hair (`src/chars/swing.js`; live in the film on other cores), who stands where |
+
+- The guide points stay on the processor: each depends on its neighbours, there are few of them, and four small steps take 2 to 4 ms.
+- **Cloth works on plain numbers** (`src/chars/swing.js`): Ivan and Future ask 32 000 times a picture whether a point has gone into a limb. Points and limbs lie in number arrays in there, and a point that can't reach a
+  limb before the next look round isn't asked. A third less time, the result the same to the last digit (compared over the whole film; `askAll` in `test-new-year-smooth.html` keeps it so).
+- **Every place once a picture** (`src/engine/once.js`): a mirror floor and the picture draw the same scene, and three.js worked out every bone and sent every skeleton anew for each. `settle(scene)` does it once and leaves out
+  what is hidden; `oncePerPicture(root)` does it for the skeletons.
+- **A crowd's bones once a picture, not once a corner**: a small picture with a row for each guest, drawn first (`bend` in `src/story/party/crowd.js`); a corner then takes 12 numbers' places from it instead of up to 64 from the picture of all
+  dances. The same picture to the eye.
+- **What is the same for every corner is worked out before the shader**: where a leg's bar begins and ends under the cloth (`ends` in `src/chars/backstop.js`) was worked out anew in each of a quarter of a million corners, 32 looks at the bones and 16
+  products of matrices. Now once a drawing, on the processor. And in a shader a point goes through one matrix after the other, never matrix by matrix.
+- **A small canvas is written as numbers**, not as four thousand `fillRect`: the rings on the stage's screen took 2 ms a picture, now 0.1.
+- **The small models have three corners of their own for each triangle** (36 000 for 12 000 triangles; their pictures are cut that way), so they cost as much as a model three times as fine. In the floor's mirror they
+  are drawn as simply as the guests. Their pictures packed anew would save the same again in the picture itself; not done.
+- Together, eight heavy shots on a phone's setting: 15.0 to 10.8 ms of processor a picture in a headless browser (2026-12-31). A phone is slower by itself, and a quicker picture also needs fewer steps of cloth.
+- **Cloth keeps to five small steps a picture.** The film took 90: it told `fit()` a character's size in every picture, and that hung the cloth anew each time (78 ms instead of 8).
+  `fit()` now does nothing when nothing changed.
+- **A bone's turn is written once, and without its angles.** three.js works out `.rotation` (three angles) each time a `.quaternion` changes, and a cloth point's bone was turned four times a picture. The turn is worked out beside the bone, and
+  `turnsOnly(bones)` (`src/engine/once.js`) stops the angles for a skeleton nobody asks for them. A seventh less for cloth, to the last digit the same.
+- **A late picture must not make the next one late.** The film ran the cloth up for over a second after every jump, the sound went on meanwhile, so it jumped again, for ever. Played live there is no run-up (`party.quick`).
+- **A cut costs nothing.** Phex: "there are massive FPS losses at scene changes". Cloth that comes to a new place hangs anew, up to 90 small steps for each dressed character in one picture. Every shot is now drawn once before the film
+  starts (`party.warm`), how the cloth hangs there is kept (`keep()` in `src/chars/swing.js`), and at the cut it is put there without a step (`rest(kept)`): 62 to 4 ms a cut in a headless browser.
+- **Further away, cloth takes turns** (where the page swings it itself): whoever stands nearer than 17 units, and Ivan, swings in every picture, of the others one a picture (`later` in `party.js`). Whoever is smaller
+  than a fifth of the picture (`TINY`), Ivan too, takes turns and swings at half the speed, which is half the small steps: in the wide shots with the fireworks cloth was still half of the processor's work. A choice made while building. Only live.
+- **On Phex's phone** (2026-12-31, before the last two): 33 to 80 pictures a second instead of 21, sharpness 1.6 to 2.0 instead of 0.8, the processor still the limit (11 to 27 ms). After that the cloth went to other cores (next point).
+- **Cloth on another core** (`src/chars/swing-far.js`; Phex: "actually the rebuild for multi core usage would be nice"). Played live, the film's dressed characters have their cloth and hair worked out in web workers, one for each, three at most
+  and never all of the phone's cores. The page poses the bones and says where they are; the worker (`swing-worker.js`) makes the same steps with the same code (`swing-core.js`), and its answer is drawn with the next picture. All shots,
+  headless: 9.8 to 6.6 ms a picture on the page's own core.
+  - The cloth is one picture late against the legs, but rides with the bone it hangs on. For the same poses it is the same to the last digit (`test-new-year-smooth.html`).
+  - At a cut the kept bones (`keep()`) are put in place in the same picture; an answer still on its way from before the cut is thrown away.
+  - A core that is behind gets no heap of poses: the next one makes up the time. No answer for a second, an error, or a browser without workers: the page swings the cloth itself, as before, with the turns below. Until the workers have loaded too.
+  - There is no memory shared between the cores: that needs headers which GitHub's site cannot send. Each picture sends about 4 kB there and 40 kB back, handed over, not copied.
+  - A worker has no import map, so the code in it is given three.js (`makeSwing(THREE)`), and the page tells it the address.
+  - Not for a hand that holds the cloth (`grip`) or a coat thrown back (`sweep`). Brawl and the other pages still swing on the page; Brawl would be the next to gain. The film's `?cores=0` turns it off, `?fps=1` says how many are at work.
+- **Lean light for a phone** (`lean` of `createFilm` and `createMirror`; "Lighter characters"): the film look's picture holds light in 11 bits a colour (`R11F_G11F_B10F`, 4 bytes for 8) and two samples a pixel for four. A phone's graphics chip works
+  tile by tile in a small memory of its own; what does not fit takes more rounds. The last step smooths edges anyway. Beside the old picture, sharpness 1.5: no pixel more than 25 of 255 apart, 2 on average, which is the grain. The blur's 27 places in its disc are
+  numbers in the shader now, not a sine and cosine each for every pixel. What a phone gains is not measured yet; `tests/test-film-speed.html` says there what the pixels cost.
+- **A shader's `pow` never gets less than nothing**: `pow(1.0 - v, ...)` at an edge, where v can come out a hair over 1, is no number on some graphics cards, and bloom makes a black and white dotted line of it (a laser sheet's far edge). Write `pow(max(0.0, 1.0 - v), ...)`.
+- **Further away, fewer triangles** (`src/engine/coarser.js`): `addSteps(mesh, [0.045, 0.09])` joins up a model's corners anew at load, for two coarser ways to draw it, without another file. The coarser one is taken when its
+  cells are about a dot of the screen wide; shadows and the floor's mirror always take the coarsest. Smaller triangles nobody sees, they only glitter.
+- **Measured wrong, twice**: a page that waits for a test (`?still=1`) takes another way than one that plays, and an average over a shot says nothing about its first picture. Measure what plays, and each cut by itself.
+- **A thing tied to a bone** (a hat, a stick) gets its place from the skeleton's binding (`boneInverses`), where the body's corners are too, not from where the bones stand in the scene: a model can be put up beside its bones.
+- A mirror floor draws the scene twice, and three.js the shadows with it: the film's mirror takes the shadows of the picture before (`shadowMap.autoUpdate` in `party.js`).
+- Of sparks and the like only what is in the air is handed over (`setDrawRange` in `src/story/party/fireworks.js`): 35 000 to 220 000 instead of 770 000.
+- **Whom the camera does not see is left out** (`unseen` in `src/story/party/party.js`): three.js tells it for things that stand still, not for a skinned model that says `frustumCulled = false`. Of five dressed
+  characters two or none are often enough; cloth hangs anew when they come into the picture. Only live: a video is drawn with everybody.
+- **Time it by detail** with `src/engine/costs.js`: a picture until the card has really finished it, then without the characters, the guests, the mirror, the shadows, and what is missing is what each costs.
+  `tests/test-film-speed.html` does it for the New Year film (Phex: "a test identifying detail render times would also be useful"); open it on the phone, a computer without a graphics card says nothing about it.
+  `?fps=1` on `games/film.html` shows pictures a second and the processor's share while it plays.
+- A phone that never gets the whole model: `thin(mesh, cell)` keeps only the coarser one, and `halve(root)` (`squeeze.js`) drops the largest size of its 4096 pictures; both before it is first drawn (Future in the New Year film).
 
 ## Compressed pictures
 

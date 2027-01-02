@@ -21,7 +21,7 @@ export async function createPeople(scene, { step = async () => {}, around, cast 
   for (const [i, [id, how]] of cast.entries()) {
     const home = new THREE.Group(), c = await buildTextured(home, id, { ...how, step: (at, text) => step((i + at) / cast.length, text) }); c.highlights.removeFromParent();
     const one = who[id] = { c, home, actor: createActor(c), size: TALL[id] ?? 1, eyes: null }; scene.add(home); home.visible = false;
-    home.traverse((o) => { if (!o.isMesh || !o.visible) return; o.receiveShadow = !how.small; o.castShadow = false; o.material.envMap = around; o.material.envMapIntensity = 0.7; o.material.side = THREE.FrontSide; if (how.small) o.material.emissiveIntensity = 0; else o.material.emissiveIntensity = id === 'grimm' ? 7 : 1; });
+    home.traverse((o) => { if (!o.isMesh || !o.visible) return; o.receiveShadow = !how.small; o.castShadow = false; o.material.envMap = around; o.material.envMapIntensity = 0.7; if (!c.worn?.meshes.includes(o)) o.material.side = THREE.FrontSide; if (how.small) o.material.emissiveIntensity = 0; else o.material.emissiveIntensity = id === 'grimm' ? 7 : 1; });
     if (how.small && DEAD.includes(id)) { // the small models have no picture of their glowing eyes: two sparks, tied to the head
       const T = RIGGED[id].tune?.marks?.eyes, head = c.rest.order.find((b) => b.name === 'Head'); head.updateWorldMatrix(true, false); m.copy(head.matrixWorld).invert();
       if (T) { one.eyes = T.map((e) => new THREE.Vector3(c.nose[0] + (e[0] + e[2]) / 2, c.nose[1] + (e[1] + e[3]) / 2, c.nose[2] - 0.12).applyMatrix4(m)); one.head = head; }

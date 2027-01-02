@@ -20,18 +20,19 @@ The battle simulator has its own module (`android/sim`) and was an app before.
 | App | Release, file | Downloaded once |
 | --- | --- | --- |
 | Ship Designer | `ship-designer`, `pointella-ship-designer.apk` | the parts' texture, 2 MB; a rival ship (about 6 MB) when you fight it |
-| Character Designer | `character-designer`, `pointella-character-designer.apk` | the gear and moves, 9 MB; a character (about 6 MB) when you open it |
+| Character Designer | `character-designer`, `pointella-character-designer.apk` | the gear and moves, 9 MB, the voices of the stories; a character (about 6 MB) when you open it |
 | Galaxy Designer | `galaxy-designer`, `pointella-galaxy-designer.apk` | nothing. The System designer is in it too: the key Inside opens it |
 | System Designer | `system-designer`, `pointella-system-designer.apk` | nothing |
 | Interior Designer | `interior-designer`, `pointella-interior-designer.apk` | the crew, 13 MB |
 | Scene Editor | `scene-editor`, `pointella-scene-editor.apk` | small ship pictures, 27 MB, when Ships is opened; people and ships when a scene first has them |
 | Face Tool | `face-tool`, `pointella-face-tool.apk` | a character when you open it |
 | Lip Tool | `lip-tool`, `pointella-lip-tool.apk` | a character when you open it |
+| Pointella Films ([films.md](films.md), 2026-12-31) | `films`, `pointella-films.apk` | a film when you watch it, 4 to 135 MB |
 
 They are built like the games below, with these differences:
 
 - **`ToolActivity`** (`android/games`) is their screen: Save puts the file into the phone's downloads (before Android 10 Android asks where), Copy
-  and Paste use the phone's clipboard. A page in an app can do none of that by itself. Back on a second page goes to the first.
+  and Paste use the phone's clipboard. A page in an app can do none of that by itself. Back on a second page goes to the first, and out of a film to the shelf. While a film runs (`Tool.watching`) the screen lies sideways, stays on and is as fast as it can.
 - **`toolApp()`** (`games/game-app.js`) is the page's side. The pages' own Save, Open, Copy and Paste stay as they are: it leads them to
   `window.Tool`. Open takes every kind of file, because Android's picker knows no ".json".
 - **People and ships come one at a time**, when they are first shown: all of them would be 85 MB of people and 636 MB of ships. What was shown
@@ -65,6 +66,9 @@ They are built like the games below, with these differences:
 4. `gameApp({ busy })` in its page and a row in `tests/test-game-apps.html`; for a tool `toolApp()` and `tests/test-tool-apps.html`.
 
 `node tests/check-lists.mjs` names what is missing.
+
+A game that also opens inside Last Man Standing (a [fair](lms/fairs.md)) goes into that app too: its page is found like here, with
+`game-apps.mjs add <id,id>` in `android/lms/build.gradle.kts`.
 
 ## Tests
 

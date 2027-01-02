@@ -16,7 +16,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
-import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createChecks, until, tap, fire, wait, safeCapture, keepStorage } from './test-touch.js';
 import { createLobby } from '../server/lms/match.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -131,13 +131,18 @@ try {
   check(glW ? 'its dots on the GPU like the map\'s' : 'no WebGL2 here: on 2D', L.watchView.view.gl === glW);
   const wgl = q('#watch .wv-gl'), lit = () => { if (glW) return wgl.__glDots?.count ?? 0; const c = d.createElement('canvas'); c.width = 60; c.height = 60; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 60, 60); const px = x.getImageData(0, 0, 60, 60).data; let k = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) k++; return k; };
   check('it is drawn', await until(() => lit() > 30, 3000), String(lit()));
+  check('your Dot Coins and points make room for its bar', await until(() => q('#pts').hidden, 2000));
   const a = L.hudAudit(d);
   check('the HUD over it: no overlaps, all on screen', !a.overlap.length && !a.off.length, [...a.overlap, ...a.off].join(' | '));
   const wPlan = JSON.stringify(L.net.watched.g.sys?.bodies?.map((b) => b.orb) ?? []), hPlan = JSON.stringify(L.g.sys?.bodies?.map((b) => b.orb) ?? []);
   await wait(300);
   check('the minimap shows the watched system (its planets), not yours', wPlan !== hPlan && L.miniGame === L.net.watched.g);
   await tap($('cam-3d')); check('3D there: the watched system, not yours (docs/lms/system-3d.md)', await until(() => { const s3 = L.systemPage.s3; return s3?.items.length && L.net.watched.g.sys.bodies.every((b, j) => { const o = s3.find(`b${j}`), p = L.net.watched.g.sys.at(j); return o && Math.abs(o.at.x * L.net.watched.g.R / 10 - p.x) < 60; }); }, 30000));
-  L.systemPage.leave(); check('…and back to watching', L.watchView.isOn && vis($('watch')) && !vis($('sys3d')));
+  const s3 = L.systemPage.s3; await until(() => L.systemPage.ready, 30000); s3.stage.judge = () => {}; const seen = (el) => !!el && el.getClientRects().length > 0 && w3.getComputedStyle(el).visibility !== 'hidden', w3 = d.defaultView;
+  check('only to look at: its own title, System and ✕, no orders', !L.systemPage.plays && !s3.play && !L.view.lens && ['.fp-name', '.sy-whole', '.fp-close'].every((k) => seen(q(`#sys3d ${k}`))) && !seen($('sk-build')));
+  s3.follow(null); s3.whole(); await wait(1500); { const o = s3.find('b0'), c = q('#sys3d .fp-3d'); for (const e of ['pointerdown', 'pointerup']) fire(w3, c, e, o.sx, o.sy); await wait(100); check('a tap there follows what is under it', !!s3.state.following, `${s3.pick(o.sx, o.sy)}`); }
+  await tap(q('#sys3d .sy-whole')); await wait(100); check('System shows all of it again', !s3.state.following);
+  await tap(q('#sys3d .fp-close')); check('✕ and back to watching', L.watchView.isOn && vis($('watch')) && !vis($('sys3d')));
   const gT = L.g.T; await wait(600);
   check('your own system goes on meanwhile', L.g.T > gT);
   await tap(q('#watch .wv-close')); await wait(300);

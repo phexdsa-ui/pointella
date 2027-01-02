@@ -8,13 +8,21 @@
 <link rel="stylesheet" href="../ui/brand.css">
 <style>
 /* Our films, played live (docs/opening-film.md). */
-html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #000; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #wide { position: fixed; inset: 0; margin: auto; width: min(100vw, 200vh); aspect-ratio: 2; max-height: 100vh; overflow: hidden; container-type: inline-size; }
 #view, #sign { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #dark { position: absolute; inset: 0; background: #000; }
 #say { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; font: 500 max(14px, 1.9cqw) 'Fredoka', sans-serif; color: #fff; text-shadow: 0 1px 6px #000, 0 0 3px #000; }
-#tip { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 9px 18px; border-radius: 99px; background: rgba(10, 14, 31, .72); font: 500 max(14px, 1.7cqw) 'Fredoka', sans-serif; color: #eaf0ff; white-space: nowrap; opacity: 0; transition: opacity .6s; pointer-events: none; } #tip.on { opacity: 1; }
+#tip { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 9px 18px; border-radius: 99px; background: rgba(10, 14, 31, .72); font: 500 max(14px, 1.7cqw) 'Fredoka', sans-serif; color: #eaf0ff; white-space: nowrap; opacity: 0; transition: opacity .6s; pointer-events: none; } #tip.on { opacity: 1; } #tip.low { bottom: 4%; }
 #tip i { width: 9px; height: 9px; border-radius: 50%; background: #7cc0ff; box-shadow: 0 0 10px #7cc0ff; animation: slide 1.8s ease-in-out infinite alternate; } @keyframes slide { from { transform: translateX(-6px); } to { transform: translateX(8px); } }
+/* the New Year film's end: a player takes over (docs/new-year-film.md) */
+#hud { position: absolute; inset: 0; opacity: 0; } #hud[hidden] { display: none; } #hud.live { transition: opacity .3s; }
+#turn { position: absolute; left: 50%; top: 7%; transform: translateX(-50%); padding: .5cqw 2cqw; border-radius: 99px; background: rgba(10, 14, 31, .72); font: 400 max(16px, 2.9cqw)/1.2 'Bungee', sans-serif; color: #fff; text-shadow: 0 0 1.2cqw #408cff; white-space: nowrap; }
+#combo { position: absolute; left: 50%; top: 19%; transform: translateX(-50%); font: 400 max(14px, 2cqw)/1 'Bungee', sans-serif; color: #ffd27a; text-shadow: 0 0 1cqw #ff9a2e; white-space: nowrap; }
+#stick { position: absolute; left: 5%; bottom: 9%; width: max(92px, 14cqw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(10, 14, 31, .5) 60%, rgba(64, 140, 255, .28) 100%); border: 2px dotted #7cc0ff; touch-action: none; }
+#stick i { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d6ebff, #7cc0ff 45%, #2f6fd6); box-shadow: 0 0 1.4cqw #408cff; pointer-events: none; } #stick.down i { box-shadow: 0 0 2.4cqw .5cqw #7cc0ff; }
+#moves { position: absolute; right: 5%; bottom: 13%; width: max(156px, 21cqw); aspect-ratio: 1; } /* each word has room between the discs */ #moves button { position: absolute; width: 40%; aspect-ratio: 1; padding: 0; border: 2px dotted currentColor; border-radius: 50%; background: rgba(10, 14, 31, .72); cursor: pointer; touch-action: none; } #moves button.down { background: rgba(124, 192, 255, .4); box-shadow: 0 0 2cqw currentColor; scale: .92; }
+#moves canvas { position: absolute; inset: 12%; width: 76%; height: 76%; } #moves span { position: absolute; left: 50%; top: 100%; translate: -50% 0; font: 500 max(11px, 1.15cqw)/1.2 'Fredoka', sans-serif; color: #eaf0ff; text-shadow: 0 1px 4px #000; }
 #keys { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #keys.on, #card:not([hidden]) ~ #keys { opacity: 1; } #keys.on > *, #card:not([hidden]) ~ #keys > * { pointer-events: auto; } #card:not([hidden]) ~ #keys :is(#pause, #skip) { display: none; }
 #card { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; background: radial-gradient(circle at 50% 45%, #10182c, #000 75%); }
@@ -22,41 +30,49 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
 .always { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 6px 4px 14px; border: 0; border-radius: 99px; background: rgba(10, 14, 31, .72); color: #eaf0ff; font: 500 15px/1.1 'Fredoka', sans-serif; cursor: pointer; } .always[hidden], #card:not([hidden]) ~ #keys .always { display: none; }
 #card h2 { margin: 0; font: 400 clamp(26px, 7vmin, 60px)/1.1 'Bungee', sans-serif; color: #fff; }
 #card p { margin: 0; max-width: 32em; font: 500 17px/1.4 'Fredoka', sans-serif; color: #c9d6f2; } #card .bad { color: #ff9a8a; } #size { font-size: 15px !important; color: #8fa3cc !important; }
+#ask small { font: 500 12px/1 'Fredoka', sans-serif; }
+#rate { position: absolute; left: 1%; top: 1%; max-width: 34%; box-sizing: border-box; padding: 4px 10px; border-radius: 14px; background: rgba(10, 14, 31, .72); color: #eaf0ff; font: 500 13px/1.3 'Fredoka', sans-serif; pointer-events: none; }
 #ask { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
 #steps { display: flex; gap: 8px; } #steps i { width: 9px; height: 9px; border-radius: 50%; background: #7cc0ff; opacity: .2; } #steps i.on { opacity: 1; box-shadow: 0 0 10px #7cc0ff; }
 </style>
 </head>
 <body>
-<div id="wide"><canvas id="view"></canvas><canvas id="sign"></canvas><div id="dark"></div><div id="say"></div><div id="tip"><i></i><span>Drag to look around</span></div></div>
-<div id="card"><h2 id="name"></h2><p id="about"></p><p id="size"></p><div id="steps" hidden></div><div id="ask"><button class="pt-btn game" id="play" type="button">Watch</button><button class="pt-btn" id="later" type="button">Not now</button></div><button class="always" type="button" role="switch" hidden><span>Play at every start</span><i class="pt-switch" aria-hidden="true"></i></button></div>
+<div id="wide"><canvas id="view"></canvas><canvas id="sign"></canvas><div id="dark"></div><div id="say"></div><div id="hud" hidden><div id="turn">Your turn</div><div id="combo"></div><div id="stick"><i></i></div><div id="moves"></div></div><div id="tip"><i></i><span>Drag to look around</span></div></div>
+<div id="card"><h2 id="name"></h2><p id="about"></p><p id="size"></p><div id="steps" hidden></div><div id="ask"><button class="pt-btn game" id="play" type="button">Watch</button><button class="pt-btn game" id="other" type="button" hidden></button><button class="pt-btn" id="later" type="button">Not now</button></div><button class="always" type="button" role="switch" hidden><span>Play at every start</span><i class="pt-switch" aria-hidden="true"></i></button></div>
 <div id="keys"><button class="always" type="button" role="switch" hidden><span>Play at every start</span><i class="pt-switch" aria-hidden="true"></i></button><button class="pt-disc sm" id="pause" type="button" aria-label="Pause">❚❚</button><button class="pt-disc sm" id="full" type="button" aria-label="Fullscreen">⛶</button><button class="pt-disc sm" id="skip" type="button" aria-label="Skip the film">▶▏</button></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// ?film=opening|pirates|battle   ?in=lms: over the game (games/lms/story-door.js): it asks before it loads anything, and leaves by itself at the end
+// ?film=opening|pirates|battle|newyear|concert   ?in=lms: over the game (games/lms/story-door.js): it asks before it loads anything, and leaves by itself at the end
 // &start=play: the game's start, it loads and plays at once, with Skip; &start=ask: it asks first. Both have the switch "Play at every start"
-// ?px=<n> pixels fixed   ?still=1 loads at once and waits: window.__cut.paint(t, dt) draws any second (recording, tests)   ?mute=1 no sound   ?play=1 without a tap
-import { FILMS } from '../src/story/shots.js';
+// ?in=films: in the Films page (games/films.html), the same with start=play; start=hold: it loads, then waits for __cut.jump / pause / dance (the studio)
+// ?from=dance: it begins where the viewer dances (a film with a `play` shot)
+// ?px=<n> pixels fixed   ?still=1 loads at once and waits: window.__cut.paint(t, dt) draws any second (recording, tests)   ?mute=1 no sound   ?fps=1 how fast it runs   ?play=1 without a tap   ?light=1 the lighter people a phone gets (light=0: not)   ?cores=<n> how many processor cores the cloth gets beside the page's own (0: none)   ?warm=0 without drawing each scene once before the start (tests)
+import { BEAT, FILMS } from '../src/story/shots.js';
 import { readVoice, VOICES } from '../src/chars/voice.js';
 import { keepFetch } from '../src/res/keep.js';
 import { createStage } from '../src/engine/stage.js';
 import { createLook } from '../src/story/look.js';
+import { createStrike } from '../src/story/strike.js';
 import { fullKey, enterFull } from '../ui/fullscreen.js';
 import { createStoryDoor } from './lms/story-door.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), k01 = (x) => Math.max(0, Math.min(1, x)), STEPS = 12;
-const name = Object.hasOwn(FILMS, q.get('film') ?? '') ? q.get('film') : 'opening', FILM = FILMS[name], inside = q.get('in') === 'lms', start = inside ? q.get('start') : null, mute = q.get('mute') === '1', sign = $('sign'), g = sign.getContext('2d');
-const S = window.__cut = { name, ready: false, loading: false, playing: false, ended: false, error: null, t: 0, frames: 0, voices: {} }, faces = {};
-let quiet = false, story = null, cut = null, logo = null, signs = null, T = {}, sound = null, keysAt = 0;
+let LIGHT = q.has('light') ? q.get('light') !== '0' : matchMedia('(pointer: coarse)').matches; // a phone gets lighter people
+const name = Object.hasOwn(FILMS, q.get('film') ?? '') ? q.get('film') : 'opening', FILM = FILMS[name], inside = ['lms', 'films'].includes(q.get('in')), start = inside ? q.get('start') : null, hold = start === 'hold', dance = q.get('from') === 'dance' && FILM.shots.some((s) => s.play), mute = q.get('mute') === '1', sign = $('sign'), g = sign.getContext('2d');
+const S = window.__cut = { name, ready: false, loading: false, playing: false, ended: false, error: null, t: 0, frames: 0, voices: {} }, faces = S.faces = {};
+let quiet = false, story = null, cut = null, strike = null, logo = null, signs = null, T = {}, P = {}, sound = null, keysAt = 0;
 // a drag looks around, on pause too; a word about it once the first scene stands
 const look = S.look = createLook($('wide'), { onUse: () => { $('tip').classList.remove('on'); }, onMove: () => { if (S.ready && !S.playing && !S.ended) S.paint(S.t, 0); } });
 const again = () => { if (S.ready && !S.playing) S.paint(S.t, 0); };
-const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, onFrame: frame, onBack: () => { story?.intro?.again?.(); again(); },
+const stage = S.stage = createStage({ canvas: $('view'), pixels: q.get('px'), options: { alpha: false, antialias: false }, rise: true, least: 1.3 /* less looks blurred (Phex: "sharpness 0.8 is bad or?") */, onFrame: frame, onBack: () => { (story?.intro ?? story?.party)?.again?.(); again(); },
   onSize: () => { const d = Math.min(2, devicePixelRatio); sign.width = Math.round(sign.clientWidth * d); sign.height = Math.round(sign.clientHeight * d); again(); } });
 
+const MOUTH = ['jawOpen', 'mouthWide', 'mouthRound', 'lipPress', 'upperLipRaise'];
 // second t of the film, drawn: the scene, the station's display and alarms, the numbers, the words said
 S.paint = (t, dt, voices = S.voices) => {
   const { shot: s, at } = cut.show(t, faces, look.lens), left = s.secs - at, L = s.lines?.findLast((l) => at >= l[0]), v = L && voices[L[2]], age = L ? at - L[0] : 0, over = !L || (v ? age > v.dur : age > 2);
   for (const [id, one] of Object.entries(T)) faces[id] = { ...one.update(dt || 0.016, { mood: id === 'captain' ? 'neutral' : 'anger', ...(L?.[1] === id && v ? { talking: !over, text: L[2], at: v.said(age) * L[2].length, level: v.level(age), mouth: v.mouth(age) } : {}) }) };
+  if (story.party) { for (const id of Object.keys(faces)) delete faces[id]; if (v && !over) { const p = P[L[1]].update(dt || 0.016, { mood: 'neutral', talking: true, text: L[2], at: v.said(age) * L[2].length, level: v.level(age), mouth: v.mouth(age) }); for (const k of MOUTH) if (p[k] !== undefined) faces[L[1]] = { ...faces[L[1]], [k]: p[k] }; } } // only the mouth is the voice's, the rest is the scene's
   const none = s.black || s.screen, W = sign.width, H = sign.height, st = s.status; if (st && !s.screen) signs.ready({ h: H * 0.15, state: st }); if (!none) story.draw(); $('view').style.visibility = none ? 'hidden' : '';
   $('dark').style.opacity = s.black && !s.logo ? 1 : Math.max(s.open ? 1 - at / s.open : 0, s.close ? 1 - left / s.close : 0, 0); g.clearRect(0, 0, W, H);
   if (s.screen) { g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); signs.plan(g, { turn: look.yaw * 0.8, x: W / 2, y: H * 0.42, r: H * (0.56 + 0.01 * at), t, state: { ...st, spread: st.grow ? 1 + st.spread * k01(at / s.secs * 1.3) : st.spread, way: st.way + (st.on ?? 0) * k01(at / s.secs) } }); signs.alert(g, { W, H, t, text: s.screen, y: 0.89, h: 0.085, k: k01(at / 0.2) }); }
@@ -64,24 +80,39 @@ S.paint = (t, dt, voices = S.voices) => {
   if (s.alert && at > s.alert[1]) signs.alert(g, { W, H, t, text: s.alert[0], y: 0.5, k: k01((at - s.alert[1]) / 0.22) });
   if (s.count) { const c = s.count, m = s.run ? k01((at - s.run[0]) / (s.run[1] - s.run[0])) : k01(at / s.secs), n = (a, b) => String(Math.round(a + (b - a) * m)), big = s.big ? 0.13 : 0.062, put = (text, x, colour, glow) => signs.words(g, text, { x, y: H * (s.big ? 0.8 : 0.9), h: H * big, t, k: s.big ? k01(at / 0.8) : 1, colour, glow });
     if (c[0] !== null) { const a = n(c[0], c[2]); put(a, W * 0.05 + signs.width(a, H * big) / 2, '#a9ccff', '#408cff'); } if (c[1] !== null) { const b = n(c[1], c[3]); put(b, W * 0.95 - signs.width(b, H * big) / 2, '#ff9a86', '#ff4a3c'); } }
-  if (s.title) { const k = k01((at - 0.67) / 2); g.globalAlpha = 0.5 * k; g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; signs.words(g, s.title[0], { x: W / 2, y: H * 0.7, h: H * 0.13, most: W * 0.82, t, k, glow: '#408cff' }); if (at > 3) signs.words(g, s.title[1], { x: W / 2, y: H * 0.83, h: H * 0.036, t, k: k01((at - 3) / 1), colour: '#8fbaff' }); }
+  if (s.title) { const k = k01((at - 0.67) / 2); g.globalAlpha = (s.high ? 0.3 : s.gold ? 0.12 : 0.5) * k; g.fillStyle = '#05070f'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; signs.words(g, s.title[0], { x: W / 2, y: H * (s.high ? 0.2 : 0.7), h: H * 0.13, most: W * 0.82, t, k, glow: s.gold ? '#ff9a3c' : '#408cff', colour: s.gold ? '#ffe6a8' : '#eaf0ff' }); if (at > 3) signs.words(g, s.title[1], { x: W / 2, y: H * (s.high ? 0.36 : s.gold ? 0.86 : 0.83), h: H * (s.gold ? 0.075 : 0.036), t, k: k01((at - 3) / 1), colour: s.gold ? '#ffd27a' : '#8fbaff' }); }
   if (s.logo) { const w = W * 0.72; logo.draw(g, { x: (W - w) / 2, y: (H - w * logo.ratio) / 2, w, t: at + 0.6, W, H, dpr: 1 }); }
+  hud(s, at, t, dt); if (strike?.waits) strike.draw(g, W, H, W / sign.clientWidth);
   $('say').textContent = L && age < (v?.dur ?? 2) + 0.4 ? (L[3] ? `Explorers, ${VOICES[L[1]].name}: ${L[2]}` : L[2]) : '';
 };
 
+// ---- the New Year film's end: a player takes over a dancer. In the film a written hand shows how, then the keys are the viewer's own (src/story/party/player.js)
+const TINT = ['#ff5f8f', '#ffc04a', '#5fe08a', '#7cc0ff'], hand = { x: 0, y: 0, move: null }; let handAt = null, G = null;
+function setHud() {
+  story.party.MOVES.forEach(([, word], i) => { const b = document.createElement('button'), c = document.createElement('canvas'), w = document.createElement('span'), dots = story.party.figure(i), k = c.getContext('2d'); b.type = 'button'; b.style.color = TINT[i]; b.ariaLabel = word; w.textContent = word; b.style.cssText += [';left:-6%;top:28%', ';left:30%;top:0', ';left:30%;top:66%', ';left:66%;top:28%'][i]; c.width = c.height = 120; k.fillStyle = TINT[i]; for (const [x, y, s] of dots) { k.beginPath(); k.arc(60 + x * 50, 60 + y * 50, 3.6 * s, 0, 7); k.fill(); } b.append(c, w); $('moves').append(b); b.onpointerdown = (e) => { e.stopPropagation(); take(); hand.move = i; b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 160); }; b.onclick = (e) => e.stopPropagation(); });
+  const st = $('stick'), to = (e) => { const r = st.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width * 0.36), y = -(e.clientY - r.top - r.height / 2) / (r.width * 0.36), l = Math.max(1, Math.hypot(x, y)); hand.x = x / l; hand.y = y / l; }, off = () => { hand.x = hand.y = 0; st.classList.remove('down'); };
+  st.onpointerdown = (e) => { e.stopPropagation(); take(); try { st.setPointerCapture(e.pointerId); } catch {} st.classList.add('down'); to(e); }; st.onpointermove = (e) => { if (st.classList.contains('down')) { e.stopPropagation(); to(e); } }; st.onpointerup = st.onpointercancel = off; st.onclick = (e) => e.stopPropagation();
+}
+function take() { if (G || !S.playing) return; cut.stay = cut.shots.find((s) => s.play); goRound(); G = S.game = story.party.takeOver(); $('turn').textContent = 'You dance!'; $('hud').classList.add('live'); }
+function hud(s, at, t, dt) {
+  const h = $('hud'); h.hidden = !s.play; if (!s.play) return; const show = k01((at - 0.7) / 0.6), P = story.party.player, d = G ? { ...hand, stick: true } : handAt(at); h.style.opacity = show; $('stick').firstChild.style.translate = `${d.x * 90}% ${-d.y * 90}%`; if (!G) { $('stick').classList.toggle('down', d.stick); [...$('moves').children].forEach((b, i) => b.classList.toggle('down', d.down === i)); }
+  const beat = Math.exp(-(t * 2 % 1) * 4); $('moves').style.scale = 1 + 0.03 * beat; $('combo').textContent = P?.combo > 1 ? `On the beat ×${P.combo}` : G && P?.last === 'miss' && t - P.since < 0.8 ? 'Tap on the beat' : '';
+}
+
 // ---- loading: nothing before the tap
 async function load() {
-  if (S.loading) return; S.loading = true; $('ask').hidden = true; $('size').hidden = true; $('steps').hidden = false; $('later').textContent = 'Skip'; $('ask').hidden = false; $('play').hidden = true;
+  if (S.loading) return; S.loading = true; $('ask').hidden = true; $('size').hidden = true; $('steps').hidden = false; $('later').textContent = 'Skip'; $('ask').hidden = hold; $('play').hidden = $('other').hidden = true;
   const step = async (k, text) => { if (text) $('about').textContent = text; [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < k * STEPS)); await new Promise((r) => setTimeout(r)); };
   try {
     await step(0.02, 'Loading…');
     const [{ createStory }, { createSigns }, { createTalker }, { RIGGED }, { makeLogo }] = await Promise.all([import('../src/story/film.js'), import('../src/story/signs.js'), import('../src/chars/talk.js'), import('../src/chars/cast/rigged.js'), import('./lms/logo.js')]);
-    stage.fit(); story = S.intro = await createStory(stage, { film: name, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut;
-    for (const [i, id] of ['grimm', 'warrior', 'captain'].entries()) if (story.people) { const one = createTalker({ seed: 3 + i * 2 }); T[id] = { update: (dt, o) => one.update(dt, { ...o, tune: RIGGED[id].tune }) }; }
+    stage.fit(); story = S.intro = await createStory(stage, { film: name, dots: name === 'newyear' ? (await import('./dice-head.js')).HEAD_DOTS : null, light: LIGHT, step: (k) => step(0.05 + k * 0.8) }); cut = S.cut = story.cut; strike = S.strike = createStrike({ shots: cut.shots, look, mark: () => { const c = stage.cam, a = sign.clientWidth / 2, b = sign.clientHeight / 2, v = c.position.clone().set(...story.party.mark()), e = v.clone().applyMatrix4(c.matrixWorldInverse), far = Math.max(0.1, -e.z); v.project(c); return { x: a + v.x * a, y: b - v.y * b, r: 0.64 / far * c.projectionMatrix.elements[5] * b, behind: e.z > -0.1, side: Math.sign(-e.x) || 1 }; } }); if (story.party) { story.party.quick = !q.has('still'); if (!q.has('still')) { const { createFar, coresFor } = await import('../src/chars/swing-far.js'), dressed = Object.values(story.party.people.who).filter((o) => o.c.worn).length; story.party.far = createFar({ cores: q.has('cores') ? +q.get('cores') : Math.min(dressed, coresFor()) }); } ({ handAt } = await import('../src/story/party/player.js')); if (story.party.MOVES) setHud(); }
+    for (const [i, id] of ['grimm', 'warrior', 'captain'].entries()) if (story.intro) { const one = createTalker({ seed: 3 + i * 2 }); T[id] = { update: (dt, o) => one.update(dt, { ...o, tune: RIGGED[id].tune }) }; }
+    if (story.party) for (const id of new Set(cut.shots.flatMap((s) => (s.lines ?? []).map((l) => l[1])))) { const one = createTalker({ seed: 5 }), tune = (RIGGED[id].looks?.coat ?? RIGGED[id]).tune; P[id] = { update: (dt, o) => one.update(dt, { ...o, tune }) }; }
     const lines = cut.shots.flatMap((s) => s.lines ?? []);
-    [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ stage: FILM.shots.some((s) => s.status) ? stage : null }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen()]);
-    await step(0.88, 'Lights, camera…'); for (const [i, s] of cut.shots.entries()) { if (!s.black && !s.screen && cut.shots.findIndex((x) => x.set === s.set && x.id === s.id) === i) { S.paint(s.from + s.secs / 2, 0.016); await step(0.88 + 0.12 * i / cut.shots.length); } } // each scene once, so that no cut stalls
-    S.paint(0, 0.016); S.ready = true; if (!S.left && !q.has('still')) begin();
+    [logo, signs] = await Promise.all([makeLogo({ layout: 'line', detail: 1 }), createSigns({ stage: FILM.shots.some((s) => s.status) ? stage : null }), ...lines.map(async ([, id, text]) => { S.voices[text] = await readVoice(id, text); }), mute ? null : listen(), mute || !story.party?.MOVES ? null : readRound()]);
+    await step(0.88, 'Lights, camera…'); if (!q.has('still') && q.get('warm') !== '0') { for (const [i, s] of cut.shots.entries()) { if (!s.black && !s.screen && (!dance || s.play) && (story.party || cut.shots.findIndex((x) => x.set === s.set && x.id === s.id) === i)) { if (story.party) story.party.warm = true; S.paint(story.party ? s.from + 0.001 : s.from + s.secs / 2, 0.016); await step(0.88 + 0.12 * i / cut.shots.length); } } if (story.party) story.party.warm = false; } // each scene once, so that no cut stalls; at the party every cut, as the cloth hangs there (party.js, warm)
+    S.paint(0, 0.016); S.ready = true; if (hold) { $('card').hidden = $('keys').hidden = true; } else if (!S.left && !q.has('still')) begin();
     if (q.has('still')) { $('card').hidden = true; $('keys').hidden = true; }
   } catch (e) { S.error = String(e?.message ?? e); $('about').textContent = `Could not load: ${S.error}`; $('about').classList.add('bad'); $('steps').hidden = true; if (start === 'play') setTimeout(() => { if (!S.left) leave(); }, 2500); throw e; } // nobody asked for it: the game goes on
 }
@@ -90,39 +121,70 @@ async function listen() {
   try { const r = await keepFetch(`../media/films/${name}.mp3`); if (!r.ok) throw new Error(r.status); sound = S.sound = new Audio(URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }))); } catch (e) { console.warn('film sound', e.message); }
 }
 
+// the player's part has no end: its music goes round by itself (tools/film/round.py), played by the browser's sound engine, which joins it without a gap; the film's own file fades out under
+// it. Phex: "the sound loop at the end is not smooth and resets dancing all the time": the file used to be set back eight seconds, and the dances with it
+const ROUND = [0.5, 32.5]; let ears = null, round = null, going = null;
+async function readRound() { try { const r = await keepFetch(`../media/films/${name}-round.mp3`); if (!r.ok) throw new Error(r.status); ears ??= new AudioContext(); round = await ears.decodeAudioData(await r.arrayBuffer()); } catch (e) { console.warn('film round', e.message); } }
+function goRound() {
+  if (!round || going) return; const own = sound, from = cut.stay.from, src = ears.createBufferSource(), vol = ears.createGain(), t0 = ears.currentTime + 0.03, at = (own && !own.paused ? own.currentTime : S.t) + 0.03; ears.resume(); quiet = S.quiet = false; // begun at the dance, the film's own file may never have played
+  src.buffer = round; src.loop = true; [src.loopStart, src.loopEnd] = ROUND; vol.gain.setValueAtTime(0, t0); vol.gain.linearRampToValueAtTime(1, t0 + 0.12); src.connect(vol).connect(ears.destination); src.start(t0, ROUND[0] + Math.max(0, at - from) % (ROUND[1] - ROUND[0]));
+  going = S.going = { src, get t() { return at + ears.currentTime - t0; } }; if (own) { const out = setInterval(() => { own.volume = Math.max(0, own.volume - 0.2); if (!own.volume) { clearInterval(out); own.pause(); own.volume = 1; } }, 25); }
+}
+function stopRound() { if (going) { going.src.stop(); going = S.going = null; } if (cut) cut.stay = null; }
+
 // ---- playing
+// ?fps=1: pictures a second, and how long the processor works on one; the rest of the time it waits for the graphics card
+const rate = q.get('fps') === '1' ? (() => { const box = document.createElement('div'); box.id = 'rate'; $('wide').append(box); let n = 0, all = 0, work = 0; return (gap, ms) => { n++; all += gap; work += ms; if (all < 1000) return; box.textContent = `${Math.round(n * 1000 / all)} a second · processor ${(work / n).toFixed(0)} of ${(all / n).toFixed(0)} ms · sharpness ${stage.pixels.toFixed(1)}${story?.party?.far?.ready ? ` · cloth ${story.party.far.ms.toFixed(0)} ms on ${story.party.far.cores} more` : ''}`; n = all = work = 0; }; })() : null;
 function frame(now, gap) {
-  if (!S.playing) return; stage.judge(gap); const dt = Math.min(0.1, gap / 1000), heard = sound && !sound.paused && sound.currentTime > 0 ? sound.currentTime : null;
+  if (!S.playing) return; stage.judge(gap, S.work); const dt = Math.min(0.1, gap / 1000), heard = going ? going.t : sound && !sound.paused && sound.currentTime > 0 && !cut.stay ? sound.currentTime : null;
   let t = S.t + dt; if (heard !== null) { const off = heard - t; t = Math.abs(off) > 0.2 ? heard : t + off * 0.08; } // the sound's clock ticks in small jumps: follow it softly
-  S.t = Math.max(S.t, Math.min(cut.secs, t)); look.update(dt); tip(); S.paint(S.t, dt); S.frames++;
+  const stop = hold ? null : strike.stops(S.t, t); if (stop !== null) { strike.begin(); S.t = stop; sound?.pause(); }
+  if (strike.waits) { story.party.alive += dt; look.update(dt); tip(); S.paint(S.t, dt); S.frames++; if (keysAt && now > keysAt) { keysAt = 0; $('keys').classList.remove('on'); } if (strike.step(dt)) ring(); return; } // the viewer's note: all wait
+  if (look.free && !(S.t >= strike.shot.from && t < strike.shot.from + strike.shot.secs)) look.reset();
+  if (dance && !G && (!round || ears.state === 'running')) take(); // straight to the dance: the keys are the viewer's as soon as there is sound (a browser may want a touch first, until then the film's hand shows how)
+  const own = cut.shots.find((s) => s.play); if (own && S.t >= own.from && (cut.stay || S.t < own.from + own.secs)) { if (G) { G.step(dt, S.t, hand); hand.move = null; } if (t > own.from + own.secs - 0.3) take(); } // the viewer dances for as long as they like: the clock just goes on, and so does everybody's dance
+  S.t = Math.max(S.t, cut.stay ? t : Math.min(cut.secs, t)); look.update(dt); tip(); const t0 = performance.now(); S.paint(S.t, dt); S.frames++; S.work = performance.now() - t0; if (rate) rate(gap, S.work);
   if (keysAt && now > keysAt) { keysAt = 0; $('keys').classList.remove('on'); }
-  if (S.t >= cut.secs - 0.03) leave();
+  if (!cut.stay && S.t >= cut.secs - 0.03) leave();
 }
 const showKeys = (ms = 3200) => { $('keys').classList.add('on'); keysAt = performance.now() + ms; };
 // a browser lets sound start only from a touch: until then the film plays on without it and says so
-function tip() { const deaf = quiet && S.t > 0.5 && S.t < 14; $('tip').lastChild.textContent = deaf ? 'Tap for sound' : 'Drag to look around'; $('tip').classList.toggle('on', deaf || (!look.used && S.t > 4 && S.t < 10)); }
-function hear() { if (sound) { sound.currentTime = S.t; sound.play().then(() => { quiet = S.quiet = false; if (!S.playing) sound.pause(); }, (e) => { quiet = S.quiet = e.name === 'NotAllowedError'; }); } }
-function begin() { $('card').hidden = true; look.reset(); S.ended = false; S.playing = true; S.t = 0; hear(); stage.start(); if (start) showKeys(8000); }
-function pause(on) { if (!S.ready || S.ended || S.playing === !on) return; S.playing = !on; $('pause').textContent = on ? '▶' : '❚❚'; $('pause').ariaLabel = on ? 'Play' : 'Pause'; if (on) { sound?.pause(); stage.stop(); $('keys').classList.add('on'); keysAt = 0; } else { hear(); stage.start(); showKeys(); } }
+function tip() { if (strike?.waits) { $('tip').lastChild.textContent = 'Look around, then hit the triangle'; $('tip').classList.add('on', 'low'); return; } $('tip').classList.remove('low'); const deaf = quiet && (dance ? !G : S.t > 0.5 && S.t < 14); $('tip').lastChild.textContent = deaf ? 'Tap for sound' : 'Drag to look around'; $('tip').classList.toggle('on', deaf || (!look.used && !dance && S.t > 4 && S.t < 10)); }
+function ring() { S.t = strike.go(); hear(); }
+function hear() { if (strike?.waits) return; if (going) { ears.resume(); return; } if (sound && !cut.stay) { sound.currentTime = S.t; sound.play().then(() => { quiet = S.quiet = false; if (!S.playing) sound.pause(); }, (e) => { quiet = S.quiet = e.name === 'NotAllowedError'; }); } }
+// the studio's hand on it (games/films.html): to any second, and into the dance and out again
+function loose() { strike?.end(); stopRound(); if (G) { G = S.game = null; story.party.takeOver(false); $('turn').textContent = 'Your turn'; $('hud').classList.remove('live'); } }
+S.jump = (t) => { if (!S.ready) return; loose(); look.reset(); S.ended = false; S.t = Math.max(0, Math.min(cut.secs - 0.04, t)); if (S.playing) hear(); else S.paint(S.t, 0.016); };
+S.pause = (on) => pause(on);
+S.dance = () => { const own = S.ready && cut.shots.find((s) => s.play); if (!own) return; S.jump(own.from + 0.4); (ears ??= mute ? null : new AudioContext())?.resume(); pause(false); take(); };
+function begin() { strike.end(); stopRound(); $('card').hidden = true; look.reset(); G = S.game = null; story.party?.takeOver(false); $('turn').textContent = 'Your turn'; S.ended = false; S.playing = true; S.t = dance ? cut.shots.find((s) => s.play).from + 0.4 : 0; hear(); stage.start(); if (start) showKeys(8000); }
+function pause(on) { if (!S.ready || S.ended || S.playing === !on) return; S.playing = !on; $('pause').textContent = on ? '▶' : '❚❚'; $('pause').ariaLabel = on ? 'Play' : 'Pause'; if (on) { sound?.pause(); if (going) ears.suspend(); stage.stop(); $('keys').classList.add('on'); keysAt = 0; } else { hear(); stage.start(); showKeys(); } }
 // the end, or skipped: over the game the frame goes away, on its own page the card comes back
 function leave() {
-  S.playing = false; S.ended = S.left = true; stage.stop(); sound?.pause(); $('keys').classList.remove('on'); $('tip').classList.remove('on'); if (inside) { parent.postMessage({ film: 'leave', name }, '*'); return; }
-  $('steps').hidden = true; $('about').textContent = FILM.about; $('play').textContent = S.ready ? 'Watch again' : 'Watch'; $('play').hidden = false; $('later').hidden = true; $('card').hidden = false;
+  if (hold) { if (!S.ready) return; pause(true); loose(); S.paint(Math.min(S.t, cut.secs - 0.04), 0.016); return; } // it stays, on its last picture
+  strike?.end(); S.playing = false; S.ended = S.left = true; stage.stop(); sound?.pause(); stopRound(); $('keys').classList.remove('on'); $('tip').classList.remove('on'); if (inside) { parent.postMessage({ film: 'leave', name }, '*'); return; }
+  $('steps').hidden = true; $('about').textContent = FILM.about; choices(); $('play').hidden = false; $('later').hidden = true; $('card').hidden = false;
 }
-$('play').onclick = () => { S.left = false; enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); if (S.ready) begin(); else load(); };
+// a film with lighter people has two starts, one for each. What is loaded stays loaded: the other one starts the page anew
+function choices() {
+  const two = !!FILM.lightMb && !inside, say = (b, light, again) => { b.replaceChildren(light ? 'Lighter characters' : 'Max detail'); const s = document.createElement('small'); s.textContent = again ? 'Watch again' : `${light ? FILM.lightMb : FILM.mb} MB`; b.append(s); };
+  $('other').hidden = !two; if (!two) { $('play').textContent = S.ready ? 'Watch again' : 'Watch'; return; } say($('play'), LIGHT, S.ready); say($('other'), !LIGHT, false);
+}
+$('other').onclick = () => { if (!S.loading) { LIGHT = !LIGHT; $('play').onclick(); return; } q.set('light', LIGHT ? '0' : '1'); q.set('play', '1'); location.search = q; };
+$('play').onclick = () => { S.left = false; if (FILM.shots.some((s) => s.play) && !mute) (ears ??= new AudioContext()).resume(); /* sound may start only from a touch */ enterFull(); setTimeout(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), 300); if (S.ready) begin(); else load(); };
 $('later').onclick = leave; $('skip').onclick = (e) => { e.stopPropagation(); leave(); }; $('pause').onclick = (e) => { e.stopPropagation(); pause(S.playing); };
-$('wide').onclick = () => { if (S.playing && quiet) hear(); if (S.playing && !look.dragged) showKeys(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); if (e.key === ' ' && S.ready) { e.preventDefault(); pause(S.playing); } const w = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key]; if (w && S.ready && !S.ended) { e.preventDefault(); look.turn(...w); } });
-fullKey($('full'), 'on');
-if (inside && name === 'opening') { // the switch, on the card and beside the keys
+$('wide').onclick = (e) => { if (S.playing && !look.dragged && strike.waits) { const r = sign.getBoundingClientRect(); if (strike.tap(e.clientX - r.left, e.clientY - r.top)) { ring(); return; } } if (S.playing && quiet) hear(); if (S.playing && !look.dragged) showKeys(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); if (e.key === 'Enter' && S.playing && strike.waits) { e.preventDefault(); ring(); } if (e.key === ' ' && S.ready) { e.preventDefault(); pause(S.playing); } const w = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key]; if (w && S.ready && !S.ended) { e.preventDefault(); look.turn(...w); } });
+fullKey($('full'), 'on'); try { if (inside && parent.document.documentElement.classList.contains('in-app')) $('full').style.display = 'none'; } catch { /* the page round it is not ours */ } // an app always has the whole screen
+if (q.get('in') === 'lms' && name === 'opening') { // the switch, on the card and beside the keys
   const door = createStoryDoor(), all = [...document.querySelectorAll('.always')], show = () => all.forEach((b) => { b.ariaChecked = String(door.always); b.lastChild.classList.toggle('on', door.always); });
   for (const b of all) { b.hidden = false; b.onclick = (e) => { e.stopPropagation(); door.setAlways(!door.always); show(); if (S.playing) showKeys(); }; } show();
 }
 
 for (let i = 0; i < STEPS; i++) $('steps').append(document.createElement('i'));
-const secs = FILM.shots.reduce((n, s) => n + s.beats, 0) * 2 / 3;
-$('name').textContent = FILM.title; $('about').textContent = FILM.about; $('size').textContent = `${secs < 100 ? `${Math.round(secs / 10) * 10} seconds` : `${Math.round(secs / 60)} minutes`}, with sound. ${FILM.mb} MB the first time.`; $('later').hidden = !inside; if (start) $('later').textContent = 'Skip';
-if (q.has('still') || q.has('play') || start === 'play') load();
+const secs = FILM.shots.reduce((n, s) => n + s.beats, 0) * (FILM.beat ?? BEAT);
+$('name').textContent = FILM.title; $('about').textContent = FILM.about; $('size').textContent = `${secs < 100 ? `${Math.round(secs / 10) * 10} seconds` : `${Math.round(secs / 60)} minutes`}, with sound. ${FILM.lightMb && !inside ? 'Lighter characters are for phones.' : `${FILM.mb} MB the first time.`}`; choices(); $('later').hidden = !inside; if (start) $('later').textContent = 'Skip';
+if (q.has('still') || q.has('play') || start === 'play' || hold) load();
 </script>
 </body>
 </html>

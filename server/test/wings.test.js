@@ -202,7 +202,7 @@ test('halls in the galaxy: built, ranked on the places, your own when you have n
   let clock = Date.UTC(2026, 11, 21, 1);
   const gx = createGalaxy({ seed: 1, now: () => clock }), w = gx.wings, gal = gx.gal;
   const done = () => { clock += 24 * 3600e3 * 0 + 12 * 3600e3; return w.due(); };   // half a day: every first build is done
-  assert.equal(gal.systems.length, 508, '440 + 4 Aeries + 4 x (15 places + 1 own)');
+  assert.equal(gal.systems.length, 540, '440 + 4 Aeries + 4 x (15 places + 1 own) + 4 x 8 at the fairs');
   assert.deepEqual(gal.halls.map((l) => l.length), [15, 15, 15, 15]);
   assert.deepEqual(gal.halls[0].map((i) => gal.systems[i].hall), Array.from({ length: 15 }, (_, i) => i + 1), 'places 1 to 15');
   const recipe = packRecipe(cleanRecipe(PRESETS[Object.keys(PRESETS)[0]], { tier: 1, level: 1 }));
@@ -318,15 +318,17 @@ test('the Wing bank through the lobby: a member gives ore, the rules take it fro
 // step 4b (docs/lms/wings.md): the server draws what a treasure holds, keeps the looks, and others see them
 test('treasures on the server: analysed only at your hall\'s heart, taken when the time is up, looks seen by others', async () => {
   const { packRecipe, PRESETS, cleanRecipe, hallSpot } = await import('../../games/lms/hall.js');
-  const { LOOT, RARITY } = await import('../../games/lms/treasure.js');
+  const { LOOT, RARITY, lootOf } = await import('../../games/lms/treasure.js');
   let clock = Date.UTC(2026, 11, 21, 1);
+  const random = Math.random, fixed = (v) => { Math.random = () => v; };
   const lobby = createLobby({ seed: () => 5, now: () => clock });
   const run = (s) => { for (let i = 0; i < Math.round(s * 10); i++) lobby.step(0.1); };
   const ann = phone(lobby, 'Ann'), bob = phone(lobby, 'Bob'); run(0.5);
   const gx = lobby.galaxy, team = gx.person(ann.token).team, place = gx.gal.halls[team][0];
   // the phone's looks from before (4a) are taken once
-  ann.say({ t: 'treasure', do: 'adopt', looks: { owned: { 'halo-soft': 1 }, dust: 3, worn: { mothership: ['halo-soft'] } } });
+  ann.say({ t: 'treasure', do: 'adopt', looks: { owned: { 'halo-soft': 1 }, dust: 3, junk: { duck: 500 }, worn: { mothership: ['halo-soft'] } } });
   assert.equal(ann.last('looks').looks.owned['halo-soft'], 1, 'adopted');
+  assert.deepEqual(ann.last('looks').looks.junk, {}, 'junk a phone claims is not taken');
   ann.say({ t: 'treasure', do: 'adopt', looks: { owned: { 'crown-gold': 1 }, dust: 99 } });
   assert.ok(!ann.last('looks').looks.owned['crown-gold'], 'only once');
   ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
@@ -345,8 +347,8 @@ test('treasures on the server: analysed only at your hall\'s heart, taken when t
   ann.say({ t: 'treasure', do: 'analyse', kind: 'kraken' });
   assert.match(ann.last('no').why, /heart/, 'away from the heart');
   me().x = sp.x; me().y = sp.y;
-  ann.say({ t: 'treasure', do: 'analyse', kind: 'kraken' });
-  const a = ann.last('analyse'); assert.ok(a && LOOT[a.id], 'the server draws what it holds');
+  fixed(0.3); ann.say({ t: 'treasure', do: 'analyse', kind: 'kraken' }); Math.random = random;   // a look
+  const a = ann.last('analyse'); assert.ok(a && lootOf(a.id), 'the server draws what it holds');
   ann.say({ t: 'treasure', do: 'take' });
   assert.equal(ann.last('no').why, 'Not yet', 'not before its time');
   clock += RARITY[LOOT[a.id].rarity].s * 1000; ann.say({ t: 'treasure', do: 'take' }); run(0.3);
@@ -365,8 +367,16 @@ test('treasures on the server: analysed only at your hall\'s heart, taken when t
   assert.ok(bob.got.some((x) => x.t === 'seat' && x.pid === annPid && x.deco), 'Bob sees what Ann wears');
   ann.say({ t: 'treasure', do: 'buy', id: a.id === 'crown-gold' ? 'halo-gold' : 'crown-gold' });   // one the treasure did not hold: a look you have is refused for that
   assert.match(ann.last('no').why, /dust/, 'a look for dust needs 10');
+  // the second one is junk (docs/lms/depot.md): counted, no look, no dust, and the Wing hears of it as well
+  const dust = gx.looksOf(ann.token).dust;
+  fixed(0.999); ann.say({ t: 'treasure', do: 'analyse', kind: 'kraken' }); Math.random = random;
+  const j = ann.last('analyse'); assert.equal(lootOf(j.id).rarity, 'junk');
+  clock += RARITY.junk.s * 1000; ann.say({ t: 'treasure', do: 'take' }); run(0.3);
+  assert.deepEqual([ann.last('looks').got, ann.last('looks').looks.junk, gx.looksOf(ann.token).dust], [j.id, { [lootOf(j.id).key]: 1 }, dust]);
+  assert.ok(ann.got.some((x) => x.to === 'wing' && /· junk$/.test(x.text)), 'in the Wing chat');
   const copy = JSON.parse(JSON.stringify(gx.copy(lobby.matches)));
   const g2 = createGalaxy({ seed: 1 }); g2.take(copy);
+  assert.deepEqual(g2.looksOf(ann.token).junk, gx.looksOf(ann.token).junk, 'a copy keeps the junk');
   assert.equal(g2.looksOf(ann.token).owned[a.id] >= 1, true, 'a copy keeps the looks');
 });
 
@@ -439,7 +449,7 @@ test('your commander on the server: an own piece for a won monster fight, others
   // the lists: every piece can be got one way, and an own piece never falls out of a treasure or costs dust
   for (const k of Object.keys(GEAR)) assert.equal(!!LOOT[`gear-${k}`] + !!OWN[`gear-${k}`] + (k === 'banner') + !!GEAR[k].gift, 1, `${k}: one way to get it`);
   const drawn = new Set(); for (let i = 0; i < 4000; i++) drawn.add(rollLoot(Math.random, 'kraken'));
-  assert.ok([...drawn].some((id) => LOOT[id].slot === 'gear') && ![...drawn].some((id) => OWN[id]), 'gear in treasures, no own piece');
+  assert.ok([...drawn].some((id) => LOOT[id]?.slot === 'gear') && ![...drawn].some((id) => OWN[id]), 'gear in treasures, no own piece');
   const c = { ...newCollection(), dust: 20 };
   assert.equal(buyLoot(c, 'gear-amp').ok, false); assert.ok(buyLoot(c, 'gear-jet').ok && ownsGear(c, 'jet') && c.dust === 10);
   assert.equal(winOwn(c, 'punk-man'), 'gear-amp'); assert.equal(winOwn(c, 'punk-man'), null, 'once');

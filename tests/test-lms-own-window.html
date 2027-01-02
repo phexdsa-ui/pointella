@@ -41,13 +41,14 @@ try {
 
   section('a tap on your frame');
   me.treasures = 3; await open1(); check('the window opens on You, the game goes on behind it', W.isOpen && shown($('meWin')) && W.tab === 'you' && shown($('meName')) && L.running);
-  check('your picture, three discs, your ship\'s level and your treasures', shown($('mePhoto')) && shown($('mePick')) && shown($('meShare')) && /Ship level 1/.test($('meShip').textContent) && /points to level 2/.test($('meShip').textContent) && /Treasures 3/.test($('meLoot').textContent), `${$('meShip').textContent} ${$('meLoot').textContent}`);
+  check('your picture, three discs, your ship\'s level and the Depot with your treasures', shown($('mePhoto')) && shown($('mePick')) && shown($('meShare')) && /Ship level 1/.test($('meShip').textContent) && /points to level 2/.test($('meShip').textContent) && /Depot.*Treasures: 3/.test($('meLoot').textContent), `${$('meShip').textContent} ${$('meLoot').textContent}`);
   check('offline there is no Wing to go to', !shown($('meWings')));
   for (const k of TABS) { await tap(tab(k)); check(`${k}: its page alone, its tab lit`, [...d.querySelectorAll('#meWin .mw-pane')].filter(shown).map((p) => p.dataset.me).join() === k && tab(k).getAttribute('aria-selected') === 'true' && shown(tab(k).querySelector('canvas.di'))); }
 
   section('what is in it');
   await open1('you'); await tap($('meShip')); check('your level leads to Ship, with a line of dots', W.tab === 'ship' && shown(d.querySelector('#meWin .mw-bar')) && shown($('meInside')));
   await open1('friends'); check('friends: offline it says so', shown(d.querySelector('#meWin .mw-off')) !== shown($('meFriends')));
+  await open1('you'); await tap($('meLoot')); check('the Depot card: the Depot, the window closed', L.depot.isOpen && !W.isOpen && shown($('depot'))); L.depot.close();
   await open1('outfit'); await tap($('meLooks')); await until(() => L.hangarView?.isOpen, 3000); check('Ship looks: the Hangar, the window closed', !W.isOpen && shown($('hangar')) ); L.hangarView?.close();
   if (shown($('hangar'))) d.querySelector('#hangar .hg-close')?.click();
   await open1('settings'); { const b = $('musicMe'), was = b.getAttribute('aria-pressed'); await tap(b); await wait(60); check('music: a switch, the window stays', b.getAttribute('aria-pressed') !== was && W.isOpen, was); await tap(b); }

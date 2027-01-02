@@ -39,8 +39,9 @@ for by its job, the names themselves are choices for Phex to confirm.
 
 | Name | What stands in it | In the code |
 | --- | --- | --- |
-| **Frame** | your picture, name and ship's level, Menu, Full | `#avatar` |
+| **Frame** | your picture, name, power (Chill) and ship's level, Menu, Full | `#avatar` |
 | **Time of day** | your own time, UTC under it ([below](#the-time-of-day)) | `#dayClock` |
+| **Points** | Dot Coins, mission, exploration and team points, one under the other ([profile.md](profile.md)); Chill only | `#pts` |
 | **Counters** | what you have: command, resources | `#gauges` |
 | **Minimap** | the small map, Map and 3D (in Chill, [system-3d.md](system-3d.md)) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
 | **Orders** | Together ([flags.md](flags.md)), Speed, Home, All: for your fleets | `#orders` |
@@ -67,7 +68,7 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 | your ship's rooms | Galaxy | Outside: back to the map |
 | another system, Watch | Galaxy | Station: back to your own system, at your mothership |
 | a fight in 3D | Galaxy, in a battle Map | Station: out of the fight, at your mothership |
-| your system in 3D ([system-3d.md](system-3d.md)) | Galaxy | Station: flies to your mothership, still in 3D (choice) |
+| your system in 3D ([system-3d.md](system-3d.md)) | the map's: it is the same map | the map's |
 | a battle's map | Map | Station |
 
 - It does not move from view to view: the galaxy map hides the Fleets but still measures them, the rooms' page keeps clear of it.
@@ -163,7 +164,7 @@ used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the 
 
 | Tab | What is in it |
 | --- | --- |
-| You | your picture (Photo, Picture, Remove, Share), your name, your ship's level, your Wing (online in Chill), your treasures (Chill) |
+| You | your picture (Photo, Picture, Remove, Share), your name, your ship's level, your Wing (online in Chill), the [Depot](depot.md): everything you own, with how many treasures wait (Chill), your [Profile](profile.md): badges, power, points (Chill), the [Crew](crew.md): who wants to talk to you, their stories |
 | Ship | the level and how near the next one is; Go inside (Chill) |
 | Outfit | your commander and the ship looks, both in the Hangar |
 | Friends | friends, mail, your number and recovery code, blocked; offline a line says they are for online. A number while something waits |

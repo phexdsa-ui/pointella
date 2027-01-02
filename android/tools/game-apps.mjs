@@ -14,6 +14,7 @@
 //   appFiles(root, id)  -> every file of that app, from the repo's top
 //
 //   node android/tools/game-apps.mjs <id> <repo> <web dir>    copies them there (run by the build)
+//   node android/tools/game-apps.mjs add <id,id> <repo> <web dir>   adds what they load to another app's web folder (Last Man Standing's fairs)
 //   node android/tools/game-apps.mjs list                     the flavours of android/games, a line each for the workflow:
 //                                                             id, release, apk, page, name, text (with tabs between)
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -25,15 +26,18 @@ import { FLEETS } from '../../games/lms/fleets.js';
 import { SHIPS } from '../../src/ships/ships.js';
 import { TALK_LINES } from '../../src/chars/talk.js';
 import { FIRST, DEALER, PEOPLE, relicLines } from '../../games/relic/words.js';
+import { crewLines, TELLERS } from '../../src/story/crew-stories.js';
+import { callLines } from '../../src/story/future-calls.js';
 import { hasVoice, lineKey } from '../../src/chars/voice.js';
+import { filmFiles } from '../../src/story/film-needs.js';
 
 const TOP = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
-const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}`; return [R.texture, R.rigged, R.lines].filter(Boolean).map((f) => `${at}/${f}`).concat(`${at}/views/face.json`); };
+const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}`; return [R.texture, R.rigged, R.lines, ...(R.worn ?? [])].filter(Boolean).map((f) => `${at}/${f}`).concat(`${at}/views/face.json`); };
 const cape = (id) => { const look = firstLook(id); if (!look) return []; const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...f.worn, f.face]; }; // the look someone fights in when they wear no gear
 const light = (id) => [`src/ships/game/${id}.bin`, `src/ships/game/${id}.webp`];
 const fighters = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest); // as IDS in games/brawl.html
-const darts = Object.values(FLEETS).map((f) => f.fleet[0]);
+export const darts = Object.values(FLEETS).map((f) => f.fleet[0]);
 const along = [...readFileSync(new URL('../../games/race/view.js', import.meta.url), 'utf8').matchAll(/\{ id: '([\w-]+)', s: /g)].map((m) => m[1]); // what stands along the track
 const sellers = [...new Set([DEALER, FIRST, ...Object.keys(PEOPLE)])], lines = relicLines(); // only what they say in this game, not every line they have
 const said = (id) => [`src/chars/voices/${id}/mouth.json`, ...[...new Set(lines[id] ?? [])].filter((t) => hasVoice(id, t)).map((t) => `src/chars/voices/${id}/${lineKey(t)}.ogg`)];
@@ -52,7 +56,7 @@ export const GAME_APPS = {
       ...fighters.flatMap((id) => [...person(id), ...cape(id), `src/chars/cast/models/${id}/paint.png`, `src/chars/gear/portraits/${id}.jpg`]),
       ...Object.values(FLEETS).flatMap((f) => [f.ms, ...f.fleet, ...FLAGS.map((x) => `${f.flags}-${x}`)]).flatMap(light)],
     bundles: [
-      { id: 'fighters', title: 'the fighters', files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/coat/*.glb', 'src/chars/moves/*.bin'] },
+      { id: 'fighters', title: 'the fighters', files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/coat/*.glb', 'src/chars/cast/models/*/gown/*.glb', 'src/chars/moves/*.bin'] },
       { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png'] },
       { id: 'ships', title: '', files: ['src/ships/game/*'] },
     ],
@@ -87,9 +91,9 @@ export const GAME_APPS = {
   },
   character: {
     name: 'Character Designer', page: 'games/designer.html', release: 'character-designer', apk: 'pointella-character-designer.apk', tool: true,
-    about: 'Put gear on a character, drag it into place, and let every move show where something goes through the body.', first: 'A character downloads once, when you open it, then it works offline.',
-    files: ['src/chars/gear/models/*.glb', 'src/chars/gear/portraits/*.jpg', 'src/chars/moves/*.bin', ...dressed.flatMap((id) => [...person(id), ...clothes(id), `src/chars/cast/models/${id}/paint.png`])],
-    bundles: [PEOPLE_EACH, { id: 'clothes', title: 'the clothes', each: true, files: ['src/chars/cast/models/*/coat/*.glb'] }, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/*.bin'] }],
+    about: 'Put gear on a character, drag it into place, let every move show where something goes through the body, and write their story.', first: 'A character downloads once, when you open it, then it works offline.',
+    files: ['src/chars/gear/models/*.glb', 'src/chars/gear/portraits/*.jpg', 'src/chars/moves/*.bin', ...TELLERS.flatMap((id) => voiced(id, crewLines(id))), ...voiced('future', callLines('future')), ...dressed.flatMap((id) => [...person(id), ...clothes(id), `src/chars/cast/models/${id}/paint.png`])],
+    bundles: [PEOPLE_EACH, { id: 'clothes', title: 'the clothes', each: true, files: ['src/chars/cast/models/*/coat/*.glb', 'src/chars/cast/models/*/gown/*.glb'] }, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/*.bin'] }], stay: ['src/chars/voices/*/*.ogg'],
   },
   galaxy: { // with the System designer, which its key Inside opens
     name: 'Galaxy Designer', page: 'games/galaxy-designer.html', pages: ['games/system-designer.html'], release: 'galaxy-designer', apk: 'pointella-galaxy-designer.apk', tool: true,
@@ -124,6 +128,12 @@ export const GAME_APPS = {
     about: 'Play a character\'s line, find the sound where the mouth looks wrong, and fix its shape by hand.', first: 'A character downloads once, when you open it, then it works offline.',
     files: textured.flatMap((id) => [...person(id), `src/chars/voices/${id}/mouth.json`, `src/chars/voices/${id}/*.ogg`]),
     bundles: [PEOPLE_EACH], stay: ['src/chars/voices/*/*.ogg'],
+  },
+  films: { // each film plays in a frame of film.html
+    name: 'Pointella Films', page: 'games/films.html', pages: ['games/film.html'], release: 'films', apk: 'pointella-films.apk', tool: true,
+    about: 'Our films, played live by the engine: the New Year party, the New Year\'s concert, the opening, the first battle, the pirates. And you can dance as Ivan yourself.', first: 'A film downloads once, when you first watch it (4 to 135 MB), then it plays offline.',
+    files: ['games/films.json', 'thumbs/films/*.webp', ...filmFiles()],
+    bundles: [{ id: 'people', title: '', each: true, files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/*/*.glb'] }, { id: 'ships', title: '', each: true, files: ['src/ships/game/*', 'src/ships/models/*/*.glb', 'src/builds/models/*/*.glb'] }, { id: 'hall', title: '', each: true, files: ['src/story/concert/models/*.glb', 'src/story/concert/models/*/*.glb'] }, { id: 'sound', title: '', each: true, files: ['media/films/*.mp3', 'src/chars/moves/*.bin'] }],
   },
   // no game: Pointella Assets keeps the big files once for all our apps (docs/assets-app.md). An Android module of its own
   store: {
@@ -164,6 +174,10 @@ export function appFiles(root, id) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [id, root = TOP, web] = process.argv.slice(2);
   if (id === 'list') { for (const [k, A] of Object.entries(GAME_APPS)) if (!A.module) console.log([k, A.release, A.apk, A.page, A.name, `${A.about} ${A.first}`].join('\t')); process.exit(0); }
+  if (id === 'add') {
+    const [, ids, from, to] = process.argv.slice(2), files = [...new Set(ids.split(',').flatMap((x) => appFiles(from, x)))].filter((f) => !existsSync(join(to, f)));
+    for (const f of files) cpSync(join(from, f), join(to, f)); console.log(`${ids}: ${files.length} files added`); process.exit(0);
+  }
   if (!GAME_APPS[id] || !web) { console.error(`usage: node game-apps.mjs <${Object.keys(GAME_APPS).join('|')}> <repo> <web dir>`); process.exit(2); }
   rmSync(web, { recursive: true, force: true }); mkdirSync(web, { recursive: true });
   const files = appFiles(root, id);

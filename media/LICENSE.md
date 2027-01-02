@@ -12,6 +12,11 @@ folder carry their own terms, listed here.
   recording by anyone else is in them. Machine-made music may have no copyright of its own in some
   countries; Phex claims none here beyond what the law gives.
 
+## films/concert.mp3
+
+- **What:** the New Year's concert film's sound, made by `tools/film/concert-score.py` ([docs/concert-film.md](../docs/concert-film.md)): two pieces from 1867 and 1848 whose rights have run out, written out as notes there.
+- **Terms:** our own work, MIT like the code. The instruments are samples of the sound font MuseScore General (MIT). No recording of an orchestra is in it.
+
 ## Adding media
 
 Give each new file a section here with its source and terms.

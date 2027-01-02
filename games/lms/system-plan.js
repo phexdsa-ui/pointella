@@ -3,13 +3,16 @@
 // (Phex 2026-12-19: "map and system content should match. aka generate some matching inners").
 //
 //   planOf(s)   { star, planets: [{ orb, size, look, ringed, moons, a0, sp }], belts: [main, ...extra],
-//                 cloud: [[u, v, w], ...], sky, tilt, spin }   sky: the space behind it (system-looks.js skyFor)
+//                 cloud: [[u, v, w], ...], sky, made, tilt, spin }   sky: the space behind it (system-looks.js skyFor)
+//                 made: { belts: [kind, ...], comet: kind }: what they are of (madeFor there), looks only
+//                 shape, shapeSeed: the main belt's shape (belt-shapes.js), which the rules know of
 //   orb and belts are shares of the system's room (0 the star, 1 its edge); size too (a planet's radius);
 //   look is a mood name (stars.js LOOK); sp the map's turning speed (below 0: the other way round).
 //   Every system has a main belt (the world's two turning bands need one); a double belt or rubble adds rings.
 
 //   No planet flies through another one, through a belt or through the star's corona (Phex 2026-12-28: "yes fix systems").
-import { skyFor } from './system-looks.js';
+import { madeFor, skyFor } from './system-looks.js';
+import { shapeFor } from './belt-shapes.js';
 import { BELT, REF_R, STAR_KIND, SUN } from './system.js';
 
 const TAU = Math.PI * 2;
@@ -23,7 +26,7 @@ const LOOKS = {
 const cache = new Map();
 
 export function planOf(s) {
-  const key = `${s.seed}|${s.layout}|${s.star}|${s.heart ? 1 : 0}`;
+  const key = `${s.seed}|${s.layout}|${s.star}|${s.heart ? 1 : 0}|${s.zone}|${s.special}|${s.home != null}`;
   let d = cache.get(key);
   if (d) return d;
   let q = (s.seed >>> 0) % 2147483646 + 1;
@@ -43,8 +46,8 @@ export function planOf(s) {
   const tilt = 0.55 + rnd() * 0.3, spin = rnd() * TAU;
   // a main belt everywhere (choice): where the layout has none, a thin one between the planets
   if (!belts.length) belts = [0.5 + rnd() * 0.12];
-  makeRoom(planets, belts, s.star);
-  d = Object.freeze({ star: s.star, planets, belts, cloud, sky: Object.freeze(skyFor(s.seed, s.star, L)), tilt, spin, heart: !!s.heart });
+  makeRoom(planets, belts, s.star, s.fair == null ? 0 : 0.5); // a fair's station and big toys stand there (fair-art.js)
+  d = Object.freeze({ star: s.star, planets, belts, cloud, sky: Object.freeze(skyFor(s.seed, s.star, L)), made: madeFor(s, belts), shape: shapeFor(s.seed, L, s.special), shapeSeed: s.seed >>> 0, tilt, spin, heart: !!s.heart });
   cache.set(key, d);
   return d;
 }
@@ -54,10 +57,10 @@ export function planOf(s) {
 // the largest (what players built hangs on a planet's number), and move as little as they can. Where there is room their moons and rings stay
 // clear too; where even the planets alone have none, all of them get smaller by the same share.
 const HALF = [BELT.half + BELT.row + 140, 150], EDGE = 720, GAP = 45;   // half a belt's width: the main one with its bands, a loose one; the rocks near the edge; between two planets
-function makeRoom(planets, belts, star) {
+function makeRoom(planets, belts, star, inside = 0) { // inside: nothing flies nearer than that
   if (!planets.length) return;
   const corona = SUN.corona * (STAR_KIND[star] ?? STAR_KIND.yellow).c, walls = belts.map((b, i) => [b * ROOM * REF_R - HALF[i ? 1 : 0], b * ROOM * REF_R + HALF[i ? 1 : 0]]).sort((a, b) => a[0] - b[0]);
-  const free = []; let from = corona; for (const [lo, hi] of [...walls, [REF_R - EDGE, REF_R]]) { if (lo > from) free.push([from, lo]); from = Math.max(from, hi); }
+  const free = []; let from = Math.max(corona, inside * ROOM * REF_R); for (const [lo, hi] of [...walls, [REF_R - EDGE, REF_R]]) { if (lo > from) free.push([from, lo]); from = Math.max(from, hi); }
   const want = planets.map((p) => p.orb * ROOM * REF_R);
   for (const [moons, size] of [[1, 1], [0.6, 1], [0.3, 1], [0, 1], [0, 0.9], [0, 0.8], [0, 0.7], [0, 0.6], [0, 0.5], [0, 0.4]]) {
     const half = planets.map((p) => { const r = planetR(p.size * size), far = Math.max(p.ringed ? r * 1.9 : r, p.moons ? r + 270 + (p.moons - 1) * 170 : r); return r + (far - r) * moons + GAP / 2; });

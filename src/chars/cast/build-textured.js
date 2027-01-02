@@ -14,9 +14,12 @@
 //     bars   its buffers' changes (src/chars/bars.js) in place of those in gear/fits.js
 //     look   another look of the character (rigged.js looks): its coat and hair are .worn (src/chars/worn.js), and update({ dt, gone, leg, move }) swings them
 //     gentle ms: it is put together in pieces of about so many ms a frame, so the picture that is up keeps moving (slice.js); pieces: { longest, all } is filled in
+//     bust   true: only head and shoulders are looked at, so what hangs from the waist down (`below` in rigged.js) stays away
+//     phone  true: cloth and hair in their phone versions, where its look has them (rigged.js `phone`)
+//     own    { R, files: { texture, rigged }, face: { nose: [x, y] } }: somebody who is not in rigged.js (a film's extras, src/story/concert/musicians.js)
 //     plain  true: its picture stays readable, not packed (bake-paint.mjs reads its pixels)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
-//   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), dotsNow(), face, jawVerts, setMarks(marks) }
+//   returns { R, mesh, rest, mid, h, nose, lips (where they meet, x y z), frame, model, highlights, bound, count, update(), dotsNow(), face, jawVerts, setMarks(marks) }
 //     setMarks: the face rigged again at other marks (the Face tool, while they are moved); a new c.face
 //     update(): after poseBones, hands the highlights the skeleton as it stands
 //     dotsNow(): where the highlights are now, world places, worked out on the CPU (tests, never per frame)
@@ -91,10 +94,11 @@ export function highlightMaterial({ skin = false } = {}) {
   });
 }
 
-export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, look = null, gentle = 0, pieces = null, bars = null } = {}) {
-  const R = lookOf(who, look), f = filesOf(who, undefined, look), work = gentle ? createSlices(gentle, pieces) : async (w) => inOne(w);
+export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, look = null, gentle = 0, pieces = null, bars = null, bust = false, phone = false, own = null } = {}) {
+  const R = own?.R ?? lookOf(who, look), f = own?.files ?? filesOf(who, undefined, look); if (phone && f.phone) f.worn = f.phone; if (bust && f.worn && R.below) f.worn = f.worn.filter((x) => !R.below.some((b) => x.endsWith(`/${b}`)));
+  const work = gentle ? createSlices(gentle, pieces) : async (w) => inOne(w);
   await step(0.05, `Downloading ${R.title}…`);
-  let got = 0; const files = [loadGlb(small && f.small ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, steadyFetch(f.face).then((r) => r.json())];
+  let got = 0; const files = [loadGlb(small && f.small ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, own ? own.face : steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.45 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
   const [tex, rigged, lines, F] = await Promise.all(files); if (!plain) await squeeze(tex); // before anything copies its material
   // the rigged model sets the frame; the textured one (exported from the website, maybe
@@ -114,8 +118,11 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   let src = null; tex.traverse((o) => { if (o.isMesh && !src) src = o; });
   const k = fitM.elements[0], C = new THREE.Box3().setFromObject(G).getCenter(new THREE.Vector3());
   const nose = [C.x + F.nose[0] * k, C.y + F.nose[1] * k, F.nose[2] != null ? C.z + F.nose[2] * k : null];
-  if (nose[2] == null) { const rc = new THREE.Raycaster(); rc.set(new THREE.Vector3(nose[0], nose[1], 1e3), new THREE.Vector3(0, 0, -1)); nose[2] = rc.intersectObject(G, true)[0]?.point.z ?? 0; }
+  const rc = new THREE.Raycaster(), depth = (x, y) => { rc.set(new THREE.Vector3(x, y, 1e3), new THREE.Vector3(0, 0, -1)); return rc.intersectObject(G, true)[0]?.point.z ?? 0; }; nose[2] ??= depth(nose[0], nose[1]);
+  // the marks of the face, measured on this model (texFace), else the face lines' in this frame's size
+  const marksNow = () => (R.texFace ? faceOf(F, R.texFace) : Object.fromEntries(Object.entries(faceOf(F)).map(([key, x]) => [key, grow(x, k)])));
 
+  const lipY = nose[1] + (F.lip ?? marksNow().seam), lips = [nose[0], lipY, depth(nose[0], lipY)];
   await step(0.55, 'Tying the model to the skeleton…');
   // the textured model's vertices in world space, tied to the nearest rigged vertex
   const sg = src.geometry, P = sg.attributes.position, N = sg.attributes.normal, UV = sg.attributes.uv, n = P.count;
@@ -125,7 +132,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
     v.fromBufferAttribute(P, i).applyMatrix4(src.matrixWorld); wp.set([v.x, v.y, v.z], i * 3);
     if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); else v.set(0, 1, 0); wn.set([v.x, v.y, v.z], i * 3);
   } })());
-  const tb = await work(binding(mesh, wp, wn));
+  const tb = await work(binding(mesh, wp, wn, (R.soft ?? 0) / mesh.matrixWorld.getMaxScaleOnAxis()));
   if (sg.attributes._tuck) (await import('../worn.js')).tuckIn(tb.rest, sg.attributes._tuck, mesh);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(tb.rest, 3));
@@ -140,10 +147,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   mesh.visible = false; // the rigged model only lends its skeleton
   scene.add(RG);
   let face = null, faceMesh = null, jawVerts = 0; const whole = geo.index;
-  if (jaw) { // the face rig: its marks measured on this model (texFace), else the face lines' in this frame's size
-    const marks = R.texFace ? faceOf(F, R.texFace) : Object.fromEntries(Object.entries(faceOf(F)).map(([key, x]) => [key, grow(x, k)]));
-    setMarks(marks);
-  }
+  if (jaw) setMarks(marksNow()); // the face rig
   function setMarks(marks) { // the face taken out of the model and rigged at these marks, in place of the one before
     if (faceMesh) { faceMesh.mesh.removeFromParent(); faceMesh.mesh.geometry.dispose(); faceMesh.mesh.material.dispose(); }
     geo.setIndex(whole);
@@ -169,7 +173,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   if (f.worn) { await step(0.9, 'Putting on the coat…'); worn = await (await import('../worn.js')).wear(made, f.worn, { pack: !plain, floor: box.min.y, room: f.arms ?? true, body: f.bars, bars: bars ?? FITS[who]?.bars }); }
   update();
   return {
-    who, R, mesh, rest, worn, mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
+    who, R, mesh, rest, worn, mid: (box.min.y + box.max.y) / 2, h, nose, lips, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
     update, dotsNow() { const pos = new Float32Array(count * 3); skinDots(mesh, bound, pos, new Float32Array(count * 3)); return pos; },
     dispose() { worn?.dispose(); scene.remove(RG); scene.remove(highlights); geo.dispose(); faceMesh?.mesh.geometry.dispose(); hg.dispose(); },
   };

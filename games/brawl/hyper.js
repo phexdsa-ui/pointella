@@ -60,7 +60,7 @@ export function createHyper(scene) {
     update(bout, ticks, { me, rival, away, clock }) {
       n = 0; if (fleet) fleet.lines.uniforms.uTime.value = clock; let view = 0, dark = 0;
       for (const o of Object.values(fleet?.ships ?? {})) o.visible = false;
-      const f = bout.who.find((o) => o.act === 'call'), y = bout.hyper, by = f?.id ?? y?.by ?? 0;
+      const f = bout.who.find((o) => o.act === 'call'), y = bout.hyper, by = f ? bout.who.indexOf(f) : y?.by ?? 0;
       if (by !== H.by) { H.by = by; light(); } // the rival's hyper comes in the rival's colour
       if (f) { const k = clamp((f.at + ticks) / 12); call(by ? rival : me, f.at + ticks, f.level); dark = 0.5 * k; view = f.level > 1 ? 0.6 * ease((f.at - 34) / 20) : 0; }
       const aim = by ? me : rival;

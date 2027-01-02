@@ -18,6 +18,7 @@
 //   fleetThere(team, fleet)   that fleet's mothership is there (asks for it)
 //   flagshipOf(colour, flag, fleet)   its flagship's number; -1 for another colour and until that model is loaded
 //   fleetShipOf(colour, type, fleet)  its Dart's, Lance's or Ward's number, likewise
+//   dartOf(fleet)          any fleet's Dart in any colour, asked for when it is first drawn (the race, race-live.js)
 //   rimShip(id)            the convoys' 'hauler' and the pirates' 'raider', likewise
 //   buildModel(kind)       a building's (BUILD_IDS) or a place's (PLACES: the Aerie), likewise
 //   riftArt(id)            a Rift Breach place's (RIFT_PLACES), loaded the first time it is asked for; -1 until then
@@ -40,7 +41,7 @@ export const FACTIONS = Object.freeze(TEAM_FLEETS.map(([id]) => ({ id, ...FLEETS
 export const TILT = 0.72;      // how far from straight above, in radians (choice)
 export const ROOM = 1.25;      // a ship's square is this much wider than the ship: what leans towards you looks bigger
 export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by half its length in device px
-export const shipArt = { ready: false, ships: [], all: null, n: 0, of: 0 };   // ships: in LIST's order
+export const shipArt = { ready: false, ships: [], all: null, n: 0, of: 0, got: 0 };   // ships: in LIST's order; got: how many picked ones came later
 // every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
 export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
@@ -80,6 +81,11 @@ export function fleetShipOf(colour, type, fleet = null) {
   const k = teamOf(colour), i = TYPES3.indexOf(type), n = FLEET0 + k * TYPES3.length + i;
   return k >= 0 && i >= 0 && shipArt.ships[n] ? picked(k, fleet, 1 + FLAG_IDS.length + i, n) : -1;
 }
+// any fleet's Dart, in whatever team (the racers, race-live.js); asks for it, -1 until it is there
+export function dartOf(fleet) {
+  const t = FACTIONS.findIndex((f) => f.id === fleet), e = EXTRA.indexOf(fleet), n = t >= 0 ? FLEET0 + t * TYPES3.length : e >= 0 ? EXTRA0 + e * NINE + 1 + FLAG_IDS.length : -1;
+  if (n >= 0 && !shipArt.ships[n]) fetchShip(n); return shipArt.ships[n] ? n : -1;
+}
 export function buildModel(kind) { const n = LIST.indexOf(kind, BUILD0); return shipArt.ships[n] ? n : -1; }
 export function riftArt(id) { const n = LIST.indexOf(id, RIFT0); if (n >= 0 && !shipArt.ships[n]) fetchShip(n); return shipArt.ships[n] ? n : -1; }
 export function beastModel(id) { const n = LIST.indexOf(id, BEAST0); return shipArt.ships[n] ? n : -1; }
@@ -98,7 +104,7 @@ const AGAIN_MS = 30000, coming = new Map();   // one that did not load is tried 
 function fetchShip(n) {
   if (!shipArt.ready) return null;
   if (coming.has(n)) return coming.get(n);
-  const job = load(LIST[n]).then((s) => { shipArt.ships[n] = s; }, (e) => { console.warn('ships:', e?.message ?? e); setTimeout(() => coming.delete(n), AGAIN_MS); });
+  const job = load(LIST[n]).then((s) => { shipArt.ships[n] = s; shipArt.got++; }, (e) => { console.warn('ships:', e?.message ?? e); setTimeout(() => coming.delete(n), AGAIN_MS); });
   coming.set(n, job); return job;
 }
 export async function loadFleet(team, fleet) {

@@ -30,6 +30,20 @@ export async function checkCharacter(t, id) {
   const names = new Set(mesh.skeleton.bones.map((b) => b.name));
   check(`its skeleton has the bones the moves use (${mesh.skeleton.bones.length} bones)`, BONES.every((n) => names.has(n)), BONES.filter((n) => !names.has(n)).join(' '));
   t.note(`${res.shape}: ${Math.round(tris)} triangles`);
+  { let bare = 0; rigged.traverse((o) => { if (o.isMesh && !o.geometry.attributes.normal) bare++; }); check(`${res.rigged} has normals (without them the talking frame's Model view is black)`, !bare); }
+  if (f.worn) await worn(f.worn, names, '');
+  // her other looks: each with its own body and skeleton, and pieces that hang on it
+  for (const look of Object.keys(RIGGED[id].looks ?? {})) { const l = filesOf(id, undefined, look), get = async (p) => { try { return await loadGlb(p); } catch (e) { return null; } }, own = await get(l.rigged), body = await get(l.texture); let m = null, n = 0;
+    own?.traverse((o) => { if (o.isSkinnedMesh && !m) m = o; }); body?.traverse((o) => { if (o.isMesh) n++; });
+    check(`look ${look}: its body and its skeleton load`, !!m && n > 0 && BONES.every((b) => m.skeleton.bones.some((x) => x.name === b))); if (m && l.worn) await worn(l.worn, new Set(m.skeleton.bones.map((b) => b.name)), `look ${look}: `);
+    if (m && l.phone) { await worn(l.phone, new Set(m.skeleton.bones.map((b) => b.name)), `look ${look}, on a phone: `); await lighter(l, `look ${look}: `); } }
+  // a phone version (bake-worn.mjs) is the same piece: it hangs on the same points and bones, fills the same space, in far fewer triangles
+  async function lighter(l, what) { const of = async (u) => { const s = await loadGlb(u), box = new THREE.Box3().setFromObject(s); let n = 0, folds = false; s.traverse((o) => { if (o.isMesh) { n += o.geometry.index.count / 3; folds ||= !!o.material.normalMap; } }); return { n, folds, box, hangs: JSON.stringify([s.userData.swing, s.userData.bones]) }; };
+    check(`${what}as many pieces on a phone`, l.phone.length === l.worn.length); for (const [i, u] of l.phone.entries()) { if (u === l.worn[i]) continue; const a = await of(l.worn[i]), b = await of(u), size = a.box.getSize(new THREE.Vector3()).length(), off = Math.max(a.box.min.distanceTo(b.box.min), a.box.max.distanceTo(b.box.max)) / size;
+      check(`${what}${base(u)} is ${base(l.worn[i])} in a quarter of its triangles at most, in the same place, on the same points`, b.n < a.n / 4 && off < 0.02 && a.hangs === b.hangs && (b.folds || b.n < 4000), `${Math.round(b.n)} for ${Math.round(a.n)}, off by ${(off * 100).toFixed(2)} %`); } }
+  // a piece hangs on her bones, on its own points, or on those of another piece she wears with it (Future's pleats: one edge goes with the skirt's cloth)
+  async function worn(urls, bones, what) { const all = await Promise.all(urls.map((u) => loadGlb(u).then((s) => s.userData ?? {}, () => ({})))), own = all.flatMap((D) => D.swing ? [`${D.swing.name}_`] : []);
+    all.forEach((D, i) => check(`${what}${base(urls[i])} loads, with the bones it hangs on`, !!D.swing && D.bones?.length > 0 && D.bones.every((n) => bones.has(n) || own.some((p) => n.startsWith(p))), D.bones?.join(' '))); }
 
   section(`${res.name}: placed`);
   const G = place(shape), R = place(rigged), box = new THREE.Box3().setFromObject(G), size = box.getSize(new THREE.Vector3());

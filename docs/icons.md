@@ -204,6 +204,10 @@ On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (
 | `mine` | Mine | team, ink | the Mine tab |  |
 | `team` | Team | dot, team | the Team tab |  |
 | `wing` | Wing | sky, ink | your Wing: the Wing page, the Wing tab |  |
+| `mp` | Mission points | rose, ink, amber | for missions ([lms/profile.md](lms/profile.md)) |  |
+| `ep` | Exploration points | peri, ink, sky | for discovering and scanning |  |
+| `tp` | Team points | mint, ink | out of events |  |
+| `power` | Power | coral, amber, ink | how strong you are, one number |  |
 | `hall` | Hall | steel, amber, sky | your Wing's hall: the hall key, the editor |  |
 | `undo` | Undo | soft, dot | ↶ the step before (hall editor) | ↶ glyph |
 | `roll` | Roll | steel, ink | ↻ a new one by chance (hall editor) | ↻ glyph |
@@ -324,6 +328,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `relic` | Relic | amber, dot | the Relic fleet's tab |  |
 | `swing` | Swing | steel, amber | a swing of the weapon |  |
 | `walk` | Walk | sky, dot, soft | walking |  |
+| `race` | Race | steel, ink, dot | Gate Racer, and its fair (docs/lms/fairs.md) |  |
 | `punch` | Punch | amber, dot, coral | a punch |  |
 | `kick` | Kick | dot, sky, amber | a kick |  |
 | `block` | Block | dot, sky | arms up against a blow |  |
@@ -344,6 +349,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `krakenarms` | Kraken arms | lilac, steel | gear for the back |  |
 | `wingbanner` | Wing banner | steel, dot, amber | gear for the back |  |
 | `lightblade` | Light blade | rose, steel | gear for the hand |  |
+| `junk` | Junk | amber, coral, ink | what is worth nothing out of a treasure (docs/lms/depot.md) |  |
 | `lantern` | Lantern | steel, amber | gear for the hand |  |
 | `watchereye` | Watcher's eye | steel, coral, ink | gear that flies beside you |  |
 | `hivedrone` | Hive drone | soft, steel, amber | gear that flies beside you |  |

@@ -18,7 +18,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, until, tap, wait, safeCapture, keepStorage, seeded } from './test-touch.js';
-import { LOOT, LOOT_IDS, RARITY, RARITIES, SLOTS, DUST_PRICE, rollLoot, newCollection, takeLoot, buyLoot, wear, cleanCollection, wingLooks, decoOf } from '../games/lms/treasure.js';
+import { LOOT, LOOT_IDS, RARITY, RARITIES, SLOTS, DUST_PRICE, lootOf, rollLoot, newCollection, takeLoot, buyLoot, wear, cleanCollection, wingLooks, decoOf } from '../games/lms/treasure.js';
 import { cleanRecipe, ownsPiece } from '../games/lms/hall.js';
 import { MONSTER_IDS } from '../games/lms/rules.js';
 
@@ -32,11 +32,11 @@ try {
   section('what a treasure holds');
   check('looks for all four: mothership, flagship, fleet, Wing', SLOTS.every((s) => LOOT_IDS.some((id) => LOOT[id].slot === s)));
   check('every rarity has looks, every monster has its own', RARITIES.every((r) => LOOT_IDS.some((id) => LOOT[id].rarity === r)) && MONSTER_IDS.every((m) => LOOT_IDS.some((id) => LOOT[id].theme === m)));
-  const rand = seeded(7), N = 20000, by = { common: 0, rare: 0, epic: 0, legend: 0 };
+  const rand = seeded(7), N = 20000, by = { common: 0, rare: 0, epic: 0, legend: 0, junk: 0 };
   let own = 0;
-  for (let i = 0; i < N; i++) { const id = rollLoot(rand, 'wyrm'); by[LOOT[id].rarity]++; if (LOOT[id].theme === 'wyrm') own++; }
-  check('rarity odds near 60 / 28 / 10 / 2 %', RARITIES.every((r) => Math.abs(by[r] / N - RARITY[r].p) < 0.012), JSON.stringify(by));
-  check('a wyrm\'s treasure leans to wyrm looks', own / N > 0.35, `${own}`);
+  for (let i = 0; i < N; i++) { const id = rollLoot(rand, 'wyrm'); by[lootOf(id).rarity]++; if (lootOf(id).theme === 'wyrm') own++; }
+  check('rarity odds near 25 / 28 / 10 / 2 %, the rest junk', RARITIES.every((r) => Math.abs(by[r] / N - RARITY[r].p) < 0.012), JSON.stringify(by));
+  check('a wyrm\'s treasure leans to wyrm looks', own / (N - by.junk) > 0.35, `${own}`);
   check('analysing time by rarity: 10 s, 30 s, 1 min, 3 min', RARITIES.map((r) => RARITY[r].s).join() === '10,30,60,180');
   const c = newCollection();
   check('the first copy is a look', takeLoot(c, 'halo-soft').dust === 0 && c.owned['halo-soft'] === 1);
@@ -72,12 +72,12 @@ try {
   await tap(q('#hall .hl-tr[data-key="watcher"]')); await wait(30);
   check('one at a time', H.job?.kind === 'kraken' && /One at a time/.test(q('#hall .hl-why').textContent));
   H.job.ms = 500; // the rest of the bar runs quickly
-  check('the bar full: the look is yours, the treasure gone', await until(() => !H.job && w.__lms.looks.owned[id1] === 1 && !q('#hall .hl-tr[data-key="kraken"]'), 40000));
-  check('…its name and rarity shown', q('#hall .hl-why').textContent.includes(LOOT[id1].name));
+  check('the bar full: the look is yours, the treasure gone', await until(() => !H.job && (w.__lms.looks.owned[id1] ?? w.__lms.looks.junk[lootOf(id1).key]) === 1 && !q('#hall .hl-tr[data-key="kraken"]'), 40000));
+  check('…its name and rarity shown', q('#hall .hl-why').textContent.includes(lootOf(id1).name));
   await tap(q('#hall .hl-tr[data-key="wyrm"]')); await wait(30);
   check('analysing the next', H.job?.kind === 'wyrm');
   await tap(q('#hall .hl-close')); await wait(50);
-  check('leaving stops it: the treasure stays unopened', !H.job && !H.isOpen && Object.keys(w.__lms.looks.owned).length === 1);
+  check('leaving stops it: the treasure stays unopened', !H.job && !H.isOpen && Object.keys(w.__lms.looks.owned).length + Object.keys(w.__lms.looks.junk).length === 1);
   w.__lms.looks.owned['heart-eye'] = 1;
   w.__lms.hallOpen();
   await until(() => H.isOpen, 1000);
@@ -85,7 +85,7 @@ try {
   await tap(q('#hall [data-tab="heart"]')); await wait(50);
   check('the eye heart out of a treasure is a heart key now', !!q('#hall .hl-opt[data-key="eye"]'));
   H.close();
-  check('kept on the phone', JSON.parse(localStorage.getItem('lms.looks')).owned[id1] === 1);
+  { const k = JSON.parse(localStorage.getItem('lms.looks')); check('kept on the phone', (k.owned[id1] ?? k.junk[lootOf(id1).key]) === 1); }
 
   section('the Hangar (?hangar) with touches');
   frame.remove();

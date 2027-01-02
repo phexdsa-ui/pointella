@@ -5,8 +5,9 @@
 // Copy it beside a node_modules that has three, three-mesh-bvh, @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp.
 // settings: { rigged: 'x.glb', body: 'x-tex.glb' (rodin-character.mjs), out: folder, arm: degrees the arms are lifted to lie in the coat's sleeves,
 //   low: down to where the body is drawn in under the coat (hip and upper thigh too: in a crouch they are thicker than the coat is wide)
-//   coat: { file, faces: how many are left of a full model, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows (or lines, levels: where each is, 0 to 1, and rise: where it comes free higher up), slim: { hip, back, front, hem }: taken in, as shares of its width, margin, fine: the longest edge, holes: the longest rim that is closed, soft: how evenly it follows the body (rounds), tuck: how far it is drawn in before that, open: half as wide as it stands open in front, lining: true keeps the inner layer },
+//   coat: { file, faces: how many are left of a full model, at: [x, y, z], size: [x, y, z], waist: [free below, tied above], columns, rows (or lines, levels: where each is, 0 to 1, and rise: where it comes free higher up), slim: { hip, back, front, hem }: taken in, as shares of its width, margin, fine: the longest edge, holes: the longest rim that is closed, lining: { own: true, back: [r, g, b] } the coat's own, its back in the leather's colour where it comes through, lining: { colour: [r, g, b], quilt: how wide a stitched diamond is }: its inside, plum without; true: the model's own second layer stays; sleeves: see longer(); armhole: [thick, fade] of its sleeves, for a wide coat; neck: up to where the body is drawn in under it; slim.sleeves: above this height the arms are left alone; soft: how evenly it follows the body (rounds), tuck: how far it is drawn in before that, open: half as wide as it stands open in front, lining: true keeps the inner layer },
 //   hair: { file, at, size, line: [[y, z], ...] the ponytail's middle from the ring down, in the file's own numbers, thick, points } }
+//   locks: { file, at, size, faces, top: where it comes free of the head, hem, side: degrees from the front where it begins, columns, rows, hang: how it moves instead of HANGS.hair (worn.js), matt: [roughness, how dark]: takes off the shine } loose hair, instead of hair }
 // Places are world units with the character ten tall, its middle at 0, facing +z.
 // What the files hold: places at rest, in the rigged mesh's own space; JOINTS_0 counts in the list `bones` of the scene's extras; the
 // part for addSwing (swing.js) is in extras.swing. A bone named <part>_<line>_<point> is one of that part's.
@@ -27,6 +28,7 @@ const raw = readFileSync(C.rigged), G = new THREE.Group();
 const gltf = await new Promise((yes, no) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), '', yes, no));
 G.add(gltf.scene); gltf.scene.rotation.y = -Math.PI / 2; G.scale.setScalar(10); G.updateMatrixWorld(true);
 let mesh; gltf.scene.traverse((o) => { if (o.isSkinnedMesh) mesh = o; });
+if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals(); // Tripo's rigged file has none
 const bones = mesh.skeleton.bones, bone = (n) => bones.find((b) => b.name === n), names = bones.map((b) => b.name);
 // the bones' pull on her trunk and arms evened out, for her and for the coat alike: they must go the same way when an arm comes up,
 // or she comes through at the chest. Written to body-rigged.glb, which the page takes for this look (rigged.js looks). Hands and head stay
@@ -108,9 +110,14 @@ function outside({ P, I, one }, { collar, lining, open }) {
 }
 // Generated coats stand off the hips like a bustle: taken in from the waist down, to `hip` of its width and `back`, `front` of its depth at the
 // hip, and to `hem` of both at the hem. The sleeves, out to the sides, stay
-function slim(P, { from = 1.9, full = 0.6, till = -1.2, hip = 0.86, back = 0.78, front = 0.86, hem = 0.92 }) {
+function slim(P, { from = 1.9, full = 0.6, till = -1.2, hip = 0.86, back = 0.78, front = 0.86, hem = 0.92, sleeves = -0.5 }) {
   let low = 9; for (let i = 1; i < P.length; i += 3) low = Math.min(low, P[i]);
-  for (let i = 0; i < P.length; i += 3) { const y = P[i + 1], x = Math.abs(P[i]); if (y > from) continue; const own = y > -0.5 ? 1 - smooth(1.36, 1.5, x) : 1, a = (1 - smooth(full, from, y)) * own, b = 1 - smooth(low, till, y), k = (at) => 1 + ((at + (hem - at) * b) - 1) * a; P[i] *= k(hip); P[i + 2] *= k(P[i + 2] < 0 ? back : front); }
+  for (let i = 0; i < P.length; i += 3) { const y = P[i + 1], x = Math.abs(P[i]); if (y > from) continue; const own = y > sleeves ? 1 - smooth(1.36, 1.5, x) : 1, a = (1 - smooth(full, from, y)) * own, b = 1 - smooth(low, till, y), k = (at) => 1 + ((at + (hem - at) * b) - 1) * a; P[i] *= k(hip); P[i + 2] *= k(P[i + 2] < 0 ? back : front); }
+}
+// Sleeves made longer along the arm: { by: how much longer, from: [x, y] the shoulder, down: degrees they hang, thick }
+function longer(P, { by, from, down, thick = 0.7 }) {
+  const a = down * Math.PI / 180, c = Math.cos(a), d = -Math.sin(a);
+  for (let i = 0; i < P.length; i += 3) { const e = Math.sign(P[i]), x = Math.abs(P[i]) - from[0], y = P[i + 1] - from[1], t = x * c + y * d, off = Math.abs(x * d - y * c); if (t <= 0) continue; const k = (by - 1) * t * (1 - smooth(thick, thick * 1.3, off)); P[i] += e * c * k; P[i + 1] += d * k; }
 }
 // Small holes, from the generator or where a bit of lining was all there was, are closed: a fan over each loop of open edges that is no
 // longer than `most`, in the leather's colour at its rim (one point of the picture: the rim's own places in it may lie far apart)
@@ -154,6 +161,17 @@ function finer(X, most) {
   Object.assign(X, { P: Float32Array.from(P), one: Uint32Array.from(one), m: P.length / 3, I: Uint32Array.from(I) }); console.log('finer:', from, 'to', I.length / 3, 'triangles');
 }
 
+// a hole in the outer cloth shows the pale lining (under Nova's arms): there, `spot` = { x: [from, to] on both sides, y: [from, to], grey: how colourful cloth is at least, like: [u, v] }, the lining takes the coat's colour
+async function patch(X, spot) {
+  const { p, one, P } = X, T = p.getAttribute('TEXCOORD_0'), U = T.getArray(), n = one.length, { data, info } = await sharp(Buffer.from(p.getMaterial().getBaseColorTexture().getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const rgb = (u, v) => { const o = (Math.min(info.height - 1, Math.floor(((v % 1) + 1) % 1 * info.height)) * info.width + Math.min(info.width - 1, Math.floor(((u % 1) + 1) % 1 * info.width))) * 3; return [data[o], data[o + 1], data[o + 2]]; }, dull = (c) => Math.max(...c) - Math.min(...c) < spot.grey;
+  // the colour of the cloth there: the middle one of what is not dull
+  const inside = (i) => { const j = one[i], x = Math.abs(P[j * 3]), y = P[j * 3 + 1]; return x > spot.x[0] && x < spot.x[1] && y > spot.y[0] && y < spot.y[1]; };
+  const cloth = []; for (let i = 0; i < n; i++) if (inside(i)) { const c = rgb(U[i * 2], U[i * 2 + 1]); if (!dull(c)) cloth.push([c[0] + c[1] + c[2], i]); } cloth.sort((a, b) => a[0] - b[0]); const like = cloth[Math.floor(cloth.length / 2)][1], add = [], I = X.I.slice(); let t3 = 0;
+  for (let t = 0; t < I.length; t += 3) { const k = [I[t], I[t + 1], I[t + 2]]; if (!k.every(inside)) continue; const u = k.reduce((a, i) => a + U[i * 2], 0) / 3, v = k.reduce((a, i) => a + U[i * 2 + 1], 0) / 3; if (!dull(rgb(u, v))) continue; for (let q = 0; q < 3; q++) { I[t + q] = n + add.length; add.push(one[k[q]]); } t3++; }
+  const uv = new Float32Array((n + add.length) * 2); uv.set(U); for (let i = n; i < n + add.length; i++) { uv[i * 2] = U[like * 2]; uv[i * 2 + 1] = U[like * 2 + 1]; }
+  X.one = one.constructor.from([...one, ...add]); X.I = I; T.setArray(uv); console.log('lining coloured like the coat', t3, 'triangles, colour', rgb(U[like * 2], U[like * 2 + 1]));
+}
 async function write(X, W, swing, name, keep = null) { // W: for each point [[bone number, weight], ...]
   const { d, p, one, m, P } = X, R = d.getRoot(), n = one.length, pos = new Float32Array(n * 3), J = new Uint16Array(n * 4), w4 = new Float32Array(n * 4), rest = new Float32Array(m * 3), four = [];
   for (let i = 0; i < m; i++) { const a = W[i].filter((x) => x[1] > 0.004).sort((x, y) => y[1] - x[1]).slice(0, 4), t = a.reduce((s, x) => s + x[1], 0) || 1; four[i] = a.map(([b, w]) => [b, w / t]); V().fromArray(P, i * 3).applyMatrix4(blend(four[i]).invert()).applyMatrix4(toMesh).toArray(rest, i * 3); }
@@ -164,7 +182,7 @@ async function write(X, W, swing, name, keep = null) { // W: for each point [[bo
   const buf = R.listBuffers()[0], acc = (type, arr) => d.createAccessor().setType(type).setArray(arr).setBuffer(buf); p.setAttribute('TANGENT', null);
   p.setAttribute('POSITION', acc('VEC3', pos)).setAttribute('NORMAL', acc('VEC3', nr)).setAttribute('JOINTS_0', acc('VEC4', J)).setAttribute('WEIGHTS_0', acc('VEC4', w4)).setIndices(acc('SCALAR', I));
   { const used = new Map(), order = []; const K = Uint32Array.from(I, (i) => { if (!used.has(i)) { used.set(i, order.length); order.push(i); } return used.get(i); }); for (const k of p.listSemantics()) { const A = p.getAttribute(k), wide = A.getElementSize(), from = A.getArray(), to = new from.constructor(order.length * wide); order.forEach((i, j) => { for (let e = 0; e < wide; e++) to[j * wide + e] = from[i * wide + e]; }); p.setAttribute(k, acc(A.getType(), to).setNormalized(A.getNormalized())); } p.setIndices(acc('SCALAR', K)); } // only the points still in use
-  const own = swing.rows.flatMap((r, i) => r.map((_, k) => `${swing.name}_${i}_${k}`)), sc = R.listScenes()[0], me = R.listMeshes()[0]; for (const o of R.listNodes()) o.dispose(); sc.addChild(d.createNode(swing.name).setMesh(me)); sc.setExtras({ bones: [...names, ...own], swing });
+  const own = swing.rows.flatMap((r, i) => r.map((_, k) => `${swing.name}_${i}_${k}`)), sc = R.listScenes()[0], me = R.listMeshes()[0]; for (const o of R.listNodes()) o.dispose(); sc.addChild(d.createNode(swing.name).setMesh(me)); sc.setExtras({ bones: [...names, ...own], swing, ...(C.coat?.lining && swing.name === 'coat' ? { lining: C.coat.lining === true ? 'own' : C.coat.lining } : {}) });
   p.getMaterial().setDoubleSided(true);
   await d.transform(prune({ keepAttributes: true, keepExtras: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeWeight: 8, quantizeNormal: 10 })); await io.write(`${C.out}/${name}.glb`, d);
   console.log(name, I.length / 3, 'triangles', own.length, 'swinging points', Math.round(statSync(`${C.out}/${name}.glb`).size / 1024), 'KB');
@@ -188,8 +206,8 @@ async function under({ P, I, one }, s) {
   const rimAt = (p) => { const out = [], c = [p.x, p.y, p.z].map((x) => Math.floor(x / CELL)); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let q = -2; q <= 2; q++) out.push(...(rim.get(`${c[0] + a},${c[1] + b},${c[2] + q}`) ?? [])); return out; };
   const deep = new Float32Array(n), like = new Int32Array(n), back = place.clone().invert(), moved = new Float32Array(name.length * 3), q = V();
   for (let i = 0; i < n; i++) { v.fromArray(rest, i * 3); let best = -1, bd = 9; const c = [v.x, v.y, v.z].map((x) => Math.floor(x / CELL)); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let q = -1; q <= 1; q++) for (const j of flat.get(`${c[0] + a},${c[1] + b},${c[2] + q}`) ?? []) { const x = (home[j * 3] - v.x) ** 2 + (home[j * 3 + 1] - v.y) ** 2 + (home[j * 3 + 2] - v.z) ** 2; if (x < bd) { bd = x; best = j; } }
-    let off = 0; if (best >= 0 && rest[i * 3 + 1] > s.low && rest[i * 3 + 1] < s.collar) { dir.fromArray(dirs, best * 3); v.fromArray(body, best * 3); ray.origin.copy(v).addScaledVector(dir, -0.02); ray.direction.copy(dir); const h = bvh.raycastFirst(ray, THREE.DoubleSide); // cloth right over it, and how far off the cloth's open edge is
-      if (h && h.distance < 0.7) { off = 0.6; for (const j of rimAt(h.point)) off = Math.min(off, Math.hypot(P[j * 3] - h.point.x, P[j * 3 + 1] - h.point.y, P[j * 3 + 2] - h.point.z)); off *= smooth(s.low, s.low + 1.6, rest[i * 3 + 1]) * (1 - smooth(s.collar - 0.4, s.collar, rest[i * 3 + 1])); } }
+    let off = 0; if (best >= 0 && rest[i * 3 + 1] > s.low && rest[i * 3 + 1] < (s.neck ?? s.collar)) { dir.fromArray(dirs, best * 3); v.fromArray(body, best * 3); ray.origin.copy(v).addScaledVector(dir, -0.02); ray.direction.copy(dir); const h = bvh.raycastFirst(ray, THREE.DoubleSide); // cloth right over it, and how far off the cloth's open edge is
+      if (h && h.distance < 0.7) { off = 0.6; for (const j of rimAt(h.point)) off = Math.min(off, Math.hypot(P[j * 3] - h.point.x, P[j * 3 + 1] - h.point.y, P[j * 3 + 2] - h.point.z)); off *= smooth(s.low, s.low + 1.6, rest[i * 3 + 1]) * (1 - smooth((s.neck ?? s.collar) - 0.4, s.neck ?? s.collar, rest[i * 3 + 1])); } }
     deep[i] = off; like[i] = best; }
   // evened out over her skin, or it would come out in spikes
   const near = joined(beside(n, name, K), rest, 0.05); even(near, deep, 1, 60);
@@ -203,7 +221,7 @@ async function under({ P, I, one }, s) {
 
 if (C.coat) {
   const s = { waist: [0.75, 1.35], soft: 5, columns: 14, rows: 6, margin: 0.1, collar: 3.0, fine: 0.2, holes: 2.5, tuck: 0.2, low: -1.8, open: 0.52, lining: false, ...C.coat }, X = await open(s), p = V(), q = V(), nn = V();
-  if (s.slim) slim(X.P, s.slim); X.I = outside(X, s); mend(X, s.holes); if (s.faces) light(X, s.faces); finer(X, s.fine); const { P, m } = X, near = X.around();
+  if (s.slim) slim(X.P, s.slim); if (s.sleeves) longer(X.P, s.sleeves); X.I = outside(X, s); mend(X, s.holes); if (s.faces) light(X, s.faces); finer(X, s.fine); const { P, m } = X, near = X.around();
   // out of the body, evenly: what sticks in is pushed, and its neighbours a little with it
   // the coat has two layers, the leather and its lining: what moves one moves the other as far, or the lining would come through. So the
   // push is a field in the room (a net of BOX wide cells: the furthest push asked for near there, evened out), not a push for each point
@@ -224,6 +242,10 @@ if (C.coat) {
   const used = [...new Set(Array.from({ length: n0 * 4 }, (_, k) => (SW.getComponent(k >> 2, k & 3) > 0 ? SI.getComponent(k >> 2, k & 3) : 0)))], at = new Map(used.map((b, i) => [b, i])), wide = used.length, D = new Float32Array(m * wide);
   const hand = names.map((x) => /Hand|Thumb|Index|Mid|Ring|Pinky/.test(x)), ofHand = (i) => hand[SI.getComponent(i, 0)] && SW.getComponent(i, 0) > 0.3;
   for (let i = 0; i < m; i++) { const [b] = nearest(p.fromArray(P, i * 3), ofHand); for (let k = 0; k < 4; k++) D[i * wide + at.get(SI.getComponent(b, k))] += SW.getComponent(b, k); }
+  // a wide coat's side lies nearer to the arm than to the trunk: what is further from the arm than a sleeve is thick goes to the spine, or it fans out when the arm comes up
+  if (s.armhole) { const [thick, fade] = s.armhole, l = new THREE.Line3(), h = V(), on = (n) => at.get(names.indexOf(n)), spine = on('Spine02'), low = on('Spine01') ?? spine, chest = bone('Spine02').getWorldPosition(V()).y; let n = 0;
+    for (let i = 0; i < m; i++) { p.fromArray(P, i * 3); let d = 9; const S = p.x > 0 ? 'L' : 'R'; for (const [f, t] of [['Upperarm', 'Forearm'], ['Forearm', 'Hand']]) { bone(`${S}_${f}`).getWorldPosition(l.start); bone(`${S}_${t}`).getWorldPosition(l.end); d = Math.min(d, l.closestPointToPoint(p, true, h).distanceTo(p)); }
+      const off = smooth(thick, thick + fade, d) * (1 - smooth(0.75, 1, Math.abs(p.x) / Math.abs(bone(`${S}_Forearm`).getWorldPosition(h).x))); if (!off) continue; /* never a cuff */ let w = 0; used.forEach((b, k) => { if (/arm|Elbow|Hand/.test(names[b])) { const o = D[i * wide + k] * off; D[i * wide + k] -= o; w += o; } }); if (w) { D[i * wide + (p.y > chest ? spine : low)] += w; n++; } } console.log('cloth freed from the arms', n); }
   even(near, D, wide, s.soft);
   // the skirt: lines from the waist down, spread round it from one front edge to the other
   const mid = (() => { let z = 0, c = 0; for (let i = 0; i < m; i++) if (P[i * 3 + 1] < s.waist[1] && P[i * 3 + 1] > s.waist[0]) { z += P[i * 3 + 2]; c++; } return z / c; })(), low = Array.from({ length: m }, (_, i) => P[i * 3 + 1]).reduce((a, b) => Math.min(a, b)), top = s.waist[0];
@@ -254,9 +276,21 @@ if (C.coat) {
     const c = across(i), r = down(y, up), a = Math.min(s.columns - 2, Math.floor(c)), b = Math.min(s.rows - 2, Math.floor(r)), u = c - a, v = r - b, B = (x, z) => first + x * s.rows + z; // between four points
     return [[B(a, b), (1 - u) * (1 - v)], [B(a + 1, b), u * (1 - v)], [B(a, b + 1), (1 - u) * v], [B(a + 1, b + 1), u * v]]; });
   if (C.body) await under(X, s);
+  if (s.patch) await patch(X, { grey: 40, ...s.patch });
   await write(X, W, { name: 'coat', on: s.rise ? tops.map((y) => trunk.filter((t) => t.y <= Math.max(y, trunk[0].y)).at(-1).name) : 'Hip', ring: 'open', rows, ...(s.levels ? { deep: levels.map((x) => +(x * 6).toFixed(2)) } : {}) }, 'coat');
 }
 
+// Loose hair round the head (curls, long hair): a net open in front that hangs on the head from `top` down
+if (C.locks) {
+  const s = { columns: 9, rows: 4, top: 4.2, side: 45, mid: 0, faces: 60000, fine: 0.12, ...C.locks }, X = await open(s); if (s.faces) light(X, s.faces); finer(X, s.fine);
+  const { P, m } = X, from = s.side * Math.PI / 180, span = 2 * Math.PI - 2 * from, low = Array.from({ length: m }, (_, i) => P[i * 3 + 1]).reduce((a, b) => Math.min(a, b)), hem = s.hem ?? low, first = names.length, H = names.indexOf('Head');
+  const across = (i) => { let a = Math.atan2(P[i * 3], P[i * 3 + 2] - s.mid); if (a < 0) a += 2 * Math.PI; return Math.max(0, Math.min(s.columns - 1.001, (a - from) / span * (s.columns - 1))); }, down = (i) => Math.max(0, Math.min(s.rows - 1.001, (s.top - P[i * 3 + 1]) / (s.top - hem) * (s.rows - 1)));
+  const sum = Array.from({ length: s.columns }, () => Array.from({ length: s.rows }, () => [0, 0])); for (let i = 0; i < m; i++) { if (P[i * 3 + 1] > s.top + 0.3) continue; const o = sum[Math.round(across(i))][Math.round(down(i))]; o[0] += Math.hypot(P[i * 3], P[i * 3 + 2] - s.mid); o[1]++; }
+  const rows = sum.map((r, c) => { const a = from + span * c / (s.columns - 1); let q = 0.8; return r.map((o, k) => { if (o[1] > 20) q = o[0] / o[1]; return round([Math.sin(a) * q, s.top - (s.top - hem) * k / (s.rows - 1), Math.cos(a) * q + s.mid]); }); });
+  const W = Array.from({ length: m }, (_, i) => { if (P[i * 3 + 1] >= s.top) return [[H, 1]]; const f = across(i), g = down(i), c = Math.floor(f), r = Math.floor(g), u = f - c, v = g - r, at = (x, z) => first + x * s.rows + z; return [[at(c, r), (1 - u) * (1 - v)], [at(c + 1, r), u * (1 - v)], [at(c, r + 1), (1 - u) * v], [at(c + 1, r + 1), u * v]]; });
+  if (s.matt) { const M = X.p.getMaterial(); M.setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(s.matt[0]).setBaseColorFactor([s.matt[1], s.matt[1], s.matt[1], 1]); } // black hair came as shiny as metal
+  await write(X, W, { name: 'hair', on: 'Head', ring: 'open', rows, ...(s.hang ? { hang: s.hang } : {}) }, 'hair');
+}
 if (C.hair) {
   const s = { thick: 0.17, points: 9, ...C.hair }, X = await open(s), { P, m, I, one } = X, tex = X.p.getMaterial().getBaseColorTexture(), { data, info } = await sharp(Buffer.from(tex.getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true }), U = X.p.getAttribute('TEXCOORD_0').getArray();
   // the hair out of the dummy's head: what is dark or gold; of the dark, only the pieces that hang together (no eyebrows)

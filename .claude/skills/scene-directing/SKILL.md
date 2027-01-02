@@ -50,4 +50,29 @@ Read `docs/opening-film.md` and `docs/intro.md` in the pointella repo first. The
 3. Run `tests/test-film.html`. Who must be seen is in its `SEEN` list.
 4. Send Phex the film with the story in a few sentences, what was not heard or not tried on a phone, and one question.
 
+For a video, also look at the finished file at three pictures a second or more, not only at stills: a camera flew through the ship between two of them, and hair that jumps shows only in motion.
+
+### What somebody holds, blows or plays
+
+In the concert film Phex found four of these after the film was called done: the trumpets beside the mouth, the horn too, Ivan's beater on top of the glove, Vesper's baton beside it. Stills of whole shots hid them all.
+
+- When one is wrong, look at every other held thing in the film at once, not only at the one Phex named.
+- Look at the hand alone, large and sharp, from the front and from the side, in each pose the film has: lowered, half up, at the note.
+- Look at the light models and at the full ones: they differ. A wide coat turns the arm out after the pose (`src/chars/arm-room.js`), so what a hand holds is laid there after the cloth's step, or it stays where the hand was.
+- Place it from the body, never by a guessed distance: a stick goes through the middle of the closed finger bones and out at the thumb's side, a mouthpiece sits at `lips`.
+- Measure it in the test, on the bones as they are drawn: how far is the stick from the hollow of the hand, its tip from what it strikes.
+- The video and the playable film are two things. Say which of them a fix is in, and that an open page or app shows the old one until it is loaded again.
+
+## 7. Before it goes to a phone
+
+Phex got the New Year film at one picture every three seconds, after all tests had passed. What was missing (the how is in `docs/engine.md`, "What runs where"):
+
+1. Time it the way it is played, not with `?still=1`: a still lets cloth run up and draws everybody, so it hides some costs and invents others.
+2. Time the first picture of every shot by itself. An average hides a cut that stands still.
+3. Count the graphics memory first (`stage.cost`): 414 MB is what the lighter version takes, 900 MB hung Phex's phone. One character in whole clothes at most; offer a lighter version and the full one.
+4. Count the triangles of the fullest shot, and who they belong to. Small figures at the back were the dearest thing in the picture.
+5. A part that goes on for ever keeps its clock running. Set back, it takes every dance with it; its music is a file of its own that loops.
+6. Hats, sticks and the like: look at each kind of character alone, close up, from the front, the side and behind.
+7. Ask Phex for a picture with `?fps=1`: it says how fast it runs, what the processor takes and how sharp it is drawn.
+
 Then docs and tests in the same pull request.

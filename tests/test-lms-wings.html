@@ -30,8 +30,9 @@ const restore = keepStorage();
 for (const k of ['lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
 sessionStorage.removeItem('lms.copy.game.test');
 
+let rush = false;   // the server's clock runs on by itself: for an analysis that is over before this page looks
 let wclock = Date.UTC(2026, 11, 21, 1);   // the Wings' clock: a hall's build takes hours (step 3b)
-const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s), now: () => wclock });
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s), now: () => (rush ? (wclock += 200 * 1000) : wclock) });
 class FakeSocket {
   constructor(url) {
     this.url = url; this.readyState = 0;
@@ -194,19 +195,24 @@ try {
   // (the same on the server's game and this phone's copy: the server checks where you are and what you hold)
   const me = L.g.P(L.ME), sm2 = lobby.matches.find((x) => x.seats.has(token)), sme = sm2.g.P(sm2.seats.get(token).pid);
   const both = (f) => { f(me); f(sme); };
-  both((p) => { p.found = { kraken: 1 }; p.treasures = 1; });
-  L.hallOpen(L.wingView.state.mine); await until(() => L.hallView.isOpen, 1000);
+  both((p) => { p.found = { kraken: 2 }; p.treasures = 2; });
+  L.depot.open('treasures'); await wait(50); await tap(q('#depot .dp-go')); await until(() => L.hallView.isOpen, 1000);
+  check('the Depot\'s key on Treasures leads to your hall (docs/lms/depot.md)', L.hallView.isOpen && !L.depot.isOpen);
   check('the OPEN tab shows the treasure', L.hallView.tab === 'open' && !!q('#hall .hl-opts .hl-tr'));
   const spot = hallSpot(L.g); both((p) => { p.x = spot.x + spot.r * 4; p.y = spot.y; });
   await tap(q('#hall .hl-opts .hl-tr')); await wait(50);
   check('away from the heart: not analysed, it says where to go', !L.hallView.job && /heart/.test(q('#hall .hl-why').textContent), q('#hall .hl-why')?.textContent);
   both((p) => { p.x = spot.x; p.y = spot.y; });
-  await tap(q('#hall .hl-opts .hl-tr'));
-  check('at the heart: the server draws what it holds, the analysis starts', await until(() => !!L.hallView.job, 2000) && !!gx.looksOf(token));
+  // the server's draw, held for the test: first a look, then junk
+  const random = Math.random, draw = async (v) => { Math.random = () => v; try { await tap(q('#hall .hl-opts .hl-tr')); return await until(() => !!L.hallView.job, 2000); } finally { Math.random = random; } };
+  check('at the heart: the server draws what it holds, the analysis starts', await draw(0.3) && !!gx.looksOf(token));
   const jid = L.hallView.job.id;
   wclock += 200 * 1000;   // the server's clock past its time (the bar here runs on its own)
-  check('the bar full: the server spends the treasure and keeps the look (step 4b)', await until(() => !L.hallView.job && gx.looksOf(token).owned[jid] >= 1, 5000) && sme.found.kraken === 0, `${jid}`);
+  check('the bar full: the server spends the treasure and keeps the look (step 4b)', await until(() => !L.hallView.job && gx.looksOf(token).owned[jid] >= 1, 5000) && sme.found.kraken === 1, `${jid}`);
   check('…this phone has it too, and the Wing chat says so', await until(() => L.looks.owned[jid] >= 1, 2000) && /opened a treasure/.test(q('#chat .lines.wing').textContent));
+  both((p) => { p.x = spot.x; p.y = spot.y; }); // its bar takes a tenth of a second here: one slow picture, and it is over before anybody sees it. So: what came of it
+  rush = true; await draw(0.999); check('the next one is junk', await until(() => /Parking meter · junk/.test(q('#hall .hl-why').textContent), 5000), q('#hall .hl-why').textContent);
+  check('…the server keeps it, this phone has it, the Wing chat names it', await until(() => gx.looksOf(token).junk.meter === 1 && L.looks.junk.meter === 1, 5000) && await until(() => /Parking meter · junk/.test(q('#chat .lines.wing').textContent), 2000), JSON.stringify(gx.looksOf(token).junk)); rush = false;
   L.hallView.close(); await wait(50);
   // wearing it: the Hangar online sends the change, the server keeps it
   gx.looksOf(token).owned['halo-soft'] = 1; L.net.treasure();   // one look surely to wear (the treasure may have held a hall piece)
@@ -228,14 +234,8 @@ try {
   check('the Aerie board is full screen, its title the Aerie disc\'s icon and "The Aerie"', full('#aerieBoard', '#aerieBoard .wg-in') && q('#aerieBoard .wg-top [data-icon]')?.dataset.icon === $('cam-aerie').dataset.icon && q('#aerieBoard .wg-name').textContent === 'The Aerie');
   check('a tap opens the board: the teleporter to your hall, and the events', L.aerieView.isOpen && vis(q('#aerieBoard')) && /\[[MRAL]·SKYT\]/.test(q('#aerieBoard .ae-tele').textContent) && qa('#aerieBoard .ae-list .wg-row.quick').length === 4);
   check('…the event list comes from the server', await until(() => !!L.aerieView.state.sizes?.rift, 2000));
-  { // Brawl, over the board (brawl-door.js)
-    const was = localStorage.getItem('brawl.fight'), row = q('#aerieBoard .ae-fight').closest('.wg-row'), D = L.brawlDoor; check('a Brawl row, its key big enough', vis(row) && /Brawl/.test(row.textContent) && q('#aerieBoard .ae-fight').getBoundingClientRect().height >= 36);
-    await tap(q('#aerieBoard .ae-fight')); const s = () => D.frame?.contentWindow?.__brawl, el = (id) => D.frame.contentDocument.getElementById(id), W = D.frame?.ownerDocument.defaultView;
-    check('a tap opens Brawl\'s menu full screen over the game', D.isOpen && await until(() => s()?.menu, 60000) && D.frame.getBoundingClientRect().width === W.innerWidth && D.frame.getBoundingClientRect().height === W.innerHeight && D.frame.ownerDocument.elementFromPoint(W.innerWidth / 2, W.innerHeight / 2) === D.frame);
-    check('Looks has only the ships there, full screen is the game\'s', el('tabs').children.length === 1 && el('menuFull').hidden && !el('leave').hidden);
-    let steps = 0; const step = L.net.step; L.net.step = (...a) => { steps++; return step.apply(L.net, a); }; check('you stay in the galaxy, which goes on meanwhile', L.running && L.net.sys === aerie && await until(() => steps > 5, 5000), `${steps}`); L.net.step = step;
-    await tap(el('leave')); check('its close key: back on the board, the frame is gone', await until(() => !D.isOpen, 3000) && !q('#brawl') && L.aerieView.isOpen);
-    if (was === null) localStorage.removeItem('brawl.fight'); else localStorage.setItem('brawl.fight', was); }
+  { const row = q('#aerieBoard .fr-to')?.closest('.wg-row'), keys = [...row?.querySelectorAll('.fr-to') ?? []]; // the mini-games are at the fairs now (test-lms-fairs.html)
+    check('the ferry\'s row: a key to each of the four fairs, big enough, no Brawl here any more', vis(row) && keys.length === 4 && keys.every((k) => k.getBoundingClientRect().height >= 36) && !q('#aerieBoard .ae-fight')); }
   await tap(q('#aerieBoard .ae-go'));
   check('the teleporter: at your Wing\'s hall, for nothing', await until(() => L.net.sys === place && L.running, 10000) && !L.aerieView.isOpen, `sys ${L.net.sys}`);
   check('…no Aerie disc out of the Aerie', await until(() => !vis($('cam-aerie')), 2000));   // (it goes one step after you arrive)

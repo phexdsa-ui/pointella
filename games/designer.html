@@ -13,7 +13,24 @@
 #spot { position: absolute; left: 0; top: 0; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none; background: var(--mood-coral); box-shadow: 0 0 14px var(--mood-coral); }
 #found p { margin: auto; font-size: 13px; color: var(--ink-muted); } #found:has(p) { min-height: 40px; } #found .deep em { color: var(--mood-coral); }
 #files a { text-decoration: none; }
-.studio :is(#head, #bar, #ring, #sheet, #tip, .cards) { display: none !important; } .studio #stage::after { content: none; } /* the studio's own bars do this */ .studio[data-way=paint] #view { cursor: crosshair; }
+#speeds { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 12px; background: rgba(3, 5, 14, .6); } #speeds[hidden] { display: none; }
+#speeds .pt-panel { box-sizing: border-box; width: min(360px, 100%); max-height: 100%; overflow: auto; padding: 16px 20px; text-align: center; } #speeds h2 { margin: 0; font: 400 18px/1.2 var(--font-display); } #speeds p { margin: 4px 0 10px; font-size: 13px; color: var(--ink-muted); }
+#speeds dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 14px; text-align: left; font-size: 15px; } #speeds dd { margin: 0; text-align: right; } #speeds small { display: block; font-size: 12px; color: var(--ink-muted); } #speeds .bad { color: var(--mood-coral); }
+/* Story: a tall sheet on a phone, a column beside the picture where there is room */
+.vw.tale #sheet { height: 60vh; height: 60dvh; padding-bottom: max(8px, var(--in-b)); } .vw.tale #tale { flex: 1; min-height: 0; gap: 8px; } #tale .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rim) transparent; display: flex; flex-direction: column; gap: 8px; } #tale .body > * { flex: none; }
+#tale .way { flex: none; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; touch-action: pan-x; } #tale .way .tile { width: 92px; height: 66px; justify-content: center; gap: 4px; padding: 0 5px; box-sizing: border-box; } #tale .way b { font: 400 17px/1 var(--font-display); } #tale .way span { font-size: 12.5px; line-height: 1.1; color: var(--ink-muted); max-height: 28px; overflow: hidden; } #tale .way .on span { color: var(--ink); }
+#tale .line { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 4px; align-items: center; padding: 6px 6px 6px 14px; border: 1.5px solid transparent; border-radius: 18px; background: rgba(79, 209, 255, .12); } #tale .line.on { border-color: var(--dot); } #tale .now { background: rgba(79, 209, 255, .3); } #tale .line .tiles { grid-column: 1 / -1; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; touch-action: pan-x; }
+#tale .line .tile { width: 70px; height: 76px; border-radius: 14px; font-size: 12.5px; } #tale .line .tile canvas { width: 46px; height: 46px; } #tale .ic { width: 46px; height: 46px; display: grid; place-items: center; } #tale .ic canvas { width: 28px; height: 28px; margin: 0; }
+#tale textarea { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; border: 0; padding: 2px 0; background: none; color: var(--ink); font: 400 16px/1.35 var(--font-text); outline: 0; display: block; } #tale textarea::placeholder { color: var(--ink-muted); }
+#tale .say { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; align-items: center; padding: 7px 6px 7px 14px; border-radius: 18px; background: var(--night-700); } #tale .say > span { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-muted); } #tale .say:focus-within, #tale .line:focus-within { border-color: var(--dot); box-shadow: inset 0 0 0 1.5px var(--dot); }
+#tale :is(.ear, .mood) { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; cursor: pointer; } #tale .ear canvas { width: 24px; height: 24px; } #tale .ear.none { opacity: .25; } #tale .mood canvas { width: 40px; height: 40px; }
+#tale em { display: block; font: 400 12.5px/1.25 var(--font-text); color: var(--ink-muted); } #tale em:empty { display: none; } #tale .bad { color: var(--mood-coral); } #tale .ai { color: var(--mood-lilac); } #tale p { margin: 0; padding: 2px 14px; font-size: 13px; line-height: 1.35; color: var(--ink-muted); }
+#tale .next { min-height: 46px; border: 1.5px dashed var(--rim-strong); border-radius: 18px; background: none; color: var(--ink-muted); font: 400 16px/1 var(--font-text); text-align: left; padding: 0 14px; cursor: pointer; } #tale .discs { padding-top: 6px; } #tale .discs .pt-disc > span { font-size: 12px; } @media (max-width: 350px) { #tale .discs { flex-wrap: wrap; row-gap: 26px; } #tale .discs .pt-disc { margin: 0 14px; } }
+@media (max-width: 430px) { #bar { gap: 6px; } #bar .pt-disc { width: 46px; height: 46px; } #bar .pt-disc.lead { width: 60px; height: 60px; } } @media (max-width: 340px) { #bar { gap: 4px; } #bar .pt-disc { width: 44px; height: 44px; } #bar .pt-disc.lead { width: 56px; height: 56px; } } /* six of them */
+#portrait { position: absolute; inset: 64px 12px 34px; z-index: 1; pointer-events: none; display: grid; place-items: center; } #portrait img { max-width: 100%; max-height: 100%; min-height: 0; border-radius: 28px; border: 1.5px solid var(--rim-strong); }
+@media (min-width: 820px) and (min-height: 561px) { .vw.tale { flex-direction: row; } .vw.tale #sheet { width: clamp(400px, 42vw, 580px); height: auto; margin: 0; border-radius: 18px 0 0 18px; } }
+@media (orientation: landscape) and (max-height: 560px) { .vw.tale { grid-template-columns: minmax(0, 1fr) minmax(0, 56%); } .vw.tale #sheet { height: auto; overflow: hidden; } }
+.studio :is(#head, #bar, #ring, #tip, .cards), .studio:not(.tale) #sheet { display: none !important; } .studio #stage::after { content: none; } /* the studio's own bars do this */ .studio[data-way=paint] #view { cursor: crosshair; }
 </style>
 </head>
 <body>
@@ -22,6 +39,7 @@
     <canvas id="view"></canvas><canvas id="marks"></canvas><i id="spot" hidden></i>
     <div id="head"><button class="pt-disc" id="menu" data-ic="menu" aria-label="Menu"></button><div><div id="name"></div><div id="sum"></div></div><button class="pt-disc" id="undo" data-ic="undo" aria-label="Undo"></button></div>
     <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+    <div id="portrait" hidden><img alt=""></div>
     <div id="tip" aria-live="polite"></div>
     <div class="cards" id="left" data-part="plan" role="group" aria-label="What is worn, left"></div><div class="cards" id="right" data-part="plan" role="group" aria-label="What is worn, right"></div>
     <div id="ring" class="pt-ring" role="group" aria-label="Tools for the piece in hand" hidden></div>
@@ -35,6 +53,7 @@
       <div class="vw-sliders" id="arms" role="group" aria-label="How far the arms hang off the body"><label><span>Left arm</span><b></b><input type="range" min="-10" max="30" step="1" value="0"></label><label><span>Right arm</span><b></b><input type="range" min="-10" max="30" step="1" value="0"></label></div>
       <div class="vw-sliders" style="grid-template-columns: minmax(0, 1fr)"><label><span>Moment</span><b id="when">0.0 s</b><input id="moment" type="range" min="0" max="1" step="0.01" value="0"></label></div>
     </div>
+    <div class="part" data-part="story" id="tale"></div>
     <div class="part" data-part="menu"><div id="cast" class="tiles" role="group" aria-label="Characters"></div><div id="files" class="discs"></div></div>
     <input id="file" type="file" accept=".json,application/json" hidden>
   </div>
@@ -42,7 +61,7 @@
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The Character designer (docs/designer.md). ?who=<id>&gear=blade,jet&tab=build|add|plan|check|menu|buffers&piece=<id> (its ring is open)
+// The Character designer (docs/designer.md). ?who=<id>&gear=blade,jet&tab=build|add|plan|check|menu|buffers|story&piece=<id> (its ring is open)
 // &pose=<one of POSES>; tests read window.__designer. ?in=studio: the preview of the studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/character.js. What is set is kept on this device ; Save gives a character's file (tools/character-fits.mjs puts it in the repo).
 import * as THREE from 'three';
 import { RIGGED } from '../src/chars/cast/rigged.js';
@@ -66,16 +85,19 @@ import { dressKeys, lit } from '../ui/viewer.js';
 import { CANT_COPY, copyText, createUndos, fileError, onFile, recall, saveText, store } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
 import { createBuffers } from './designer/buffers.js';
+import { createSpeed } from './designer/speed.js';
+import { createTale } from './designer/tale.js';
 import { plug } from './studio/character.js';
 import { cardLine, createLift, createPictures, createTools, disc, tile } from '../ui/workshop.js';
 import { dotIcon, drawIcon } from '../ui/icons.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
 const CAST = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && canDress(id)); // Jade is drawn in dots: his gear is made anew with every change, too slow to drag
+const ONLY_STORY = Object.keys(RIGGED).filter((id) => !CAST.includes(id) && canDress(id)), told = (id) => ONLY_STORY.includes(id); // so for him there is only his story, beside his portrait
 const KEEP = 'pointella.designer', WEAR = 'pointella-outfits'; // what is set and not saved to the file yet; what each wears, shared with the Characters page
 const POSES = { stand: ['Stand', 'fall', 0], arms: ['Arms out', null, 0], guard: ['Guard', 'block', 0.3], strike: ['Strike', 'punch', 1.35], walk: ['Walk', 'walk', 0.25] };
 const STUDIO = q.get('in') === 'studio', LAST = 'pointella.designer-who'; let studio = null; // what the studio works with, only in it
-const TABS = ['build', 'add', 'plan', 'check', 'menu', 'buffers'], REACH = 34, CM = 18; // px round a piece that still take it; a person of 1.8 m is 10 tall here
+const TABS = ['build', 'add', 'plan', 'check', 'menu', 'buffers', 'story'], REACH = 34, CM = 18; // px round a piece that still take it; a person of 1.8 m is 10 tall here
 const state = window.__designer = { who: null, ready: false, error: null, tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'build', piece: q.get('piece'), ring: null, way: 0, slot: 'hand', pose: q.get('pose') in POSES ? q.get('pose') : 'stand', near: !STUDIO,
   fits: {}, move: 'block', at: 0, playing: false, raw: false, checking: 0, found: null, saved: null, frames: 0 };
 const step = createLoader({ dots: $('steps'), msg: $('msg'), count: 10 });
@@ -133,7 +155,7 @@ const MID = new Map(), midOf = (id) => c.outfit.partsOf(id).map((o) => { if (!MI
 
 // ---- what is set
 const fitNow = () => state.fits[state.who]?.[state.piece] ?? {}, undos = createUndos();
-const snap = () => ({ fits: copyOf(state.fits), who: state.who, outfit: copyOf(c.outfit.outfit), file: filesKept()[state.who] });
+const snap = () => ({ fits: copyOf(state.fits), who: state.who, outfit: c ? copyOf(c.outfit.outfit) : null, file: filesKept()[state.who] });
 const remember = (was = snap()) => { undos.push(was); };
 function put(n) { // the piece in hand gets n; shown at once
   const t = tidyFit(n); if (t) (state.fits[state.who] ??= {})[state.piece] = t; else delete state.fits[state.who]?.[state.piece];
@@ -148,14 +170,14 @@ function setFits(all) { state.fits = copyOf(all); showArms(); if (c) for (const 
 const fileFit = () => FITS[state.who]?.[state.piece] ?? null, same = (a, b) => JSON.stringify(tidyFit(a)) === JSON.stringify(tidyFit(b));
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`, touched = (id) => !!tidyFit(state.fits[state.who]?.[id]);
 function showKeys() {
-  const worn = c ? c.outfit.outfit.gear : [], home = state.tab === 'build', own = worn.filter(touched).length; $('undo').disabled = !undos.length; showBar(); showTries();
-  $('name').textContent = state.who ? RIGGED[state.who].title : ''; $('sum').textContent = c ? `${plural(worn.length, 'piece')} on${own ? `, ${own} set by hand` : ''}` : ''; if (buffers.on) $('sum').textContent = buffers.sum();
+  const worn = c ? c.outfit.outfit.gear : [], home = state.tab === 'build' || (told(state.who) && state.tab === 'story'), own = worn.filter(touched).length; $('undo').disabled = !undos.length; showBar(); showTries();
+  $('name').textContent = state.who ? RIGGED[state.who].title : ''; $('sum').textContent = c ? `${plural(worn.length, 'piece')} on${own ? `, ${own} set by hand` : ''}` : ''; if (buffers.on) $('sum').textContent = buffers.sum(); if (state.tab === 'story' && state.who) $('sum').textContent = tale.sum();
   $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back');
   for (const b of $('gear').children) { const G = GEAR[b.dataset.gear], on = worn.includes(b.dataset.gear); lit(b, on); b.lastChild.textContent = on ? 'on, tap to take off' : G.only ? `only ${RIGGED[state.who].title}` : ''; }
 }
 function tip(text = null, bad = false) {
   if (studio) return studio.say(text, bad);
-  const n = state.piece && GEAR[state.piece].name; $('tip').textContent = text ?? (!state.ready ? '' : buffers.on ? buffers.tip() : state.tab === 'add' ? 'Tap a piece, or drag it onto the body' : state.tab === 'plan' ? 'Tap a card for its tools' : state.tab === 'menu' ? 'What you change stays on this device until it is saved'
+  const n = state.piece && GEAR[state.piece].name; $('tip').textContent = text ?? (state.tab === 'story' ? '' : !state.ready ? '' : buffers.on ? buffers.tip() : state.tab === 'add' ? 'Tap a piece, or drag it onto the body' : state.tab === 'plan' ? 'Tap a card for its tools' : state.tab === 'menu' ? 'What you change stays on this device until it is saved'
     : state.tab === 'check' ? worst() ?? `Plays all ${MOVE_LIST.length} moves and lists where something goes through the body` : state.ring === 'tools' ? `${n}: drag it to where it belongs` : state.ring ? `Slide along the dots, or drag the ${n[0].toLowerCase()}${n.slice(1)}` : c.outfit.outfit.gear.length ? 'Tap a piece on the body for its tools' : 'Nothing is on: add some gear');
   $('tip').classList.toggle('bad', bad);
 }
@@ -165,10 +187,11 @@ function tip(text = null, bad = false) {
 const outfits = () => recall(WEAR, {});
 let asked = 0, linked = q.has('gear') ? { gear: q.get('gear').split(',') } : null;
 async function show(who) {
-  const mine = ++asked, look2 = state.look2 = state.tab === 'buffers' && buffers.can(who) ? 'coat' : null; buffers.close(); state.stop = true; // the cloth hangs on a look of its own, which wears no gear c?.outfit.dispose(); c?.dispose?.(); c = check = null; PTS.clear(); MID.clear(); pics.clear(); undos.length = 0; state.ring = null; showRing(); focus = null;
+  const mine = ++asked, look2 = state.look2 = state.tab === 'buffers' && buffers.can(who) ? 'coat' : null; buffers.close(); state.stop = true; /* the cloth hangs on a look of its own, which wears no gear */ c?.outfit.dispose(); c?.dispose?.(); c = check = null; PTS.clear(); MID.clear(); pics.clear(); undos.length = 0; state.ring = null; showRing(); focus = null;
   if (STUDIO) store(LAST, who); Object.assign(state, { who, ready: false, error: null, found: null, playing: state.playing && buffers.on }); $('load').hidden = false; $('msg').classList.remove('bad'); $('tip').textContent = '';
   for (const b of $('cast').children) lit(b, b.dataset.who === who); state.slot = slotsOf(who).includes(state.slot) ? state.slot : slotsOf(who)[0]; fillGear(); fillFound(); showKeys();
   $('toFace').href = `face.html?who=${who}`; $('toLips').href = `lips.html?who=${who}`; $('toMoves').href = `rigged.html?who=${who}`;
+  const alone = told(who); $('portrait').hidden = !alone; if (alone) { $('portrait').firstChild.src = new URL(`../src/chars/gear/portraits/${who}.jpg`, import.meta.url).href; $('load').hidden = true; if (state.tab !== 'menu') setTab('story'); } if (state.tab === 'story') tale.show(); if (alone) return showKeys();
   let made = null;
   try {
     [made] = await Promise.all([buildTextured(world, who, { step: async (...a) => { if (mine === asked) await step(...a); }, look: look2, bars: state.fits[who]?.bars ?? {} }), loadMore()]);
@@ -289,6 +312,16 @@ TRY.green = () => { if (!state.ready) return; stopCheck(); state.green = !state.
 function showTries() { lit($('green'), !!state.green); lit($('run'), !!state.checking); $('run').querySelector('span').textContent = state.checking ? 'Stop' : 'Check all'; lit($('play'), state.playing); lit($('raw'), state.raw); studio?.tell(); }
 function stopCheck() { state.stop = true; }
 TRY.buffers = () => { if (state.ready) setTab('buffers'); }; // what pushes a cape or a coat aside, to see and to change (designer/buffers.js)
+// how long this device takes for them, part by part (designer/speed.js). Who has cloth is measured in it
+const speed = state.speed = createSpeed({ page: $('page'), engine }); speed.onClose = () => { state.measured = null; if (buffers.on) setTab('check'); };
+TRY.speed = async () => {
+  if (!state.ready || state.measuring) return; stopCheck(); state.playing = false; showTries(); const who = state.who; state.measuring = true;
+  try {
+    if (!STUDIO && buffers.can(who) && !buffers.on) { setTab('buffers'); const end = performance.now() + 60000; while (!(state.ready && c?.worn) && !state.error && performance.now() < end) await new Promise((r) => setTimeout(r, 100)); }
+    if (state.who !== who || !state.ready) return; tip('Measuring…'); await new Promise((r) => setTimeout(r, 60));
+    state.measured = await speed.run({ title: RIGGED[who].title, c, step: (i) => { if (c.worn) { state.playing = true; buffers.step(1 / 30); } else { check.pose(state.move, i / 30 % secsOf(state.move)); c.update(); } } });
+  } finally { state.measuring = false; tip(null); }
+};
 TRY.run = async () => {
   if (state.checking) return stopCheck(); if (!state.ready) return;
   const mine = check; state.stop = false; state.checking = 1; state.playing = false; state.found = null; fillFound(); showTries();
@@ -296,40 +329,45 @@ TRY.run = async () => {
   state.checking = 0; state.checkMs = performance.now() - t0; showTries(); if (mine !== check) return;
   state.settle = true; state.found = found; fillFound(); if (found?.length) look(found[0]); tip(found ? worst() : null);
 };
-for (const [id, word, icon] of [['run', 'Check all', 'search'], ['play', 'Play', 'hear'], ['raw', 'Recorded', 'film'], ['green', 'Green test', 'greentest'], ['buffers', 'Buffers', 'guard']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('tries').append(disc(b, word, icon, () => TRY[id]())); }
+for (const [id, word, icon] of [['run', 'Check all', 'search'], ['play', 'Play', 'hear'], ['raw', 'Recorded', 'film'], ['green', 'Green test', 'greentest'], ['buffers', 'Buffers', 'guard'], ['speed', 'Speed', 'time']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('tries').append(disc(b, word, icon, () => TRY[id]())); }
 
 // ---- the dock
 const nextPose = () => { const all = Object.keys(POSES); state.pose = all[(all.indexOf(state.pose) + 1) % all.length]; focus = null; showBar(); };
 { const d = (id, word, icon, go, lead) => { const b = document.createElement('button'); b.className = `pt-disc${lead ? ' lead' : ''}`; b.id = id; $('bar').append(disc(b, word, icon, () => { if (state.ready) go(); })); };
-  d('plan', 'Worn', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')); d('pose', 'Stand', 'idle', nextPose); d('add', 'Add gear', 'outfit', () => setTab('add'), true); d('near', 'Close', 'closeup', () => { state.near = !state.near; focus = null; orbit.zoom = 1; showBar(); if (!state.ring) tip(state.near ? 'A piece in hand is looked at from close' : 'The whole body stays in the picture'); }); d('check', 'Check', 'search', () => setTab('check')); }
+  d('plan', 'Worn', 'count', () => setTab(state.tab === 'plan' ? 'build' : 'plan')); d('pose', 'Stand', 'idle', nextPose); d('add', 'Add gear', 'outfit', () => setTab('add'), true); d('near', 'Close', 'closeup', () => { state.near = !state.near; focus = null; orbit.zoom = 1; showBar(); if (!state.ring) tip(state.near ? 'A piece in hand is looked at from close' : 'The whole body stays in the picture'); }); d('check', 'Check', 'search', () => setTab('check')); d('story', 'Story', 'chat', () => setTab('story')); }
 function showBar() { $('buffers').hidden = !buffers.can(state.who) || STUDIO; $('bar').hidden = !['build', 'plan', 'buffers'].includes(state.tab); for (const b of $('bar').children) b.hidden = (b.dataset.view === 'buffers') !== buffers.on; lit($('plan'), state.tab === 'plan'); lit($('near'), state.near); const w = POSES[state.pose][0]; $('pose').querySelector('span').textContent = w; $('pose').setAttribute('aria-label', `Pose: ${w}`); }
 function setTab(tab) {
-  if (turned && tab !== 'plan') { Object.assign(orbit, turned); turned = null; } if (tab === 'buffers' && (STUDIO || (state.who && !buffers.can(state.who)))) tab = 'build'; state.tab = tab; state.ring = null; buffers.close(); if (tab !== 'check') stopCheck(); if (tab !== 'check' && tab !== 'buffers') state.playing = false;
-  const sheet = ['add', 'check', 'menu'].includes(tab); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', tab === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
+  if (told(state.who) && tab !== 'menu') tab = 'story'; if (turned && tab !== 'plan') { Object.assign(orbit, turned); turned = null; } if (tab === 'buffers' && (STUDIO || (state.who && !buffers.can(state.who)))) tab = 'build'; state.tab = tab; state.ring = null; buffers.close(); if (tab !== 'check') stopCheck(); if (tab !== 'check' && tab !== 'buffers') state.playing = false;
+  const sheet = ['add', 'check', 'menu', 'story'].includes(tab); $('page').classList.toggle('tale', tab === 'story'); if (tab !== 'story') tale.close(); $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('plan', tab === 'plan'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab;
   engine.fit(); focus = null; if (!studio) orbit.zoom = 1; cardsAre = ''; if (tab === 'plan') { turned = { yaw: orbit.yaw, pitch: orbit.pitch }; orbit.yaw = 0.001; orbit.pitch = 0.04; } if (tab === 'add') { face(state.slot); fillGear(); }
-  showKeys(); showRing(); tip(); if (state.who && (tab === 'buffers') !== !!state.look2) { if (tab === 'buffers') { state.held = state.piece; state.playing = true; if (state.move === 'block') setMove('walk'); } show(state.who); }
+  if (tab === 'story') tale.show(); showKeys(); showRing(); tip(); if (state.who && !told(state.who) && (tab === 'buffers') !== !!state.look2) { if (tab === 'buffers') { state.held = state.piece; state.playing = true; if (state.move === 'block') setMove('walk'); } show(state.who); }
 }
-$('menu').onclick = () => { if (buffers.on) return setTab('check'); if (state.tab === 'build') return setTab('menu'); const ring = state.tab === 'add' && state.piece && state.ready; setTab('build'); if (ring) hold(state.piece); };
-$('undo').onclick = async () => { if (!state.ready) return; const u = undos.pop(); if (!u) return; const o = c.outfit; state.fits = u.fits; if (JSON.stringify(cleanOutfit(state.who, u.outfit)) !== JSON.stringify(cleanOutfit(state.who, o.outfit))) { state.ring = null; if (!await dress(u.outfit, 'what was on')) return; choose(state.piece); fillGear(); } setFits(state.fits); tip(); };
+$('menu').onclick = () => { if (buffers.on) return setTab('check'); if (state.tab === 'build' || (told(state.who) && state.tab === 'story')) return setTab('menu'); const ring = state.tab === 'add' && state.piece && state.ready; setTab('build'); if (ring) hold(state.piece); };
+$('undo').onclick = async () => { if (!state.ready && !told(state.who)) return; const u = undos.pop(); if (!u) return; keepFile(state.who, u.file); tale.show(); if (!c) { showKeys(); return tip(); } const o = c.outfit; state.fits = u.fits; if (JSON.stringify(cleanOutfit(state.who, u.outfit)) !== JSON.stringify(cleanOutfit(state.who, o.outfit))) { state.ring = null; if (!await dress(u.outfit, 'what was on')) return; choose(state.piece); fillGear(); } setFits(state.fits); tip(); };
 for (const [id, word, icon] of [['save', 'Save', 'save'], ['open', 'Open', 'store'], ['copy', 'Copy', 'copy']]) { const b = document.createElement('button'); b.className = 'pt-disc'; b.id = id; $('files').append(disc(b, word, icon)); }
 for (const [id, word, icon] of [['toFace', 'Face tool', 'face'], ['toLips', 'Lip tool', 'mouth'], ['toMoves', 'Moves', 'moves']]) { const a = document.createElement('a'); a.className = 'pt-disc'; a.id = id; $('files').append(disc(a, word, icon)); }
 const FILES = 'pointella.designer-files', filesKept = () => recall(FILES, {}); // the file each character was opened from: its id, story and what other tools wrote in it
 function keepFile(who, file) { store(FILES, { ...filesKept(), [who]: file }); }
-const text = () => write(characterFile(state.who, c.outfit.outfit, state.fits[state.who], { title: RIGGED[state.who].title }, filesKept()[state.who]));
+const text = () => write(characterFile(state.who, c ? c.outfit.outfit : cleanOutfit(state.who, outfits()[state.who] ?? { gear: [] }), state.fits[state.who], { title: RIGGED[state.who].title }, filesKept()[state.who]));
 const others = () => { const n = Object.keys(tidyFits(state.fits)).filter((id) => id !== state.who && JSON.stringify(tidyFits({ [id]: state.fits[id] })) !== JSON.stringify(tidyFits({ [id]: FITS[id] }))).map((id) => RIGGED[id].title); return n.length ? `. Also changed, each with a file of their own: ${n.join(', ')}` : ''; };
-$('save').onclick = () => { if (!state.ready) return; state.saved = text(); keepFile(state.who, JSON.parse(state.saved));
+const canSave = () => state.ready || told(state.who);
+$('save').onclick = () => { if (!canSave()) return; state.saved = text(); keepFile(state.who, JSON.parse(state.saved));
   tip(`${saveText(`${state.who}-character.json`, state.saved)} is in your downloads${others()}`);
 };
-$('copy').onclick = async () => { if (!state.ready) return; state.saved = text(); if (await copyText(state.saved)) tip(`${RIGGED[state.who].title} is copied as text${others()}`); else tip(CANT_COPY, true); };
+$('copy').onclick = async () => { if (!canSave()) return; state.saved = text(); if (await copyText(state.saved)) tip(`${RIGGED[state.who].title} is copied as text${others()}`); else tip(CANT_COPY, true); };
 $('open').onclick = () => $('file').click();
 onFile($('file'), async (text, name) => {
-  if (!state.ready) return; const one = readCharacter(text); if (one.error || !CAST.includes(one.who)) return tip(fileError(name, one.error ?? 'This character is not here'), true);
-  const { who, outfit } = one, was = { fits: copyOf(state.fits), who, outfit: who === state.who ? copyOf(c.outfit.outfit) : cleanOutfit(who, outfits()[who]) }, fits = withCharacter(state.fits, one);
+  if (!canSave()) return; const one = readCharacter(text); if (one.error || !(CAST.includes(one.who) || told(one.who))) return tip(fileError(name, one.error ?? 'This character is not here'), true);
+  if (told(one.who)) { if (one.who !== state.who) await show(one.who); remember(); keepFile(one.who, one.file); setTab('story'); return tip(`${one.file.title} is here, as in the file`); }
+  const { who, outfit } = one, was = { file: filesKept()[one.who], fits: copyOf(state.fits), who, outfit: who === state.who ? copyOf(c.outfit.outfit) : cleanOutfit(who, outfits()[who]) }, fits = withCharacter(state.fits, one);
   if (who !== state.who) { store(WEAR, { ...outfits(), [who]: outfit }); state.fits = fits; await show(who); if (!state.ready || state.who !== who) return; if (JSON.stringify(cleanOutfit(who, c.outfit.outfit)) !== JSON.stringify(outfit) && !await dress(outfit, 'what is in the file')) return; }
   else if (!await dress(outfit, 'what is in the file')) return;
-  keepFile(who, one.file); remember(was); state.fits = fits; choose(state.piece); fillGear(); setFits(fits); tip(`${one.file.title} is here, as in the file`);
+  keepFile(who, one.file); remember(was); if (state.tab === 'story') tale.show(); state.fits = fits; choose(state.piece); fillGear(); setFits(fits); tip(`${one.file.title} is here, as in the file`);
 });
-for (const id of CAST) { const b = tile('tile', RIGGED[id].title, { who: id }, () => { setTab('build'); show(id); }), i = new Image(); i.onload = () => { const k = Math.min(i.width, i.height), g = b.firstChild; g.width = g.height = 184; g.getContext('2d').drawImage(i, (i.width - k) / 2, 0, k, k, 0, 0, 184, 184); }; i.src = new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href; b.lastChild.remove(); $('cast').append(b); }
+for (const id of [...CAST, ...ONLY_STORY]) { const b = tile('tile', RIGGED[id].title, { who: id }, () => { if (told(state.who)) state.who = null; setTab('build'); show(id); }), i = new Image(); i.onload = () => { const k = Math.min(i.width, i.height), g = b.firstChild; g.width = g.height = 184; g.getContext('2d').drawImage(i, (i.width - k) / 2, 0, k, k, 0, 0, 184, 184); }; i.src = new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href; b.lastChild.remove(); $('cast').append(b); }
+
+// ---- the story: who they are and what they tell (designer/tale.js). In the studio it stands in the preview
+const tale = state.tale = createTale({ box: $('tale'), who: () => state.who, file: () => (studio ? studio.file : filesKept()[state.who]), save: (f) => keepFile(state.who, f), remember: () => remember(), locked: () => !!studio?.looking, tip: (...a) => tip(...a), told: () => { showKeys(); studio?.tell(); } });
 
 // ---- drawing
 function lookAt() {
@@ -377,6 +415,7 @@ state.fileText = text;
 
 state.setMove = setMove; state.midOf = midOf; Object.defineProperty(state, 'actor', { get: () => c?.actor }); state.hold = hold; state.shots = () => pics.waiting; state.openRing = (id, to = 'tools') => { hold(id); setRing(to); };
 
+state.openTale = (chapter, line = null) => { setTab(chapter === null ? 'build' : 'story'); if (chapter !== null) { tale.go(chapter); document.querySelector(`[data-line="${line}"] .mood`)?.click(); } };
 state.buffers = buffers; state.openBuffer = buffers.show;
 dressKeys(document); setMove(q.get('tab') === 'buffers' ? 'walk' : 'block'); if (q.get('tab') === 'buffers') state.playing = true; setTab(state.tab);
 engine.start();
@@ -385,12 +424,12 @@ if (STUDIO) {
   studio = window.studioTool = plug({ state, undos, CAST, POSES, MOVES: MOVE_LIST, titleOf, secsOf, CM, tell, outfits, remember, keepFile, wear, picture, changed, fileFit, setMove, look(f) { if (state.tab !== 'check') this.mode('check'); look(f); }, put, eye(yaw, pitch) { orbit.yaw = yaw; orbit.pitch = pitch; },
     worn: () => c?.outfit.outfit ?? null, filed: (who) => filesKept()[who], text: (outfit, fits, was) => write(characterFile(state.who, outfit, fits, { title: RIGGED[state.who].title }, was)), hold, let: () => setRing(null), again: () => { focus = null; }, whole() { state.near = false; focus = null; orbit.zoom = 1; orbit.yaw = 0.5; orbit.pitch = 0.12; },
     async apply({ outfit, fits }) { if (!c) return; state.fits = { ...state.fits, [state.who]: copyOf(fits) }; if (JSON.stringify(cleanOutfit(state.who, outfit)) !== JSON.stringify(cleanOutfit(state.who, c.outfit.outfit)) && !await dress(outfit, 'what is worn')) return; if (!c) return; if (!c.outfit.outfit.gear.includes(state.piece)) { state.ring = null; state.piece = null; } setFits(state.fits); },
-    putArms([l, r]) { const a = tidyArms([l, r]), P = state.fits[state.who] ??= {}; if (a) P.arms = a; else delete P.arms; showArms(); },
+    putArms([l, r]) { const a = tidyArms([l, r]), P = state.fits[state.who] ??= {}; if (a) P.arms = a; else delete P.arms; showArms(); }, tale,
     async show(who, one = null) { if (one) { store(WEAR, { ...outfits(), [who]: one.outfit }); state.fits = withCharacter(state.fits, one); keepFile(who, one.file); } await show(who); if (one && state.ready && state.who === who) setFits(state.fits); },
     mode(tab) { if (state.tab === tab) return; const ring = state.ring; setTab(tab); state.ring = ring; }, pose(id) { state.pose = id; focus = null; }, testing: () => state.tab === 'check', test: (id) => TRY[id](),
     onBody(x, y) { return x > 0 && y > 0 && x < engine.width && y < engine.height; } });
 }
-const first = q.get('who') ?? (STUDIO ? recall(LAST) : null); show(CAST.includes(first) ? first : 'punk-man');
+const first = q.get('who') ?? (STUDIO ? recall(LAST) : null); show(CAST.includes(first) || (!STUDIO && told(first)) ? first : 'punk-man');
 (state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
 </script>
 </body>

@@ -11,6 +11,8 @@
 //   view.cam = { x, y, z }        z: CSS px per world unit
 //   view.frame(dt)                drains game.events into the field, draws
 //   view.toWorld(sx, sy) / view.toScreen(wx, wy)
+//   view.lens                     null, or the star system in 3D that lies under this canvas (system-3d.js, s3.lens): then all the sums above are its, and
+//                                 only the marks are drawn here: aims, flags, fights, countdowns (docs/lms/system-3d.md)
 //   view.selected                 Set of fleet ids drawn with the blue halo
 //   view.field                    the playfield
 //   view.fightMarks               the battle centres drawn this frame: [{ key, x, y }] on screen, for a tap (fights.js)
@@ -26,7 +28,7 @@ import { fleetShipOf, flagshipOf, loadShipArt, shipPainter } from './ship-art.js
 import { beltRock, drawSystem } from './stars.js';
 import { worldPainter } from './world-gl.js';
 import { skyPainter } from './sky-gl.js';
-import { SKIES, skyFor, skyLook } from './system-looks.js';
+import { BELT_LOOK, SKIES, rockLook, skyFor, skyLook } from './system-looks.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
 import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
@@ -40,6 +42,8 @@ import { fxPainter } from './fx-gl.js';
 import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from './monster-fx.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
+import { drawFair } from './fair-art.js';
+import { FAIRS } from './fairs.js';
 import { drawGuard } from './guard-view.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, TEAM_LOOKS } from './looks.js';
 import { drawIcon, BONUS_ICON } from '../../ui/icons.js';
@@ -130,7 +134,7 @@ export function createView(canvas, g, opts = {}) {
   const marks = [];         // short-lived rings and streams drawn over the field: { x, y, t, life, color, kind }
   let W = 0, H = 0, dpr = 1, T = 0;
   const view = {
-    fightMarks: [],
+    fightMarks: [], lens: null,
     faces: [],   // the commanders' small pictures drawn this frame: [{ pid, x, y }]
     cam: { x: 0, y: 0, z: 0.2 }, selected: new Set(), field, marks, hover: null, planet: -1,   // planet: the selected body (planet-card.js)
     plan: null,   // the build ring's pick: { kind, x, y, team, bad, dep }, its range drawn round the spot (drawPlan)
@@ -138,8 +142,11 @@ export function createView(canvas, g, opts = {}) {
   };
   const P = view.cam;
   view.flip = FX;   // -1: the rift seen mirrored (Rose), world x runs right to left on screen
-  view.toWorld = (sx, sy) => ({ x: FX * (sx - W / 2) / P.z + P.x, y: (sy - H / 2) / P.z + P.y });
-  view.toScreen = (wx, wy) => ({ x: FX * (wx - P.x) * P.z + W / 2, y: (wy - P.y) * P.z + H / 2 });
+  // h: how high it flies, map units; only the picture in 3D asks
+  view.toWorld = (sx, sy) => (view.lens ? view.lens.ground(sx, sy) : { x: FX * (sx - W / 2) / P.z + P.x, y: (sy - H / 2) / P.z + P.y });
+  view.toScreen = (wx, wy, h) => { if (view.lens) { const [x, y] = view.lens.at(wx, wy, h); return { x, y }; } return flat(wx, wy); };
+  view.tapWorld = (sx, sy) => (view.lens ? view.lens.tap(sx, sy) : view.toWorld(sx, sy));   // what a tap there means
+  const flat = (wx, wy) => ({ x: FX * (wx - P.x) * P.z + W / 2, y: (wy - P.y) * P.z + H / 2 });
   view.fit = () => { P.x = 0; P.y = 0; P.z = rift ? Math.min(W / (rift.L + 400), H / (rift.W + 400)) : Math.min(W, H) / (2 * R + 200); };
   view.minZ = () => (rift ? Math.min(W / (rift.L + 1200), H / (rift.W + 1200)) : Math.min(W, H) / (2 * R + 600));
 
@@ -158,7 +165,7 @@ export function createView(canvas, g, opts = {}) {
 
   // what happened -> the field and the marks
   function events() {
-    const fl = groundFx() ? field : NO_FX;   // far out the ground stays still (below)
+    const fl = groundFx() && !view.lens ? field : NO_FX;   // far out the ground stays still (below)
     for (const e of g.events) {
       // the ground and the marks are for what you can see: on a big map,
       // battles far off screen would keep every ground dot busy (LOD)
@@ -209,9 +216,10 @@ export function createView(canvas, g, opts = {}) {
 
   // ---------- drawing ----------
   const dotPath = (x, y, r) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); };
-  const S = (x, y) => [FX * (x - P.x) * P.z + W / 2, (y - P.y) * P.z + H / 2];
+  const S = (x, y, h) => view.lens ? view.lens.at(x, y, h) : [FX * (x - P.x) * P.z + W / 2, (y - P.y) * P.z + H / 2];
+  const zAt = (x, y) => (view.lens ? view.lens.px(x, y) : P.z);   // a unit's px just there: in 3D what is far is small
   const onScreen = (sx, sy, m = 40) => sx > -m && sy > -m && sx < W + m && sy < H + m;
-  const nearView = (x, y) => { const sx = FX * (x - P.x) * P.z + W / 2, sy = (y - P.y) * P.z + H / 2; return W === 0 || onScreen(sx, sy, Math.max(300, 600 * P.z)); };
+  const nearView = (x, y) => { const [sx, sy] = S(x, y); return W === 0 || onScreen(sx, sy, Math.max(300, 600 * P.z)); };
   const alpha = (hex, a) => { const v = parseInt(hex.slice(1), 16); return `rgba(${v >> 16 & 255},${v >> 8 & 255},${v & 255},${a})`; };
 
   function drawField() {
@@ -247,6 +255,7 @@ export function createView(canvas, g, opts = {}) {
   }
 
   function dottedCircle(x, y, r, color, { step = 14, size = 1.6, spin = 0, a = 1 } = {}) {
+    if (view.lens) { view.lens.ring(x, y, r, color, { step, size, spin, a }); return; }
     const [sx, sy] = S(x, y), rr = r * P.z;
     if (!onScreen(sx, sy, rr + 20)) return;
     const n = Math.max(12, Math.min(260, Math.round((6.283 * rr) / step)));
@@ -256,6 +265,7 @@ export function createView(canvas, g, opts = {}) {
     ctx.fill();
   }
   function dottedLine(ax, ay, bx, by, color, { step = 10, size = 1.4, a = 1, off = 0 } = {}) {
+    if (view.lens) { view.lens.line(ax, ay, bx, by, color, { step, size, a, off }); return; }
     const [x0, y0] = S(ax, ay), [x1, y1] = S(bx, by), l = Math.hypot(x1 - x0, y1 - y0);
     const n = Math.min(300, Math.floor(l / step));
     ctx.fillStyle = a < 1 ? alpha(color, a) : color;
@@ -282,21 +292,24 @@ export function createView(canvas, g, opts = {}) {
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
     // rocks: lumpy lit Sand boulders (looks.js)
     // far out a rock is one plain dot: all of them in one path and one fill (Rift Breach's ridges are hundreds)
-    const farRocks = [], real = !!g.sys && !!ctx.glWorldsOn?.();   // real: in a star system they are lit by its star (world-gl.js)
+    const farRocks = new Map(), real = !!g.sys && !!ctx.glWorldsOn?.();   // real: in a star system they are lit by its star (world-gl.js)
     g.rocks.forEach((r, k) => {
       if (r.sun || r.edge || r.rift) return;   // the sun's core: drawn as the sun; the rift's edge and tear: by drawRift
       const q = r.belt ? g.sys.rideAt(r, g.T) : r;   // the belt turns smoothly here, in steps in the rules
       const [sx, sy] = S(q.x, q.y);
       if (!onScreen(sx, sy, r.r * P.z + 10)) return;
-      if (real && r.r * P.z > 2) { beltRock(ctx, sx, sy, r.r * P.z, q.x, q.y, r.look ?? k + 1); return; }
-      if (r.r * P.z < LOD) { farRocks.push(sx, sy, Math.max(1.2, r.r * P.z)); return; }
-      drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1);
+      if (real && r.r * P.z > 2) { beltRock(ctx, sx, sy, r.r * P.z, q.x, q.y, r.look ?? k + 1, rockLook(g.sys, r)); return; }
+      const of = g.sys ? rockLook(g.sys, r) : BELT_LOOK.stone;
+      if (r.r * P.z < LOD) { const l = farRocks.get(of) ?? []; if (!l.length) farRocks.set(of, l); l.push(sx, sy, Math.max(1.2, r.r * P.z)); return; }
+      drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1, of === BELT_LOOK.stone ? null : of);
     });
-    if (farRocks.length) { ctx.fillStyle = 'rgba(214,180,120,0.55)'; ctx.beginPath(); for (let i = 0; i < farRocks.length; i += 3) dotPath(farRocks[i], farRocks[i + 1], farRocks[i + 2]); ctx.fill(); }
+    for (const [of, l] of farRocks) { ctx.fillStyle = of === BELT_LOOK.stone ? 'rgba(214,180,120,0.55)' : `rgba(${of.b.map((v, i) => Math.round((v + of.a[i]) * 127))},0.6)`; ctx.beginPath(); for (let i = 0; i < l.length; i += 3) dotPath(l[i], l[i + 1], l[i + 2]); ctx.fill(); }
     lap?.('rocks');
     if (g.sys) drawWhales(ctx, g, { S, z: P.z, t: T, W, H });   // under all that can be tapped
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
+    if (g.toy) drawFair(ctx, g, { S, z: P.z, t: T, W, H, name: FAIRS[g.fair].name });   // a fair: its station or a big toy (fair-art.js)
+    view.race?.draw(ctx, g, { S, z: P.z, t: T, W, H });   // the race for everybody, in the Racing fair's three colours (race-live.js)
     if (view.hall && g.sys) drawHallSite(ctx, g, view.hall, { S, z: P.z, t: T });   // a Wing hall place: the hall standing there (hall-site.js)
     if (g.bld && view.plan) view.planDrawn = drawPlan(ctx, g, { S, z: P.z, t: T, W, H }, view.plan);   // placing: its range
     // bonuses: a gem of turning dots
@@ -547,7 +560,7 @@ export function createView(canvas, g, opts = {}) {
     const mine = (q) => q.units.some((f) => f.owner === me) || q.ms?.id === me, home = g.P(me), far = 62 * P.z < LOD;
     const list = fightsOf(g).map((q) => ({ q, own: mine(q), d: Math.hypot(q.x - home.x, q.y - home.y) })).filter((o) => o.own || !far).sort((a, b) => b.own - a.own || a.d - b.d);
     for (const { q, own } of list) {
-      const [x, cy] = S(q.x, q.y), up = q.m ? Math.max(8, MON_R * P.z) * 2.8 + 32 : q.ms ? Math.max(12, 62 * P.z) * 1.7 + 24 : 0, y = cy - Math.min(170, up);
+      const [x, cy] = S(q.x, q.y, 46), z = zAt(q.x, q.y), up = q.m ? Math.max(8, MON_R * z) * 2.8 + 32 : q.ms ? Math.max(12, 62 * z) * 1.7 + 24 : 0, y = cy - Math.min(170, up);
       if (!onScreen(x, y, MARK_R + 4) || out.some((o) => Math.hypot(o.x - x, o.y - y) < MARK_GAP)) continue;
       out.push({ key: q.key, x, y });
       ctx.fillStyle = 'rgba(5,7,15,0.62)'; ctx.beginPath(); dotPath(x, y, MARK_R - 1); ctx.fill();
@@ -715,12 +728,12 @@ export function createView(canvas, g, opts = {}) {
       if (m.t >= m.life) { marks.splice(k, 1); continue; }
       const u = m.t / m.life;
       if (m.kind === 'ring') dottedCircle(m.x, m.y, m.r * (0.3 + u * 0.7), m.color, { step: 10, size: 1.6, a: 1 - u });
-      if (m.kind === 'dome') { const [sx, sy] = S(m.x, m.y); if (onScreen(sx, sy, 300)) drawShieldGone(ctx, sx, sy, Math.max(62 * P.z < LOD && m.pid !== me ? 8 : 12, 62 * P.z), u, m.broken); }
+      if (m.kind === 'dome') { const [sx, sy] = S(m.x, m.y); if (onScreen(sx, sy, 300)) drawShieldGone(ctx, sx, sy, Math.max(62 * zAt(m.x, m.y) < LOD && m.pid !== me ? 8 : 12, 62 * zAt(m.x, m.y)), u, m.broken); }
       if (m.kind === 'call' || m.kind === 'burst') {   // a boss calls its family; one of them goes down
         const [sx, sy] = S(m.x, m.y);
         if (!onScreen(sx, sy, 300)) continue;
-        if (m.kind === 'call') drawCall(ctx, sx, sy, Math.max(10, MON_R * P.z), u, m.color, m.words);
-        else burst(ctx, sx, sy, u, m.color, Math.max(14, RULES.kinR * P.z), 24, 3);
+        if (m.kind === 'call') drawCall(ctx, sx, sy, Math.max(10, MON_R * zAt(m.x, m.y)), u, m.color, m.words);
+        else burst(ctx, sx, sy, u, m.color, Math.max(14, RULES.kinR * zAt(m.x, m.y)), 24, 3);
         continue;
       }
       if (m.kind === 'help') dottedCircle(m.x, m.y, 90 + Math.sin(u * 18) * 20, m.color, { step: 8, size: 2, a: 1 - u });
@@ -740,7 +753,7 @@ export function createView(canvas, g, opts = {}) {
       if (m.kind === 'pop') {
         const [sx, sy] = S(m.x, m.y);
         if (!onScreen(sx, sy)) continue;
-        drawPopcorn(ctx, sx, sy, Math.max(1.4, 5 * P.z), u, m.color, m.n);   // a kill pops like popcorn
+        drawPopcorn(ctx, sx, sy, Math.max(1.4, 5 * zAt(m.x, m.y)), u, m.color, m.n);   // a kill pops like popcorn
         ctx.fillStyle = alpha(m.color, 1 - u);
         if (m.pts && m.mult !== 1) {
           ctx.font = '400 13px Bungee, Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -750,11 +763,38 @@ export function createView(canvas, g, opts = {}) {
     }
   }
 
+  // over the system in 3D: what the picture under this canvas has not. Its rings and ways go into the picture itself (view.lens.ring, .line)
+  function overlay(dt) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); view.faces.length = 0; const lens = view.lens, words = (size, base = 'middle') => { ctx.font = `500 ${size}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = base; };
+    for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
+    if (view.planet >= 0 && g.sys.bodies[view.planet]) { const p = g.sys.at(view.planet); dottedCircle(p.x, p.y, Math.max(lens.bodyR(view.planet) * 1.3, 16 / zAt(p.x, p.y)), BLUE, { step: 11, size: 2.2, spin: T * 0.6 }); }
+    if (g.bld && view.plan) view.planDrawn = drawPlan(ctx, g, { S, z: P.z, t: T, W, H, lens }, view.plan);
+    for (const b of g.bonuses) {   // what it is, or when it comes back
+      const z = zAt(b.x, b.y), [sx, sy] = S(b.x, b.y, 30); if (40 * z < 4 || !onScreen(sx, sy) || lens.hidden(b.x, b.y)) continue;
+      if (b.active) drawIcon(ctx, b.kind === 'mod' ? b.mod : BONUS_ICON[b.kind], sx, sy, Math.max(13, Math.min(26, 40 * z)), T); else if (!b.loose) { words(11); ctx.fillStyle = C['ink-muted']; ctx.fillText(String(Math.max(0, Math.ceil(b.back - g.T))), sx, sy); }
+    }
+    for (const m of g.monsters ?? []) { if (m.alive) continue; const [sx, sy] = S(m.x, m.y), r = MON_R * zAt(m.x, m.y); if (r <= 6 || !onScreen(sx, sy)) continue; dottedCircle(m.x, m.y, MON_R * 1.4, C['ink-muted'], { step: 10, size: 1, a: 0.4 }); words(Math.max(10, Math.min(18, r * 0.4))); ctx.fillStyle = C['ink-muted']; ctx.fillText(String(Math.max(0, Math.ceil(m.back - g.T))), sx, sy); }
+    for (const p of g.players) {
+      if (p.away) continue; const t = p.id === me ? p.tpTo : null;
+      if (t) { const [sx, sy] = S(t.x, t.y); dottedLine(p.x, p.y, t.x, t.y, BLUE, { step: 14, size: 1.6, a: 0.6, off: (T * 2) % 1 }); for (const id of t.fids) { const f = g.F(id); if (f && f.state !== 'home') dottedLine(f.x, f.y, t.x, t.y, BLUE, { step: 18, size: 1.3, a: 0.45, off: (T * 2) % 1 }); } ctx.font = '400 13px Bungee, Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = C.ink; ctx.fillText(txt('{n} s · tap to stop', { n: Math.max(0, t.at - g.T).toFixed(1) }), sx, sy - Math.max(34, 110 * zAt(t.x, t.y))); }
+      const r = 62 * zAt(p.x, p.y), face = p.id !== me && !p.bot && r >= FACE_R ? view.faceOf?.(p.id) : null; if (!face) continue;
+      const [sx, y0] = S(p.x, p.y, 0), y = y0 + r * 1.3 + 20; if (!onScreen(sx, y) || lens.hidden(p.x, p.y)) continue; view.faces.push({ pid: p.id, x: sx, y });
+      ctx.save(); ctx.beginPath(); ctx.arc(sx, y, 15, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(face.img, sx - 15, y - 15, 30, 30); ctx.restore(); ctx.fillStyle = face.color; ctx.beginPath(); for (let i = 0; i < 20; i++) dotPath(sx + Math.cos(i * Math.PI / 10) * 17.5, y + Math.sin(i * Math.PI / 10) * 17.5, 1.4); ctx.fill();
+    }
+    for (const f of g.fleets) {   // its modifiers, close enough to read
+      if (f.ships <= 0 || f.state === 'home' || g.P(f.owner).away) continue; const z = zAt(f.x, f.y); if (z < 0.18) continue; const [sx, sy] = S(f.x, f.y, 46); if (!onScreen(sx, sy) || lens.hidden(f.x, f.y, 46)) continue;
+      const mod = hasFlag(f, f.mod, g.T) && f.mod !== f.flag && FLAGS[f.mod] ? f.mod : null, iy = sy + Math.max(20, 74 * z); if (FLAGS[f.flag]) drawIcon(ctx, f.flag, mod ? sx - 8 : sx, iy, 15, T); if (mod) drawIcon(ctx, mod, sx + 8, iy, 15, T);
+    }
+    drawMarks(dt); drawFightMarks(); drawTarget(); drawForms(); view.flags?.(ctx, T); drawAim(); drawTpPreview();
+  }
+
   view.frame = (dt) => {
     startLap();
     T += dt;
     if (canvas.clientWidth !== W || canvas.clientHeight !== H) resize();
+    if (gd) gd.off = !!view.lens;
     events();
+    if (view.lens) { overlay(dt); lap?.('marks'); return; }
     for (const f of g.fleets) {
       const l = last.get(f.id);
       // only fleets on screen part the ground: at 100 a team over a thousand fly at once
@@ -827,7 +867,7 @@ export function createView(canvas, g, opts = {}) {
     if (v.moved) dottedLine(v.tx, v.ty, v.x, v.y, BLUE, { step: 12, size: 1.4, a: 0.6, off: (T * 2) % 1 });
     dottedCircle(v.x, v.y, 120, BLUE, { step: 10, size: 1.8, spin: T * 2, a: 0.9 });
     ctx.globalAlpha = 0.55;
-    drawMothership(ctx, sx, sy, r * 0.8, T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, fleet: view.fleetOf?.(p.id), ...helmOf(p) });
+    if (!view.lens) drawMothership(ctx, sx, sy, r * 0.8, T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, fleet: view.fleetOf?.(p.id), ...helmOf(p) });
     ctx.globalAlpha = 1;
     ctx.fillStyle = C.ink; ctx.fillText(v.wait != null ? `${Math.round(v.wait)} s` : '', sx, sy - r * 2);
   }
@@ -848,6 +888,7 @@ export function createView(canvas, g, opts = {}) {
     ctx.fillStyle = alpha(a.color, 0.5); ctx.beginPath();
     for (const id of a.fids) {
       const f = g.F(id), o = f && (f.state === 'home' ? g.P(f.owner) : f); if (!o) continue;
+      if (view.lens) { dottedLine(o.x, o.y, a.x, a.y, a.color, { step: 20, size: 1.8, a: 0.6, off: (age * 8) % 1 }); continue; }
       const [fx, fy] = S(o.x, o.y), d = Math.hypot(sx - fx, sy - fy), m = Math.min(40, Math.floor(d / 22));
       for (let k = 1; k < m; k++) { const v = ((k / m) + age * 0.35) % 1; dotPath(fx + (sx - fx) * v, fy + (sy - fy) * v, 1.8); }
     }

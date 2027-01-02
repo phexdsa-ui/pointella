@@ -2,11 +2,13 @@
 //   const m = createMatch({ need })   need: rounds to win
 //   m.step(secs, over)   a bit further; over: the round's end (rules.js .over) or null; -> 'fight' (now they may), 'next' (set up the next
 //                        round), 'done' or null
+//   m.save(), m.load(s)  as plain data, and back
 //   m.phase              'intro' | 'fight' | 'end' | 'done'; m.word: what to call out now; m.wins [me, rival]; m.round; m.won: 0, 1 or null
 export const TIMES = { ready: 1.1, go: 0.7, end: 3.4 }; // seconds: "Round 1", "Fight", from the end of a round to the next
 export function createMatch({ need = 2 } = {}) {
   let t = 0;
   const M = {
+    save: () => ({ t, phase: M.phase, round: M.round, wins: [...M.wins], won: M.won, word: M.word }), load(s) { const { t: at, ...rest } = s; t = at; Object.assign(M, rest, { wins: [...s.wins] }); },
     phase: 'intro', round: 1, wins: [0, 0], won: null, word: 'Round 1', need,
     step(secs, over) {
       t += secs;

@@ -6,16 +6,19 @@
 //   card.open({ name, cmd, color, who })    cmd: { who, gear, scheme, glow, crest? } from the server (commander.js seenBy);
 //                                      who: their public id, for the key to them (onWho(who, name));
 //                                      name: a person's, goes in as text; color: their team's
+//                                      did: { level, deeds, show }: their ship level and the badges they show (profile.js), null: not here
 //   card.close(), card.isOpen, card.stage (null until opened), card.error
 import { GEAR, SCHEMES } from '../../src/chars/gear/gear.js';
 import { cleanSent, nameOf } from './commander.js';
 import { crestOk } from './wings.js';
+import { badgeCanvas } from './profile.js';
+import { BADGES } from './points.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createWindow } from '../../ui/window.js';
 import { t as txt } from '../../ui/text.js';
 
 export function createCommanderCard({ before, onWho = () => {}, doc = document }) {
-  const { el, $ } = createWindow({ id: 'cmdCard', before, doc, html: `<div class="cc-top"><b class="cc-name"></b><span class="cc-who"></span><button class="pt-key cc-person" data-ic="friend" title="Friend, block, report" hidden><span>Player</span></button></div>
+  const { el, $ } = createWindow({ id: 'cmdCard', before, doc, html: `<div class="cc-top"><b class="cc-name"></b><span class="cc-who"></span><span class="cc-did" hidden></span><button class="pt-key cc-person" data-ic="friend" title="Friend, block, report" hidden><span>Player</span></button></div>
     <div class="cc-stage"></div><div class="cc-load" hidden><span class="cc-steps">${'<i></i>'.repeat(12)}</span><span class="cc-msg" aria-live="polite"></span></div>
     <div class="cc-gear"></div><button class="pt-key cc-close" data-ic="back" title="Back" aria-label="Back"></button>` });
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', txt('Commander'));
@@ -26,10 +29,11 @@ export function createCommanderCard({ before, onWho = () => {}, doc = document }
 
   const card = {
     error: null, el, get stage() { return stage; }, get isOpen() { return open; },
-    async open({ name = '', cmd, color = '', who: id = null }) {
+    async open({ name = '', cmd, color = '', who: id = null, did = null }) {
       const c = cleanSent(cmd); if (!c) return false;
       const mine = ++asked, who = nameOf(c.who); open = true; el.hidden = false; card.error = null;
       $('.cc-person').hidden = !id; Object.assign($('.cc-person').dataset, { who: id ?? '', name });
+      $('.cc-did').hidden = !did; if (did) { const l = doc.createElement('b'); l.textContent = txt('Ship level {level}', { level: did.level }); $('.cc-did').replaceChildren(l, ...did.show.map((b) => { const q = badgeCanvas(b, did.deeds, 40, doc); q.title = BADGES[b].name; return q; })); }
       $('.cc-name').textContent = name; $('.cc-name').style.color = color; $('.cc-who').textContent = c.scheme === 'original' ? who : `${who} · ${SCHEMES[c.scheme].name}`;
       $('.cc-gear').replaceChildren(...c.gear.map((id) => { const s = doc.createElement('span'), w = doc.createElement('span'); w.textContent = GEAR[id].name; s.dataset.gear = id; s.append(w); dotIcon(s, GEAR[id].icon); return s; }));
       $('.cc-load').classList.remove('bad'); step(0.02, txt('Getting {who}…', { who }));

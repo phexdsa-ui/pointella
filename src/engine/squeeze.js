@@ -138,3 +138,10 @@ export async function squeeze(root) {
   for (const t of olds) { t.dispose(); if (!kept.has(t.source)) t.image?.close?.(); } // the plain pixels go too, from the phone's own memory
   return root;
 }
+
+// the packed pictures of 4096 under `root` without their largest size, before they are drawn for the first time: a quarter of the memory, for a phone
+export function halve(root, from = 4096) {
+  const seen = new Set(); let n = 0; root.traverse((o) => { for (const m of [o.material].flat()) if (m?.isMaterial) for (const k of SLOTS) if (m[k]) seen.add(m[k]); });
+  for (const t of seen) if (t.isCompressedTexture && t.mipmaps.length > 1 && t.mipmaps[0].width >= from) { t.mipmaps = t.mipmaps.slice(1); t.image = { width: t.mipmaps[0].width, height: t.mipmaps[0].height }; t.needsUpdate = true; n++; }
+  return n;
+}

@@ -1,6 +1,8 @@
 // What a tap on the map means: where a teleport goes, the target under the finger, the ring with what you can do there, sending fleets.
 // A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
+import { levelAt } from './levels.js';
 import { guardName } from './guard.js';
+import { fairSpot } from './fair-art.js';
 import { guardUnder } from './guard-view.js';
 import { teamColor } from './view.js';
 import { BRAND } from '../../ui/brand.js';
@@ -99,6 +101,7 @@ export function createAim(ui) {
   const lastOwnTap = { id: null, t: 0 };
   const WORD = { home: txt('coming home'), ms: txt('attacking the mothership'), fleet: txt('attacking the fleet'), battle: txt('joining the fight'), bonus: txt('fetching the bonus'), monster: txt('off to fight the monster'), deposit: txt('off to mine'), portal: txt('off through the portal'), pirate: txt('chasing the pirate'), point: txt('flying there'), rally: txt('flying to the rally') };
 
+  const onFair = (w, k) => { if (!ui.g.hub) return false; const s = fairSpot(ui.g); return Math.hypot(w.x - s.x, w.y - s.y) < s.r * k; };   // a fair's station (fair-art.js)
   let selectHints = 0;
   const FIGHT_TAP = 24;   // px round a fight's centre that are its marker's
   const AIM_PX = 48;   // the blue circle's reach (choice)
@@ -137,7 +140,7 @@ export function createAim(ui) {
   }
   const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : k === 'rally' ? 'mood-lilac' : 'dot'];
   function tapMap(sx, sy) {
-    const w = ui.view.toWorld(sx, sy);
+    const w = ['build', 'flag', 'teleport'].includes(ui.mode) ? ui.view.toWorld(sx, sy) : ui.view.tapWorld(sx, sy);   // to place something: the ground itself
     const was = ui.placeCard.spot && ui.view.toScreen(ui.placeCard.spot.x, ui.placeCard.spot.y);   // a tap shuts the coordinates' card and does its own job
     ui.placeCard.close();
     if (ui.mode) ui.fightPage.close();
@@ -170,7 +173,7 @@ export function createAim(ui) {
     if (!ui.mode && shielded) { ui.closeRing(); ui.openBrk(shielded); return; }
     // someone's commander under their name: a tap on the picture shows them large (docs/gear.md); not while fleets are being sent somewhere
     const seen = !ui.mode && ui.view.faces.find((f) => Math.hypot(f.x - sx, f.y - sy) < 20);
-    if (seen) { const cmd = ui.net?.cmds?.get(seen.pid), p = ui.g.P(seen.pid); if (cmd) { ui.closeRing(); ui.card.open({ name: p.name, cmd, color: teamColor(p.team), who: seen.pid === ui.ME ? null : ui.net.whos.get(seen.pid) }); return; } }
+    if (seen) { const cmd = ui.net?.cmds?.get(seen.pid), p = ui.g.P(seen.pid); if (cmd) { ui.closeRing(); ui.card.open({ name: p.name, cmd, color: teamColor(p.team), who: seen.pid === ui.ME ? null : ui.net.whos.get(seen.pid), did: p.pts ? { level: levelAt(p.xp), deeds: p.deeds, show: p.show } : null }); return; } }
     ui.closeBrk();
     if (ui.mode === 'help') {
       const mine = Math.hypot(w.x - ui.g.P(ui.ME).x, w.y - ui.g.P(ui.ME).y) < Math.max(140, 30 / ui.view.cam.z);
@@ -182,6 +185,8 @@ export function createAim(ui) {
     // the Aerie's station (aerie-art.js): a tap on its middle opens the Merc dock, even with fleets picked
     // (choice: only the middle, so fleets can still be sent round it)
     if (!ui.mode && ui.g.station && Math.hypot(w.x - ui.g.station.x, w.y - ui.g.station.y) < ui.g.station.r * 0.4) { ui.mercToggle(true, 'dock'); return; }
+    // a fair's station: its board (fair-view.js), like the Aerie's only its middle while fleets are picked
+    if (!ui.mode && onFair(w, 0.5)) { ui.fairOpen(); return; }
     // Phex: "the own mothership has always higher click priority than the own fleets"
     const meMs = ui.g.P(ui.ME), onMine = Math.hypot(w.x - meMs.x, w.y - meMs.y) < Math.max(90, 26 / ui.view.cam.z);
     // own fleet out on the map: select it; a double tap speeds it up
@@ -201,6 +206,7 @@ export function createAim(ui) {
       if (onMine) { $('all').click(); return; }
       // the Aerie's station (aerie-art.js): its Merc dock, the Mercs page on its Dock tab
       if (ui.g.station && Math.hypot(w.x - ui.g.station.x, w.y - ui.g.station.y) < ui.g.station.r * 1.2) { ui.mercToggle(true, 'dock'); return; }
+      if (onFair(w, 1.2)) { ui.fairOpen(); return; }
       const patrol = guardUnder(ui.g, w.x, w.y, Math.max(110, 24 / ui.view.cam.z));   // the Aerie Guard: who that is
       if (patrol) { ui.hint(txt('{name} keeps your home side safe. If a planet\'s monster goes for your miners, it comes to help.', { name: guardName(patrol) }), 4200); return; }
       // a planet or moon: select it, its card (planet-card.js; Phex: "i wish to be able to select the planet")
@@ -251,7 +257,9 @@ export function createAim(ui) {
     if (ui.flags.drag(e)) return;
     if (tpDrag) { tpDrag.moved ||= Math.hypot(e.clientX - tpDrag.x, e.clientY - tpDrag.y) > 6; if (tpDrag.moved) tpPlace(ui.view.toWorld(e.clientX + tpDrag.dx, e.clientY + tpDrag.dy)); return; }
     if (tpHold?.on) { tpPreview(ui.view.toWorld(e.clientX, e.clientY)); return; }   // the held spot follows the finger
-    if (pinch && pts.size >= 2) {
+    if (ui.view.lens && (pinch || pan)) {   // the system in 3D: the same fingers move its camera (system-3d.js); here only what a tap is
+      if (pan && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 8) { pan.moved = true; if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; } if (!$('bring').hidden) ui.foldBuild(); }
+    } else if (pinch && pts.size >= 2) {
       const [a, b] = [...pts.values()];
       ui.view.cam.z = Math.max(ui.view.minZ(), Math.min(ui.MAX_Z, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
     } else if (pan) {
@@ -277,7 +285,7 @@ export function createAim(ui) {
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
   canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
+    e.preventDefault(); if (ui.view.lens) return;
     const before = ui.view.toWorld(e.clientX, e.clientY);
     ui.view.cam.z = Math.max(ui.view.minZ(), Math.min(ui.MAX_Z, ui.view.cam.z * Math.exp(-e.deltaY * 0.0015)));
     const after = ui.view.toWorld(e.clientX, e.clientY);
@@ -292,6 +300,7 @@ export function createAim(ui) {
   }
 
   return {
+    get holds() { return !!tpDrag || !!tpHold?.on; },   // a finger has the see-through station: the camera stays
     tpClose, tpStart, tpOpen, targetAt, WORD, FIGHT_TAP, closeAim, updateAim, tapMap, clampCam,
   };
 }

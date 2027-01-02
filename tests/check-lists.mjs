@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { selfTest as affectedTest } from './affected.mjs';
 import { selfTest as sharesTest } from './shares.mjs';
+import { selfTest as keptTest } from './kept.mjs';
 import { fileKey } from '../src/chars/visemes.js';
 import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
 import { RIGGED, SMALL } from '../src/chars/cast/rigged.js';
@@ -25,12 +26,15 @@ import { BUNDLES } from '../android/tools/res-bundles.mjs';
 import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { GAME_APPS, appFiles } from '../android/tools/game-apps.mjs';
+import { readList, wrongs } from '../src/story/film-list.js';
+import { LEVEL, files as homeFiles, pictures, shown } from '../ios/tools/home.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
 import { LANGS, allProblems, textProblems } from './texts.mjs';
 import { takeOut, takeOutAssets, takeOutOfGame } from './off-site.mjs';
 import { SHIPS, offSite } from '../src/ships/ships.js';
 import { FLEETS } from '../games/lms/fleets.js';
 import { FLAG_IDS } from '../games/lms/rules.js';
+import { coverProblems } from '../games/lms/covers.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -270,6 +274,11 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('the Last Man Standing app carries every language, with its letters', langFiles.length >= LANGS.length + 1 && !langMiss.length, langMiss.join('\n'));
   const brawl = diceApkMissing({ read: rd, start: 'games/brawl.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
+  for (const [page, name] of [['games/race.html', 'Gate Racer'], ['games/relic.html', 'the Relic dealer'], ['games/dice.html', 'the dice table']]) { const m = diceApkMissing({ read: rd, start: page, gradle: lmsKts, gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' }); check(`and every file of ${name}, which a fair opens`, !m.length, m.join('\n')); }
+  check('... with the ships and voices they load by name', /"game-apps\.mjs", "add", "race,relic"/.test(lmsKts) && BUNDLES.lms.findIndex((b) => b.id === 'racers') < BUNDLES.lms.findIndex((b) => b.id === 'ships'));
+  // 293 files, 4 MB: with them in it the app was over its 30 MB
+  const tales = BUNDLES.lms.find((b) => b.id === 'stories'), lost = (tales?.files ?? []).filter((f) => !existsSync(join(ROOT, f)) || !lmsKts.includes(`"${f}"`));
+  check('the voices of the crew\'s stories are downloaded once, not in the APK; each is there and in the app\'s list', tales?.files.length > 250 && !tales.each && !lost.length, lost.join('\n'));
   const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of the battle simulator, which the Aerie opens too', !sim.length, sim.join('\n'));
   const inside = diceApkMissing({ read: rd, start: 'games/interior-designer.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
@@ -287,6 +296,12 @@ export function flavourIconProblems({ gradle, bytes }) {
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));
+}
+
+// ---- the films' shelf (games/films.json, docs/films.md): the app reads the site's copy, so it must say what the films are ----
+{
+  let list = null, bad = []; try { const x = JSON.parse(readFileSync(join(ROOT, 'games/films.json'), 'utf8')); list = readList(x); if (list.length !== x.films.length) bad.push('an entry cannot be read (id, title), or is there twice'); bad.push(...wrongs(list)); for (const f of list) if (!f.branch && !existsSync(join(ROOT, `thumbs/films/${f.id}.webp`))) bad.push(`no picture thumbs/films/${f.id}.webp`); } catch (e) { bad.push(e.message); }
+  check('games/films.json names every film, with its own words, length and size, and a picture', !bad.length, bad.join('\n'));
 }
 
 // ---- the mini-games' own apps (android/games, docs/game-apps.md): each is complete, and its big files leave the APK ----
@@ -458,17 +473,49 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
   check('and that list names only what is still there', !gone.length, gone.join('\n'));
 }
 
+// ---- the iPad app (ios/, docs/ipad-app.md) takes the sets of our Android apps: both sides agree on the key, the releases and the names ----
+{
+  const swift = ['PackSet', 'PackStore'].map((f) => readFileSync(join(ROOT, `ios/Pointella/${f}.swift`), 'utf8')).join('\n'), up = readFileSync(join(ROOT, 'android/tools/upload-res.sh'), 'utf8'), list = JSON.parse(readFileSync(join(ROOT, 'ios/packs.json'), 'utf8'));
+  check('the iPad app knows the same key as the Android apps', /static let key = "([^"]+)"/.exec(swift)?.[1] === appKey());
+  check('... and looks for big files in the releases the upload fills', /static let tags = \[(.*?)\]/.exec(swift)?.[1].replace(/[",]/g, '') === /^tags=\((.*)\)/m.exec(up)?.[1]);
+  const file = (page) => page.split('?')[0], text = (f) => readFileSync(join(ROOT, f), 'utf8'), what = shown(list.packs), ids = (l) => l.map((p) => p.id), twice = (l) => l.filter((x, i) => l.indexOf(x) !== i), tabs = ids(list.tabs), bad = [];
+  for (const p of list.packs) {
+    const own = `android/${p.app}/src/main/res/values/dice.xml`; // an app with a module of its own says its release there
+    if (!(p.app === p.release || GAME_APPS[p.app]?.release === p.release || (existsSync(join(ROOT, own)) && new RegExp(`"dice_release"[^>]*>${p.release}<`).test(text(own))))) bad.push(`${p.id}: no release of ours`); if (GAME_APPS[p.app] && GAME_APPS[p.app].page !== file(p.page)) bad.push(`${p.id}: not the page of its app`);
+    for (const x of [p.page, ...(p.items ?? []).map((i) => i.page)]) if (!existsSync(join(ROOT, file(x)))) bad.push(`${p.id}: no ${x}`); else if (!/__started|gameApp\(|toolApp\(|lms\/ui\.js|sim\/main\.js/.test(text(file(x)))) bad.push(`${p.id}: ${x} never says __started, so the app takes it for broken`);
+    if (!tabs.includes(p.tab)) bad.push(`${p.id}: no tab ${p.tab}`); bad.push(...twice(ids(p.items ?? [])).map((x) => `${p.id}: ${x} twice`));
+  }
+  for (const x of what) for (const k of ['title', 'short', 'text', 'art', 'tile']) if (!x[k]) bad.push(`${x.id}: no ${k}`); for (const f of pictures()) if (!existsSync(join(ROOT, f))) bad.push(`no ${f}`);
+  check('... and everything it shows has a page that says it runs, a release of ours, a tab, words and pictures', list.packs.some((p) => p.id === 'lms' && p.branch === 'live') && !bad.length && !twice(ids(list.packs)).length, [...bad, ...twice(ids(list.packs))].join('\n'));
+  { const on = ids(list.packs.find((p) => p.id === 'films').items), all = ids(JSON.parse(text('games/films.json')).films.filter((f) => !f.branch)), not = Object.values(GAME_APPS).filter((A) => A.release !== 'assets' && !list.packs.some((p) => p.release === A.release)).map((A) => A.name);
+    check('... every film of games/films.json and every game and tool with an app of its own is on it', all.join() === on.join() && !not.length, `films: ${all} | there: ${on} | not there: ${not}`); }
+  check('... and page and app agree on what the page may ask (LEVEL in ios/tools/home.mjs)', Number(/static let level = (\d+)/.exec(text('ios/Pointella/HomeView.swift'))?.[1]) === LEVEL);
+  check('... and the server lets each of them in that plays online', readFileSync(join(ROOT, 'server/lms/main.js'), 'utf8').includes("'pointella://lms'"));
+  const home = homeFiles(), lost = home.filter((f) => !existsSync(join(ROOT, f)));
+  const big = home.filter((f) => !lost.includes(f) && readFileSync(join(ROOT, f)).length > 1e6); // over 1 MB a file would not be in the page's own download
+  check('... and its own page has all its files, none of them over 1 MB', home.length >= 40 && !lost.length && !big.length, [...lost, ...big].join(', '));
+}
+
 // ---- full screen is a standard feature of every page (docs/ui-patterns.md, "Full screen") ----
 {
-  const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
+  const OTHER = { 'games/lms.html': 'the disc in its HUD (games/lms/ui.js), checked by tests/test-lms.html', 'games/assets.html': 'only in its app', 'games/ipad.html': 'only in its app', 'games/battle-film.html': "the video's own key", 'games/promo.html': 'full from the first tap' };
   const bad = readdirSync(join(ROOT, 'games')).filter((f) => f.endsWith('.html')).map((f) => `games/${f}`).filter((f) => !(f in OTHER) && !hasFullKey(readFileSync(join(ROOT, f), 'utf8')));
+  { const bad = ['games/lms.html', 'games/lms/hud.css'].flatMap((f) => coverProblems(readFileSync(f, 'utf8'))); check('every full screen view of Last Man Standing says whether it covers the map (games/lms/covers.js)', !bad.length, bad.join(', ')); }
   check('every page in games/ has a full screen key (ui/viewer.js, or fullKey / fullCorner in ui/fullscreen.js)', !bad.length, bad.join(', '));
+}
+
+// ---- a long press marks nothing blue (an iPad's text selection, Phex's photo of 2027-01-01; docs/ui-patterns.md, "Nothing to select") ----
+{
+  const TEXT = { 'games/index.html': 'a list of links', 'games/lms-privacy.html': 'a text to read', 'games/lms-signin.html': 'a code to copy', 'games/studio.html': 'a tool on a computer, with a console', 'games/assets.html': 'a list of files' };
+  const off = (css) => /(^|[\s,}])body\s*\{[^}]*-webkit-user-select:\s*none/.test(css), shared = off(readFileSync(join(ROOT, 'ui/viewer.css'), 'utf8'));
+  const bad = readdirSync(join(ROOT, 'games')).filter((f) => f.endsWith('.html')).map((f) => `games/${f}`).filter((f) => { const s = readFileSync(join(ROOT, f), 'utf8'); return !(f in TEXT) && !off(s) && !(shared && s.includes('ui/viewer.css')); });
+  check('on no page in games/ does a long press select words (ui/viewer.css, or -webkit-user-select: none on its body)', !bad.length, bad.join(', '));
 }
 
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
-  for (const [name, ok] of [...affectedTest(), ...sharesTest()]) check(`self-test: ${name}`, ok);
+  for (const [name, ok] of [...affectedTest(), ...sharesTest(), ...keptTest()]) check(`self-test: ${name}`, ok);
   const broken = "export const TESTS = [\n  { file: 'a.html', title: 'A', group: 'core', about: 'the table's right side' },\n];\n";
   check('self-test: an unescaped quote in a list is caught', /line 2/.test(parseError(broken)));
   check('self-test: the escaped quote parses', parseError(broken.replace("table's", "table\\'s")) === '');
@@ -503,6 +550,7 @@ if (process.argv.includes('--self-test')) {
   check('self-test: a voice file with no shapes, or shapes from another recording, is caught', shapesMissing({ ivan: { a: ogg, b: ogg, c: ogg }, nova: { d: ogg } }, { ivan: { a: [fileKey(other), 'A5'], b: [fileKey(ogg), ''] }, nova: null }).join() ===
     'ivan/a.ogg has shapes from another recording,ivan/b.ogg has empty mouth shapes,ivan/c.ogg has no mouth shapes,nova/d.ogg has no mouth shapes');
   check('self-test: ... and none when each has its own', shapesMissing({ ivan: { a: ogg } }, { ivan: { a: [fileKey(ogg), 'A5_2'] } }).length === 0);
+  check('self-test: a full screen view that says nothing about the map is caught', coverProblems('#new { position: fixed; inset: 0; background: #000; } #start, #hud { position: fixed; inset: 0; }').join() === '#new');
   check('self-test: a page without a full screen key is caught', !hasFullKey('<canvas></canvas>') && hasFullKey('<button data-ic="full">') && !hasFullKey("<script>import '../ui/viewer.js'</script>"));
   check('self-test: a notice for a file that has left is caught', noticePathsGone('`src/a.js` `src/gone.js` `media/x-*` `games/gone/<n>/` `@x/y`', (p) => ['src/a.js', 'media/'].includes(p)).join() === 'src/gone.js,games/gone/<n>/');
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);

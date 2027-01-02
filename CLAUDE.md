@@ -1,7 +1,7 @@
 # Pointella
 
 The games, characters, ships and designers round a face drawn as dots (WebGL2, plain ES modules, no build step), and
-their Android apps (android/), which show the same pages in WebViews. The floating head (overlay.html), the singer, their
+their Android apps (android/) and iPad app (ios/), which show the same pages in WebViews. The floating head (overlay.html), the singer, their
 mini-games and the Pointella app live in phexdsa-ui/pointella-floater; copies shared with it: [docs/gaps.md](docs/gaps.md).
 
 ## Skills and tools: look here first
@@ -21,23 +21,24 @@ writing one. How to call a tool stands at its top. Here in full, because after a
 The repo's text of a skill is the one that counts; it changes by pull request. The one in Phex's account only points here.
 
 - **Every clone, once**: `node tools/names.mjs setup` ([docs/names.md](docs/names.md)).
-- **Checks**: `tests/check-lists.mjs`, `run-all.mjs` (test pages), `affected.mjs` (which pages a change touches), `shares.mjs`, `texts.mjs` (the game's languages),
+- **Checks**: `tests/check-lists.mjs`, `run-all.mjs` (test pages), `affected.mjs` (which pages a change touches), `shares.mjs`, `kept.mjs` (passes a commit keeps), `texts.mjs` (the game's languages),
   `names-test.mjs`, `tools-test.mjs`, `studio-start.mjs`, `pool-compare.mjs` (battle maths).
 - **Look by eye**: `tests/face-shots.mjs` (faces), `hud-shots.mjs` (the game's HUD), `tools/model-kit/look.mjs` (models), `tools/film/film.mjs stills`.
 - **3D models** (`tools/model-kit/`, [docs/model-kit.md](docs/model-kit.md)): `sogni.mjs` (picture, model), `sogni-clips.mjs` (video, music), `finish.mjs` (into
   the repo's form; its maths `geometry.mjs`), `game.mjs` (light for the map), `hall.mjs` (a Wing hall's pieces), `match.mjs`, `roll.mjs`, `tip.mjs`, `skin.mjs`, `relic.mjs`, `spheres.mjs` (fixes and
-  looks of a fleet), `rodin-ship.mjs`, `rodin-character.mjs`, `character.mjs`, `join.mjs` (people), `eyes.mjs` (clean eyes),
-  `dress.mjs`, `outfit.mjs` (coat, hair, layers that swing), `tripo-body.mjs`, `tripo-gold.mjs`, `tripo-hair.mjs`, `tone.mjs`, `slim.mjs` (a Tripo body made ready). By script in Blender: `tools/blender/` ([docs/blender.md](docs/blender.md)).
-- **Characters**: `tools/face-put.mjs`, `tools/character-fits.mjs` (what the Face tool and the Character designer saved), `src/chars/cast/bake.mjs`, `bake-small.mjs`,
+  looks of a fleet), `rodin-ship.mjs`, `rodin-character.mjs`, `character.mjs`, `join.mjs` (people), `eyes.mjs` (clean eyes), `lip-paint.mjs` (painted lips onto the modelled),
+  `dress.mjs`, `outfit.mjs` (coat, hair, layers that swing), `join-head.mjs` (a done head on another body), `tripo-body.mjs`, `tripo-gold.mjs`, `tripo-hair.mjs`, `tone.mjs`, `slim.mjs` (a Tripo body made ready). By script in Blender: `tools/blender/` (the concert film's: `palace.py`, `room.py`; [docs/blender.md](docs/blender.md)).
+- **Characters**: `tools/face-put.mjs`, `tools/character-fits.mjs` (what the Face tool and the Character designer saved), `tools/story-put.mjs` (a story written there), `src/chars/cast/bake.mjs`, `bake-small.mjs`, `bake-worn.mjs` (cloth and hair for a phone),
   `src/chars/gear/bake-piece.mjs`, `bake-paint.mjs`, `portraits.mjs`, moves `src/chars/moves/bake.mjs`, `bake-more.mjs`, `clips.py`, `tools/kimodo/to-moves.py` (moves made from words), `tools/brawl-art.mjs`, `games/bake-dice-head.mjs`.
 - **Voices** (`src/chars/voices/`, [docs/voices.md](docs/voices.md)): `render.mjs` (runs `qwen.py`), `visemes.mjs` (runs `visemes.py`), `fix-mouth.mjs`.
-- **Films and sound**: `tools/film/film.mjs` (our films as video, stills), `score.py` (their sound), `logo-sound.py`, `tests/logo-film.mjs`, `games/promo/record.mjs`
+- **Films and sound**: `tools/film/film.mjs` (our films as video, stills), `score.py` (their sound), `newyear-score.py` (the New Year film's), `concert-score.py` (the concert's, from notes), `round.py` (its music that goes round), `logo-sound.py`, `tests/logo-film.mjs`, `games/promo/record.mjs`
   (promo), `tools/battle-film/film.mjs`, `shots.mjs`, `cut.py` (fights), `media/sounds/make.py` (effects), `tools/music/loop.py`, `seam.py`, `media/music/cut.py` (music).
-- **Pictures**: `tools/cards/make.sh` (all models and fleet cards: `render.mjs`, `crop.py`, `collage.mjs`, `fleet-cards.mjs`), `tools/youtube/thumbs.mjs`; YouTube `upload.py`, `test-upload.py`.
-- **What a designer saved**: `tools/ship-check.mjs`, `tools/station/check.mjs`, `tools/studio/check-galaxy.mjs`, `check-system.mjs`, `check-scene.mjs`, `check-battle.mjs`, `check-character.mjs`, `check-face.mjs`, `put-sky.mjs` (a system's sky, to players), `tools/shots-put.mjs` (cameras), `tools/battle-many.mjs` (who wins how
+- **Pictures**: `tools/cards/make.sh` (all models and fleet cards: `render.mjs`, `crop.py`, `collage.mjs`, `fleet-cards.mjs`), `tools/youtube/thumbs.mjs`; YouTube `upload.py`, `test-upload.py`, `tools/junk-sheet.mjs` (the junk of Last Man Standing).
+- **What a designer saved**: `tools/ship-check.mjs`, `tools/station/check.mjs`, `tools/studio/check-galaxy.mjs`, `check-system.mjs`, `check-scene.mjs`, `check-battle.mjs`, `check-character.mjs`, `check-face.mjs`, `check-film.mjs`, `put-sky.mjs` (a system's sky, to players), `tools/shots-put.mjs` (cameras), `tools/battle-many.mjs` (who wins how
   often). The studio on the PC: `tools/studio/start.mjs` (runs `terminal.py`).
 - **Apps** (`android/tools/`): `check-web.mjs`, `game-apps.mjs`, `res-bundles.mjs`, `split-res.mjs`, `web-set.mjs`, `sign-sets.mjs`, `upload-res.sh`, `fetch-vendor.sh`, `moved-app.sh`,
   icons `dice-icon.py`, `game-icons.py`, `lms-icon.py`, `sim-icon.py`.
+- **iPad app** (`ios/`, [docs/ipad-app.md](docs/ipad-app.md)): `ios/tools/home.mjs` (its own page and the list of games), `test-packs.mjs` (packs for its tests).
 - **Site and server**, run by GitHub: `tests/stamp-site.mjs`, `res-list.mjs`, `off-site.mjs`, `server/live-site.sh`, `vps-deploy.sh`, `vps-setup.sh`, `discord-deploy.sh`, `translate-check.mjs`.
 
 ## Tests are a must for new features
@@ -72,7 +73,7 @@ tests in the same pull request. No tests, no merge.
   `tests/run-all.mjs` does all of that for every page in `tests.js`:
   `PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [name]`
   (setup at its top; the npm install stays outside the repo).
-- GitHub runs the pages a pull request touches, and every page each night on
+- GitHub runs the pages a pull request touches (not those that passed with the same files), and every page each night on
   main ([docs/testing.md](docs/testing.md)): wait for its **Browser tests**
   check before merging. The whole suite before a release: run that workflow by
   hand instead of on a computer.
@@ -90,6 +91,8 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
+- A full screen (or nearly) view in Last Man Standing: the map under it is not drawn, the match goes on (Phex). It gets a line in
+  `games/lms/covers.js` ([docs/ui-patterns.md](docs/ui-patterns.md#a-view-over-the-whole-map)); `tests/check-lists.mjs` fails without.
 - Viewer pages (ships, characters, talking frame, Face tool, the designers) and the start page: controls
   never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
@@ -179,6 +182,9 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   Shapes fixed in the Lip tool (`games/lips.html`) go in with `node src/chars/voices/fix-mouth.mjs <file>`, never typed in.
 - A new page with a 3D view starts on the engine, `createStage` in `src/engine/stage.js`
   ([docs/engine.md](docs/engine.md)), not on its own `WebGLRenderer`. `src/engine/` imports nothing from `games/` or `ui/`.
+- What moves in large numbers moves on the GPU ([docs/engine.md](docs/engine.md), "What runs where"; Phex: "ensure such things are rendered in gpu"): dots, sparks,
+  crowds, cloth and hair as drawn. The processor only turns bones and swings a cloth's few hundred guide points: five small steps a picture at most, no run-up while it plays live. Live, that can go to other cores (`src/chars/swing-far.js`).
+  A new scene or outfit is timed by detail (`src/engine/costs.js`, `tests/test-film-speed.html`) before it goes to a phone.
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
 - A page that plays in the promo (`games/promo/shots.js`) loads

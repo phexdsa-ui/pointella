@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the four fairs</title>
+<!--
+  The amusement sectors at the galaxy's edge (docs/lms/fairs.md; games/lms/fairs.js, fair-view.js, fair-doors.js, fair-art.js), with
+  touches in a real galaxy (the server's own code on a made-up socket): the ferry from the Aerie's board, a fair's disc and board, every
+  game opened and left, a tap on the station, nobody builds, the way home; the map with its lights; a designer's file from before them.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; margin-right: 420px; }
+  iframe.t { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { FAIRS, TOYS, thingOf } from '../games/lms/fairs.js';
+import { FAIR_THINGS, fairDots, fairSpot, drawBulbs } from '../games/lms/fair-art.js';
+import { buildGalaxy, SIZE, LAYOUT } from '../games/lms/galaxy.js';
+import { planOf } from '../games/lms/system-plan.js';
+import * as G from '../games/lms/galaxy-shape.js';
+import { SHAPES } from '../ui/icons.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+for (const k of ['lms.token.fair.test', 'lms.galaxy.fair.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.fair.test');
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+class FakeSocket {
+  constructor(url) { this.url = url; this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10)); this.onopen?.(); }, 10); }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now(), fr = null;
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+try {
+  section('what stands there');
+  const gal = buildGalaxy(1), S = gal.systems, all = gal.fairs.flat().map((i) => thingOf(S[i]));
+  check('every system of the four has a thing of its own to look at, all of them drawn', all.length === 32 && all.every((x) => FAIR_THINGS.includes(x)), all.filter((x) => !FAIR_THINGS.includes(x)).join());
+  check('four stations, twelve things of the fairs, four toys', new Set(all).size === 4 + 12 + TOYS.length, new Set(all).size);
+  const poor = FAIR_THINGS.filter((id) => { let n = 0, bad = 0; for (const at of [0, 1.7]) fairDots(id, at, (...a) => { n++; if (a.slice(0, 3).some((v) => typeof v === 'number' && !Number.isFinite(v))) bad++; }); return n < 200 || bad; });
+  check('each is made of dots, none of them nowhere', !poor.length, poor.join());
+  { const near = gal.fairs.flat().filter((i) => planOf(S[i]).planets.some((p) => p.orb < 0.6)); check('no planet flies through them', !near.length, near.join()); }
+  let bulbs = 0; drawBulbs(() => bulbs++, [[0, 0], [1, 0], [2, 0]], 1); check('a border of lights: one for each spot', bulbs === 3, bulbs);
+  check('every fair has a host, words, an icon, a game', FAIRS.every((f) => f.host && f.says && SHAPES[f.icon] && f.games.length && f.games.every((g) => SHAPES[g.icon])));
+
+  section('a designer\'s file from before the fairs');
+  { const old = { systems: {}, added: [{ id: 508, at: [0.1, 0.1] }], lanes: { add: [[3, 508]], cut: [[4, 5]] } }, now = G.carryShape(old, 6);
+    check('its own new systems go on after today\'s, their lanes with them', now.added[0].id === SIZE && now.lanes.add[0].join() === `3,${SIZE}` && now.lanes.cut[0].join() === '4,5' && old.added[0].id === 508, JSON.stringify(now));
+    check('a file of today stays as it is', G.carryShape(old, LAYOUT) === old); }
+
+  section('the ferry from the Aerie');
+  fr = document.createElement('iframe'); fr.className = 't'; fr.src = '../games/lms.html?test&galaxy&film=0&server=ws://fair.test/lms'; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.galView, 20000);
+  const w = fr.contentWindow, d = fr.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)], L = w.__lms;
+  w.WebSocket = FakeSocket; w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(w);
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000), `sys ${L.net?.sys}`);
+  const gx = lobby.galaxy, token = w.localStorage.getItem('lms.token.fair.test'), team = gx.person(token).team, aerie = gx.gal.aeries[team], fairs = gx.gal.fairs, at = (sys) => until(() => L.net.sys === sys && L.running, 15000), disc = $('cam-aerie');
+  if (L.galView.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  L.g.jump(L.ME, aerie); check('in your Aerie: its disc', await at(aerie) && await until(() => vis(disc), 3000), `sys ${L.net.sys}`);
+  await tap(disc); await wait(150);
+  const to = (board) => qa(`#${board} .fr-to`);
+  check('the board has a key to each fair', L.aerieView.isOpen && to('aerieBoard').map((b) => b.dataset.to).join() === FAIRS.map((f) => f.id).join());
+  await tap(q('#aerieBoard .fr-to[data-to="arena"]'));
+  check('a tap: you are at the Arena\'s station, the board is shut', await at(fairs[0][0]) && !L.aerieView.isOpen, `sys ${L.net.sys}`);
+
+  section('a fair: its disc, its board, its games');
+  check('the disc is the fair\'s now: its icon and name', await until(() => vis(disc) && disc.dataset.icon === FAIRS[0].icon, 3000) && /Arena/.test(disc.title), `${disc.dataset.icon} ${disc.title}`);
+  { const p = L.g.P(L.ME), why = L.g.bld.spot(p.id, 'station', p.x + 400, p.y).why; check('nobody builds here', /nobody builds/.test(why ?? ''), why); }
+  const boards = async (k) => { await tap(disc); await wait(150); const f = FAIRS[k], r = q('#fairBoard .wg-in').getBoundingClientRect(), keys = qa('#fairBoard .pt-key').filter(vis);
+    check(`${f.name}: a tap opens its board full screen, with its name, its host's face and words`, L.fairView.isOpen && L.fairView.at === k && r.left <= 12 && r.top <= 12 && r.right >= w.innerWidth - 12 && r.bottom >= w.innerHeight - 12 && q('#fairBoard .wg-name').textContent === f.name && q('#fairBoard .fr-host p').textContent === f.says && await until(() => q('#fairBoard .fr-host img').naturalWidth > 0, 5000));
+    check('…its keys big enough, on the screen, none over another', keys.every((b) => { const a = b.getBoundingClientRect(); return a.height >= 36 && a.left >= 0 && a.right <= w.innerWidth && a.bottom <= w.innerHeight && keys.every((c) => { if (c === b) return true; const o = c.getBoundingClientRect(); return a.right <= o.left + 0.5 || o.right <= a.left + 0.5 || a.bottom <= o.top + 0.5 || o.bottom <= a.top + 0.5; }); }));
+    check('…the ferry goes to the other three', to('fairBoard').map((b) => b.dataset.to).join() === FAIRS.filter((_, i) => i !== k).map((x) => x.id).join()); };
+  const plays = async (id, ready, leave) => { const D = L.gameDoors[id]; await tap(q(`#fairBoard .wg-row[data-game="${id}"] .fr-play`)); const el = (s) => D.frame?.contentDocument?.querySelector(s), W = d.defaultView;
+    check(`${id}: a tap opens it full screen over the game`, D.isOpen && await until(() => ready(el, D.frame.contentWindow), 60000) && D.frame.getBoundingClientRect().width === W.innerWidth && D.frame.getBoundingClientRect().height === W.innerHeight && d.elementFromPoint(W.innerWidth / 2, W.innerHeight / 2) === D.frame);
+    let steps = 0; const step = L.net.step; L.net.step = (...a) => { steps++; return step.apply(L.net, a); }; check('…you stay in the galaxy, which goes on meanwhile', L.running && await until(() => steps > 5, 5000), steps); L.net.step = step;
+    const key = el(leave), r = key?.getBoundingClientRect(); check('…its close key is in sight', vis(key) && r.right <= W.innerWidth && r.bottom <= W.innerHeight);
+    await tap(key); check('…and leads back to the board, the frame is gone', await until(() => !D.isOpen, 4000) && !d.querySelector('.game-door') && L.fairView.isOpen); };
+  await boards(0); await plays('brawl', (el, win) => win.__brawl?.menu && vis(el('#leave')), '#leave');
+  await tap(q('#fairBoard .fr-to[data-to="racing"]')); check('the ferry on to Racing', await at(fairs[1][0]) && !L.fairView.isOpen, `sys ${L.net.sys}`); await until(() => disc.dataset.icon === FAIRS[1].icon, 3000);
+  await boards(1); await plays('race', (el) => vis(el('#out')), '#out');
+  await tap(q('#fairBoard .fr-to[data-to="market"]')); check('on to the Market', await at(fairs[2][0]), `sys ${L.net.sys}`); await until(() => disc.dataset.icon === FAIRS[2].icon, 3000);
+  await boards(2); await plays('relic', (el) => vis(el('#leave')), '#leave');
+  await tap(q('#fairBoard .fr-to[data-to="stadium"]')); check('on to the Stadium', await at(fairs[3][0]), `sys ${L.net.sys}`); await until(() => disc.dataset.icon === FAIRS[3].icon, 3000);
+  await boards(3); await plays('dice', (el) => vis(el('#quit')), '#quit');
+  await tap(q('#fairBoard .wg-close')); check('its close key shuts the board', !L.fairView.isOpen && !vis(q('#fairBoard')));
+
+  section('a tap on the station, the way home');
+  { const s = fairSpot(L.g); L.view.cam.x = s.x; L.view.cam.y = s.y; await wait(300); const p = L.view.toScreen(s.x, s.y), c = $('map').getBoundingClientRect(), x = c.left + (p.x ?? p[0]), y = c.top + (p.y ?? p[1]);
+    await tap(d.elementFromPoint(x, y), { at: { x, y } }); check('a tap on the station opens the board too', await until(() => L.fairView.isOpen, 2000), `${Math.round(x)} ${Math.round(y)} ${d.elementFromPoint(x, y)?.id}`); if (!L.fairView.isOpen) await tap(disc); }
+  await tap(q('#fairBoard .fr-home')); check('back to your own Aerie, for nothing', await at(aerie) && !L.fairView.isOpen, `sys ${L.net.sys}`);
+  check('its disc is the Aerie\'s again', await until(() => vis(disc) && disc.dataset.icon === 'aerie', 3000), disc.dataset.icon);
+
+  section('the map');
+  $('cam-galaxy').click(); await until(() => L.galView.isOpen, 3000); L.galView.pick(fairs[1][0]); await wait(400);
+  check('a fair picked on the map: its name', d.body.textContent.includes('Racing') && L.galView.picked === fairs[1][0]);
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); } finally { clearInterval(clock); fr?.remove(); restore(); t.done(); }
+</script>

@@ -4,16 +4,17 @@
 //   node outfit.mjs <settings.json>
 //
 // Copy it beside a node_modules that has three, @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp.
-// settings: { rigged: 'x.glb', body: 'x-tex.glb' (tripo-body.mjs), out: folder, armpit: [thick, fade], even: rounds,
+// settings: { rigged: 'x.glb', body: 'x-tex.glb' (tripo-body.mjs), out: folder, armpit: [thick, fade], even: rounds, bodice: [y from, y to, |x| up to] blue cloth beside bare arms,
 //   gear: [[x from, y from], ...] hard gear further out and up than this lies over the clothes (shoulder plates), clothes are not pushed out of it,
 //   net: { columns, rows, waist: [free below, tied above], hem }, tuck: how far the body is drawn in under the clothes,
-//   layers: [{ name, file, at: [x, y, z], size: [x, y, z] (shares of its own size), faces, margin, fine, most: [furthest push, from this height up], open: { edge, to, from, full }: degrees from the front where its front edge is and where it goes, from this height down to that }] from the inside out; the first carries the net,
+//   layers: [{ name, file, at: [x, y, z], size: [x, y, z] (shares of its own size), faces, margin, fine, train: [y, y] (a train on the floor: below the first nothing is pushed outwards, from the second up as usual), most: [furthest push, from this height up], open: { edge, to, from, full }: degrees from the front where its front edge is and where it goes, from this height down to that }] from the inside out; the first carries the net,
 //   cape: { file, at, size, faces, seam, armhole, band, corner, long, wide, back, folds, lining: { colour } } a cape made of a sleeveless coat: its back (from `seam` degrees), and along both edges
 //     its own front border (`band` wide, wider at the hem), spread out behind; it hangs on the shoulders by a net of its own,
 //   hair: { file, at, size, faces, front: [z, z] (cut off before the first, sunk into his own hair up to the second), columns, rows, top, hem, side: degrees from the front where it begins } long hair behind the ears }
-// Places are world units with the character ten tall, its middle at 0, facing +z. The models are Tripo's: they face +x, one unit high.
+// Places are world units with the character ten tall, its middle at 0, facing +z. The models are Tripo's: they face +x, one unit high;
+// Rodin's (`facing: 'z'` on a layer) face +z and are two units high. `single: true`: cloth with a thin inside of its own is drawn from one side, or the inside comes through the outside in a deep fold (Delinda's gown).
 import { readFileSync, mkdirSync, statSync } from 'node:fs';
-import * as THREE from 'three';
+import * as THREE from 'three'; import sharp from 'sharp';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt, prune } from '@gltf-transform/functions'; import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
@@ -48,6 +49,11 @@ const bw = weld(body), bm = bw.first.length, bP = new Float32Array(bm * 3), D = 
   const spine = names.indexOf('Spine02'), arm = new THREE.Line3(), v = V(), away = V(), [thick, fade] = C.armpit ?? [0.42, 0.3]; let freed = 0;
   for (const S of ['L', 'R']) { const us = ['Upperarm', 'UpperarmTwist01', 'UpperarmTwist02'].map((x) => names.indexOf(`${S}_${x}`)).filter((x) => x >= 0); bones[us[0]].getWorldPosition(arm.start); bones[names.indexOf(`${S}_Forearm`)].getWorldPosition(arm.end);
     for (let i = 0; i < bm; i++) { v.fromArray(bP, i * 3); if (Math.abs(v.x) > Math.abs(arm.start.x) || v.y > arm.start.y) continue; const off = smooth(thick, thick + fade, arm.closestPointToPoint(v, true, away).distanceTo(v)); for (const u of us) { const w = D[i * wide + u] * off; if (w > 0) { D[i * wide + u] -= w; D[i * wide + spine] += w; freed++; } } } }
+  if (C.bodice) { // a tight top without sleeves: the arm's bone holds the cloth beside it, which then goes up with the arm. Cloth and skin are told apart by the picture: what is bluer than red
+    const d = await io.read(C.body), R = d.getRoot(), p = R.listMeshes()[0].listPrimitives()[0], { data, info } = await sharp(Buffer.from(p.getMaterial().getBaseColorTexture().getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true }), at = p.getAttribute('POSITION'), uv = p.getAttribute('TEXCOORD_0'), m = new THREE.Matrix4().makeRotationY(-Math.PI / 2).premultiply(new THREE.Matrix4().makeScale(10, 10, 10)).multiply(new THREE.Matrix4().fromArray(R.listNodes().find((o) => o.getMesh()).getWorldMatrix())), e = [], pts = new Map(), S = 0.06, key = (x, y, z) => `${Math.floor(x / S)},${Math.floor(y / S)},${Math.floor(z / S)}`, [low, high, side] = C.bodice; let n = 0;
+    for (let i = 0; i < at.getCount(); i++) { v.fromArray(at.getElement(i, e)).applyMatrix4(m); if (v.y < low || v.y > high || Math.abs(v.x) > side) continue; uv.getElement(i, e); const o = (Math.min(info.height - 1, Math.floor(e[1] * info.height)) * info.width + Math.min(info.width - 1, Math.floor(e[0] * info.width))) * 3, k = key(v.x, v.y, v.z); (pts.get(k) ?? pts.set(k, []).get(k)).push([v.x, v.y, v.z, data[o + 2] > data[o] * 1.05]); }
+    for (let j = 0; j < bm; j++) { const [x, y, z] = bP.subarray(j * 3, j * 3 + 3); if (y < low || y > high || Math.abs(x) > side) continue; let best = 9, blue = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const q of pts.get(key(x + a * S, y + b * S, z + c * S)) ?? []) { const w = Math.hypot(q[0] - x, q[1] - y, q[2] - z); if (w < best) { best = w; blue = q[3]; } }
+      if (!blue) continue; let w = 0; for (let b = 0; b < wide; b++) if (isArm[b]) { w += D[j * wide + b]; D[j * wide + b] = 0; } D[j * wide + spine] += w; if (w > 0) n++; } console.log('bodice freed from the arms', n); }
   even(joined(beside(bm, bw.one, bI), bP, 0.08), D, wide, C.even ?? 25, hold); console.log('freed from the arms', freed);
   const J = new Uint8Array(n0 * 4), w4 = new Float32Array(n0 * 4); for (let i = 0; i < n0; i++) { const o = bw.one[i] * wide, l = Array.from(D.subarray(o, o + wide), (w, b) => [b, w]).sort((x, y) => y[1] - x[1]).slice(0, 4), t = l.reduce((x, y) => x + y[1], 0); l.forEach(([b, w], k) => { J[i * 4 + k] = w > 0 ? b : 0; w4[i * 4 + k] = w / t; }); }
   const d = await io.readBinary(new Uint8Array(raw)), R = d.getRoot(), p = R.listMeshes()[0].listPrimitives()[0], acc = (a) => d.createAccessor().setType('VEC4').setArray(a).setBuffer(R.listBuffers()[0]);
@@ -71,7 +77,7 @@ const look = (M, x, y, z) => { const f = turn(x, z) / TAU * A - 0.5, g = Math.ma
 // ---- a layer
 async function open(s) {
   const d = await io.read(s.file), p = d.getRoot().listMeshes()[0].listPrimitives()[0], at = p.getAttribute('POSITION'), n = at.getCount(), e = [], P0 = new Float32Array(n * 3); p.setAttribute('TANGENT', null);
-  for (let i = 0; i < n; i++) { at.getElement(i, e); P0[i * 3] = -e[2] * 10 * s.size[0] + s.at[0]; P0[i * 3 + 1] = e[1] * 10 * s.size[1] + s.at[1]; P0[i * 3 + 2] = e[0] * 10 * s.size[2] + s.at[2]; }
+  for (let i = 0; i < n; i++) { at.getElement(i, e); if (s.facing === 'z') e.splice(0, 3, e[2], e[1], -e[0]); P0[i * 3] = -e[2] * 10 * s.size[0] + s.at[0]; P0[i * 3 + 1] = e[1] * 10 * s.size[1] + s.at[1]; P0[i * 3 + 2] = e[0] * 10 * s.size[2] + s.at[2]; }
   const [I, off] = MeshoptSimplifier.simplify(new Uint32Array(p.getIndices().getArray()), P0, 3, s.faces * 3, 0.02, ['ErrorAbsolute']);
   // only what is still used
   const used = new Map(), order = [], K = Uint32Array.from(I, (i) => { if (!used.has(i)) { used.set(i, order.length); order.push(i); } return used.get(i); }), P1 = new Float32Array(order.length * 3); order.forEach((i, j) => P1.set(P0.subarray(i * 3, i * 3 + 3), j * 3));
@@ -106,7 +112,7 @@ for (const s of C.layers) {
   // straight out from her middle, all of a layer at one place alike, so its own two skins stay in order
   for (let r = 0; r < 4; r++) { const inner = far(P, X.I, X.one, null, false), need = new Float32Array(A * ROWS); let most = 0, sum = 0; for (let k = 0; k < need.length; k++) { const w = under[k] + margin - inner[k]; if (w > 0) { need[k] = w; most = Math.max(most, w); sum++; } } console.log(s.name, 'inside', sum, 'deepest', most.toFixed(2)); if (most < 0.03) break;
     const wideNeed = need.slice(); for (let k = 0; k < need.length; k++) round8(k, (j) => { wideNeed[k] = Math.max(wideNeed[k], need[j]); }, 2); blur(wideNeed, 2);
-    for (let i = 0; i < X.m; i++) { const [x, y, z] = P.subarray(i * 3, i * 3 + 3), w = Math.min(look(wideNeed, x, y, z) * (1 - smooth(...HIGHEST, y)), s.most && y > s.most[1] ? s.most[0] / 4 : 9), l = Math.hypot(x, z - mid) || 1; P[i * 3] += x / l * w; P[i * 3 + 2] += (z - mid) / l * w; } }
+    for (let i = 0; i < X.m; i++) { const [x, y, z] = P.subarray(i * 3, i * 3 + 3), w = Math.min(look(wideNeed, x, y, z) * (1 - smooth(...HIGHEST, y)) * (s.train ? smooth(...s.train, y) : 1), s.most && y > s.most[1] ? s.most[0] / 4 : 9), l = Math.hypot(x, z - mid) || 1; P[i * 3] += x / l * w; P[i * 3 + 2] += (z - mid) / l * w; } }
   X.outer = far(P, X.I, X.one, null, true); under = merge(under, X.outer); layers.push(X);
 }
 
@@ -190,7 +196,7 @@ async function write({ s, d, p, P, one, m, I }, W, swing, own) {
   for (let t = 0; t < I.length; t += 3) { const f = [one[I[t]], one[I[t + 1]], one[I[t + 2]]]; a.fromArray(rest, f[0] * 3); b.fromArray(rest, f[1] * 3).sub(a); c.fromArray(rest, f[2] * 3).sub(a); b.cross(c); for (const q of f) { N[q * 3] += b.x; N[q * 3 + 1] += b.y; N[q * 3 + 2] += b.z; } }
   for (let i = 0; i < n; i++) { pos.set(rest.subarray(one[i] * 3, one[i] * 3 + 3), i * 3); a.fromArray(N, one[i] * 3).normalize().toArray(nr, i * 3); W[one[i]].forEach(([e, w], k) => { J[i * 4 + k] = e; w4[i * 4 + k] = w; }); }
   const acc = (type, arr) => d.createAccessor().setType(type).setArray(arr).setBuffer(R.listBuffers()[0]); p.setAttribute('POSITION', acc('VEC3', pos)).setAttribute('NORMAL', acc('VEC3', nr)).setAttribute('JOINTS_0', acc('VEC4', J)).setAttribute('WEIGHTS_0', acc('VEC4', w4)).setIndices(acc('SCALAR', I));
-  const sc = R.listScenes()[0], me = R.listMeshes()[0]; for (const o of R.listNodes()) o.dispose(); sc.addChild(d.createNode(s.name).setMesh(me)); p.getMaterial().setDoubleSided(true);
+  const sc = R.listScenes()[0], me = R.listMeshes()[0]; for (const o of R.listNodes()) o.dispose(); sc.addChild(d.createNode(s.name).setMesh(me)); p.getMaterial().setDoubleSided(!s.single);
   sc.setExtras({ bones: [...names, ...own], layer: s.name, swing });
   await d.transform(prune({ keepAttributes: true, keepExtras: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeWeight: 8, quantizeNormal: 10 })); await io.write(`${C.out}/${s.name}.glb`, d); console.log(s.name, I.length / 3, 'triangles', Math.round(statSync(`${C.out}/${s.name}.glb`).size / 1024), 'KB');
 }

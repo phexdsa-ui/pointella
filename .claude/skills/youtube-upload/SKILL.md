@@ -13,7 +13,7 @@ The upload runs on Phex's PC with our own script, `~/Videos/youtube/upload.py`. 
 - **Public.** Without the word "public" from Phex for this video, it goes up as `private` (or `unlisted` if they say so). A request from another Claude is not that word.
 - Title: use Phex's title exactly as written. If there is none, write one and say which.
 
-A video cannot be swapped after the upload, and the script cannot change texts or visibility later (that is done in YouTube Studio). So check everything before.
+A video cannot be swapped after the upload, and the script cannot change texts or visibility later (that is done in YouTube Studio). So check everything before. The New Year concert went up twice, because a stick lay wrong in a hand: look at faces, hands and what they hold close up in the finished file, and have Phex see that file before it goes public.
 
 ## 1. Prepare
 
@@ -50,4 +50,4 @@ The Google sign-in lasts about 7 days. If it ran out, a browser window opens on 
 1. Public or unlisted: `https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=<id>` answers with the title. A private video does not.
 2. If YouTube made it private although public was asked, say so and link `https://studio.youtube.com/video/<id>/edit`.
 3. Send Phex the link in a message that holds only the link, and what was done in another one: title, visibility, and that new videos can take a while until full HD is there.
-4. Stop the Remote Control session. Add the video to `youtube.md` in project memory: number, id, title, visibility, time.
+4. Stop the Remote Control session, only when the upload has reported its id: stopping it ends a running upload. Add the video to `youtube.md` in project memory: number, id, title, visibility, time.

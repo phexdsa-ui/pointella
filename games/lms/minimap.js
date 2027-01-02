@@ -82,16 +82,17 @@ export function createMinimap(ui) {
     return { css, cssH, k: mini.width / css };
   }
   // a spot on the minimap (css px from its corner) to a spot on the map
-  function miniToWorld(mx, my) {
-    if (ui.g.rift) { const b = riftBox(); return ui.view.flip === -1 ? { x: -(mx - b.ox) / b.s, y: (my - b.oy) / b.s } : { x: (mx - b.ox) / b.s, y: (my - b.oy) / b.s }; }
-    const { css } = miniSize(), r = css / 2 - 4, s = ui.g.R / r;
+  function miniToWorld(mx, my, G = ui.g, v = ui.view) {
+    if (G.rift) { const b = riftBox(G); return v.flip === -1 ? { x: -(mx - b.ox) / b.s, y: (my - b.oy) / b.s } : { x: (mx - b.ox) / b.s, y: (my - b.oy) / b.s }; }
+    const { css } = miniSize(), r = css / 2 - 4, s = G.R / r;
     let x = (mx - css / 2) * s, y = (my - css / 2) * s;
     const d = Math.hypot(x, y);
-    if (d > ui.g.R) { x *= ui.g.R / d; y *= ui.g.R / d; }
+    if (d > G.R) { x *= G.R / d; y *= G.R / d; }
     return { x, y };
   }
   function miniLook(e) {
-    const b = mini.getBoundingClientRect(), w = miniToWorld(e.clientX - b.left - mini.clientLeft, e.clientY - b.top - mini.clientTop);
+    const b = mini.getBoundingClientRect(), on = ui.watchView?.isOn ? ui.watchView : null, w = miniToWorld(e.clientX - b.left - mini.clientLeft, e.clientY - b.top - mini.clientTop, on?.watched.g, on?.view);
+    if (on) { on.look(w.x, w.y); return; }   // a watched game: its camera, not yours under it
     ui.view.cam.x = w.x; ui.view.cam.y = w.y; ui.clampCam();
   }
   mini.addEventListener('pointerdown', (e) => { e.stopPropagation(); miniDrag = true; mini.setPointerCapture?.(e.pointerId); miniLook(e); });
@@ -111,12 +112,12 @@ export function createMinimap(ui) {
   }
   // Rift Breach: the front strip, the whole band in the wide box at the top right (docs/lms/rift-breach.md;
   // css px: centre ox, oy, scale s), mirrored for Rose; who holds what in their colours, as on the map
-  function riftBox() {
-    const { css, cssH } = miniSize(), m = ui.g.rift.map, s = Math.min((css - 14) / m.L, (cssH - 12) / m.W);
+  function riftBox(G = ui.g) {
+    const { css, cssH } = miniSize(), m = G.rift.map, s = Math.min((css - 14) / m.L, (cssH - 12) / m.W);
     return { s, ox: css / 2, oy: cssH / 2, css };
   }
-  function drawRiftMini(t) {
-    const { k } = miniSize(), c = mctx, m = ui.g.rift.map, b = riftBox(), F = ui.view.flip ?? 1;
+  function drawRiftMini(t, G = ui.g, me = ui.ME, v = ui.view) {
+    const { k } = miniSize(), c = mctx, m = G.rift.map, b = riftBox(G), F = v.flip ?? 1;
     const X = (x) => (b.ox + F * x * b.s) * k, Y = (y) => (b.oy + y * b.s) * k;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, mini.width, mini.height);
     // the dots go in batches, one path and one fill a colour (it drew 230 fills a frame one by one), after the ground
@@ -130,30 +131,30 @@ export function createMinimap(ui) {
     c.globalCompositeOperation = 'lighter';
     for (const h of m.hq) { c.globalAlpha = 0.45; c.fillStyle = teamColor(h.team); const x0 = X(h.team === 0 ? -m.L / 2 : m.L / 2), x1 = X(h.team === 0 ? -m.L / 2 + m.hqLen : m.L / 2 - m.hqLen); c.fillRect(Math.min(x0, x1), Y(-m.W / 2), Math.abs(x1 - x0), m.W * b.s * k); }
     for (const a of m.anchors) {
-      const s0 = ui.g.rift.st.anchors[a.id]; if (s0.own == null) continue;
+      const s0 = G.rift.st.anchors[a.id]; if (s0.own == null) continue;
       const r = 1500 * b.s * k, gr = c.createRadialGradient(X(a.x), Y(a.y), 0, X(a.x), Y(a.y), r), col = teamColor(s0.own);
       gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      c.globalAlpha = ui.g.rift.cut(a.id) ? 0.3 : 0.75; c.fillStyle = gr; c.fillRect(X(a.x) - r, Y(a.y) - r, 2 * r, 2 * r);
+      c.globalAlpha = G.rift.cut(a.id) ? 0.3 : 0.75; c.fillStyle = gr; c.fillRect(X(a.x) - r, Y(a.y) - r, 2 * r, 2 * r);
     }
     c.restore();
     for (let i = 0; i <= 12; i++) { const y = -m.W / 2 + i / 12 * m.W; dot(X(0), Y(y), 0.8, MC['mood-lilac'], 0.7); }
     // the HQs and the anchors in their holders' colours, bigger with their level
     for (const h of m.hq) miniShape(c, X(h.x), Y(h.y), 3 * k, 'hex', teamColor(h.team));
     for (const a of m.anchors) {
-      const s = ui.g.rift.st.anchors[a.id], col = s.own == null ? MC['ink-muted'] : teamColor(s.own);
-      dot(X(a.x), Y(a.y), 1.4 + ui.g.rift.level(a.id) * 0.5, col, ui.g.rift.cut(a.id) ? 0.5 : 1);
+      const s = G.rift.st.anchors[a.id], col = s.own == null ? MC['ink-muted'] : teamColor(s.own);
+      dot(X(a.x), Y(a.y), 1.4 + G.rift.level(a.id) * 0.5, col, G.rift.cut(a.id) ? 0.5 : 1);
       if (s.by != null) dot(X(a.x), Y(a.y), 3.2 + Math.sin(t * 6), teamColor(s.by), 0.35);
     }
-    const me0 = ui.g.P(ui.ME);
-    for (const p of ui.g.players) {
-      if (p.id === ui.ME || p.defeated) continue;
-      if (p.team === me0.team) dot(X(p.x), Y(p.y), 1.1, teamColor(p.team), 0.9);
+    const me0 = G.P(me);
+    for (const p of G.players) {
+      if (p.id === me || p.defeated) continue;
+      if (p.team === (me < 0 ? 0 : me0.team)) dot(X(p.x), Y(p.y), 1.1, teamColor(p.team), 0.9);
       else miniShape(c, X(p.x), Y(p.y), 1.6 * k, 'tri', teamColor(p.team));
     }
-    for (const f of ui.g.fleets) if (f.owner === ui.ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1, MC.dot, 0.9);
+    for (const f of G.fleets) if (f.owner === me && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1, MC.dot, 0.9);
     flush();
-    c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(me0.x), Y(me0.y), 2.4, MC.dot, 1); flush(); c.shadowBlur = 0;
-    const a0 = ui.view.toWorld(0, 0), a1 = ui.view.toWorld(ui.view.size.W, ui.view.size.H);
+    if (me >= 0) { c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(me0.x), Y(me0.y), 2.4, MC.dot, 1); flush(); c.shadowBlur = 0; }
+    const a0 = v.toWorld(0, 0), a1 = v.toWorld(v.size.W, v.size.H);
     const x0 = Math.max(Math.min(X(a0.x), X(a1.x)), 0), x1 = Math.min(Math.max(X(a0.x), X(a1.x)), mini.width), y0 = Math.max(Y(a0.y), 0), y1 = Math.min(Y(a1.y), mini.height);
     for (let x = x0; x <= x1; x += 4 * k) { dot(x, y0, 0.6, MC.ink, 0.8); dot(x, y1, 0.6, MC.ink, 0.8); }
     for (let y = y0; y <= y1; y += 4 * k) { dot(x0, y, 0.6, MC.ink, 0.8); dot(x1, y, 0.6, MC.ink, 0.8); }
@@ -164,7 +165,7 @@ export function createMinimap(ui) {
   let miniGame = null;   // for the tests: the game the minimap drew last
   function drawMini(t, G = ui.g, me = ui.ME, v = ui.view) {
     const watching = G !== ui.g; miniGame = G;
-    if (G.rift && !watching) { drawRiftMini(t); return; }   // Rift Breach: the band
+    if (G.rift) { drawRiftMini(t, G, me, v); return; }   // Rift Breach: the band
     const { css, k } = miniSize(), c = mctx, r = css / 2 - 4, s = r / G.R, o = css / 2;
     const X = (x) => (o + x * s) * k, Y = (y) => (o + y * s) * k;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -207,6 +208,11 @@ export function createMinimap(ui) {
     if (!watching) for (const m of G.marksFor(team)) ring(X(m.x), Y(m.y), 3.2, 6, FLAG_COLOUR[m.kind], 0.95, 0.8);
     // you
     if (!watching) { const you = G.P(me); c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(you.x), Y(you.y), 3, MC.dot, 1); c.shadowBlur = 0; }
+    if (v.lens) {   // in 3D: the piece of the floor the screen shows, narrow in front, wide behind
+      const { W, H } = v.size, q = [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => v.toWorld(x, y)).map((p) => [X(p.x), Y(p.y)]);
+      q.forEach(([ax, ay], i) => { const [bx, by] = q[(i + 1) % 4], n = Math.min(90, Math.ceil(Math.hypot(bx - ax, by - ay) / (4 * k))); for (let j = 0; j < n; j++) { const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n; if (Math.hypot(x - o * k, y - o * k) < r * k) dot(x, y, 0.7, MC.ink, 0.8); } });
+      c.globalAlpha = 1; return;
+    }
     // the camera's view, a box of dots
     const a = v.toWorld(0, 0), b = v.toWorld(v.size.W, v.size.H);
     const x0 = Math.max(X(a.x), 0), y0 = Math.max(Y(a.y), 0), x1 = Math.min(X(b.x), mini.width), y1 = Math.min(Y(b.y), mini.height);
@@ -244,7 +250,7 @@ export function createMinimap(ui) {
       b.hidden = false;
       // on the track, a little ahead of the fleet
       const next = f.path?.[0] ?? (f.order?.x != null ? f.order : f);   // a new order gets its path on the next tick
-      const fs = ui.view.toScreen(f.x, f.y), ns = ui.view.toScreen(next.x, next.y);
+      const fs = ui.view.toScreen(f.x, f.y, 46), ns = ui.view.toScreen(next.x, next.y, 46);
       let dx = ns.x - fs.x, dy = ns.y - fs.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
       const ahead = Math.min(l, 52);
       let px = fs.x + dx * ahead, py = fs.y + dy * ahead;

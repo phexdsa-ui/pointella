@@ -15,6 +15,7 @@
 // Everything comes from the game clock and g.rand, so every copy agrees.
 
 import { sin, cos } from './system.js';
+import { t as txt } from '../../ui/text.js';
 
 // crystal and antimatter: the galaxy's rare resources, only in some systems (zones.js)
 export const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
@@ -39,6 +40,11 @@ export const ECO = Object.freeze({
   tpBase: 30, tpPerK: 10, tpFleet: 10,   // teleport: base + per 1,000 units + per fleet along
 });
 
+// The trading post at the Market (docs/lms/market.md): what you have for what you need, at a loss. Crystal and antimatter stay rare.
+// All numbers are choices.
+export const TRADE = Object.freeze({ kinds: Object.freeze(['ore', 'ice', 'gas', 'energy']), rate: 0.6, least: 10 });
+export const tradeFor = (n) => Math.floor(n * TRADE.rate + 1e-9);
+
 export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
   const D = (kind) => ECO.deposit[kind];
   const add = (kind, at) => {
@@ -48,13 +54,13 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
   };
   g.deposits = [];
   // ore: rich asteroids on the corridor side of both belt bands
-  sys.bands.forEach((band, b) => {
+  // (a belt of another shape says where: belt-shapes.js; as many, with the same dice, so every deposit keeps its number)
+  for (const b of [0, 1]) {
     for (let k = 0; k < 3; k++) {
       const a = (k + 0.5) * Math.PI * 2 / 3 + b * 0.7 + rand() * 0.5;
-      const d = band.d + (b === 0 ? 1 : -1) * 150 * sys.k;
-      add('ore', { belt: { b, a, d } });
+      add('ore', { belt: sys.ores ? { ...sys.ores[b * 3 + k] } : { b, a, d: sys.bands[b].d + (b === 0 ? 1 : -1) * 150 * sys.k } });
     }
-  });
+  }
   // ice: on every moon and on the ice planet; gas: in the ringed planet's ring
   sys.bodies.forEach((o, i) => {
     if (o.kind === 'moon') add('ice', { on: i, off: o.r + 90 * sys.k });
@@ -139,6 +145,13 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
       const b = g.banks[p.team], t = n * ECO.teamShare;
       p[kind] = Math.min(kind === 'energy' ? ECO.energyMax : Infinity, p[kind] + n - t);
       b[kind] = Math.min(kind === 'energy' ? ECO.teamEnergyMax : Infinity, b[kind] + t);
+    },
+    // the trading post: n of one kind for 60% of another, from your own bank into your own (the team's gets no share of it)
+    trade(p, from, to, n) {
+      if (from === to || !TRADE.kinds.includes(from) || !TRADE.kinds.includes(to) || !Number.isInteger(n) || n < TRADE.least) return { ok: false, why: txt('At least {n}', { n: TRADE.least }) };
+      if (p[from] < n) return { ok: false, why: txt('You don\'t have that much') };
+      const got = tradeFor(n); if (to === 'energy' && p.energy + got > ECO.energyMax) return { ok: false, why: txt('Your energy store is too full for that') };
+      p[from] -= n; p[to] += got; return { ok: true, got };
     },
     // a person takes a seat: a fresh bank of their own; the team's stays; what the seat's fleets carried is lost
     reset(p) { Object.assign(p, ECO.start); for (const f of p.fleets) Object.assign(f, { cargo: 0, cargoKind: null, dep: null }); },

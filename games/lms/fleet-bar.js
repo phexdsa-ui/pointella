@@ -276,7 +276,7 @@ export function createFleetBar(ui) {
     box.querySelector('.mid').textContent = String(f.idx + 1);
     // round the fleet, kept on the screen
     if (typesOpen && (f.state !== 'home' || f.battle)) toggleTypes(f);
-    keepOn(box, ui.view.toScreen(f.x, f.y), { all: (typesOpen ? OUTER_R : RING_R) + 34, right: 70 });   // clear of the fleets
+    keepOn(box, ui.view.toScreen(f.x, f.y, 46), { all: (typesOpen ? OUTER_R : RING_R) + 34, right: 70 });   // clear of the fleets
     // the halo: a dark disc with dots drifting round, like the floater's
     drawHalo(box.querySelector('.halo'), t, FLEET_HALO);
   }

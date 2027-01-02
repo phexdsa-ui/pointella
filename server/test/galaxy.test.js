@@ -8,7 +8,7 @@ import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { createReplica, cleanArgs, VERSION } from '../../games/lms/sync.js';
 import { jumpCost, systemRecord, wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { createLobby, EMPTY_S, CHILL_SIZE, CHILL_DROP_S } from '../lms/match.js';
-import { MAX_AWAKE } from '../lms/galaxy.js';
+import { MAX_AWAKE, createGalaxy } from '../lms/galaxy.js';
 import { createSeal } from '../lms/seal.js';
 
 const gal = buildGalaxy(1);
@@ -222,13 +222,14 @@ test('discovery: a team finds a system on its first visit, the whole team hears 
   const ann = phone(lobby, { name: 'Ann' });
   run(lobby, 0.5);
   const team = lobby.matches[0].g.P(ann.pid).team, home = gal.homes[team];
-  assert.deepEqual(ann.last('start').found, [home, gal.aeries[team], ...gal.halls[team], gal.owns[team]], 'a team starts knowing its home, its Aerie, its Wing hall places and its own-hall system');
+  const fairs = gal.fairs.flat();
+  assert.deepEqual(ann.last('start').found, [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...fairs], 'a team starts knowing its home, its Aerie, its Wing hall places, its own-hall system and the fairs');
   const far = gal.homes[(team + 2) % 4];
   ann.say({ t: 'cmd', name: 'jump', args: [far] });
   run(lobby, 0.5);
   const news = ann.last('found');
   assert.deepEqual([news.sys, news.team, news.by], [far, team, 'Ann'], 'Ann found it, for her team');
-  assert.deepEqual(lobby.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], far]);
+  assert.deepEqual(lobby.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...fairs, far]);
   assert.ok(!lobby.galaxy.foundOf((team + 1) % 4).includes(far), 'not for the other teams');
   ann.say({ t: 'cmd', name: 'jump', args: [home] });
   run(lobby, 0.5);
@@ -240,7 +241,7 @@ test('discovery: a team finds a system on its first visit, the whole team hears 
   const copy = seal.unseal(JSON.parse(JSON.stringify({ d: seal.seal(lobby.galaxy.copy(lobby.matches)) })).d);
   const fresh = createLobby({ seed: () => 5, ...seal });
   fresh.galaxy.take(copy);
-  assert.deepEqual(fresh.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], far], 'a new server takes what was found from a copy');
+  assert.deepEqual(fresh.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...fairs, far], 'a new server takes what was found from a copy');
   assert.equal(fresh.galaxy.found[team].get(far), 'Ann', 'and who found it');
 });
 
@@ -558,4 +559,28 @@ test('the start, repairing your ship: the server counts the steps, they are kept
   const q = lobby.matches.find((m) => m.sys === to).g.P(again.pid);
   assert.equal(q.fix, 6); assert.ok(xp < 60 && q.xp >= 60, 'ship level 2');
   again.catchUp(); same(again.g, lobby.matches.find((m) => m.sys === to).g);
+});
+
+test('points come back while you are away, and no phone gives itself coins', () => {
+  let t = 1e12;
+  const gx = createGalaxy({ seed: 1, now: () => t }), token = 'a'.repeat(32), g = createGame({ seed: 3, teamSize: CHILL_SIZE, mode: 'chill' });
+  g.seat(0, 'Ann'); g.grant(0, 'coins', 40); gx.person(token, 0);
+  gx.out(token, g.P(0), g.T, g);
+  t += 3 * 3600 * 1000;
+  const c = gx.carryIn(token);
+  assert.equal(c.pts.mp, 27); assert.equal(c.pts.ep, 27); assert.equal(c.pts.coins, 40);
+  assert.equal(gx.carryIn(token).pts.mp, 27, 'not twice for the same hours');
+  const other = createGalaxy({ seed: 1, now: () => t });
+  assert.ok(other.take(JSON.parse(JSON.stringify(gx.copy([])))));
+  t += 3600 * 1000;
+  assert.equal(other.carryIn(token).pts.mp, 28, 'a server that began from a copy knows since when');
+});
+
+test('online: badges for others to see reach every phone; coins only from the server', () => {
+  const lobby = createLobby({ galaxy: 1 }), a = phone(lobby), b = phone(lobby, { name: 'Bob' });
+  run(lobby, 1); const m = lobby.matches.find((x) => x.sys === a.sys), me = m.g.P(a.pid);
+  a.say({ t: 'cmd', name: 'grant', args: ['coins', 500] }); run(lobby, 0.5); assert.equal(me.pts.coins, 0);
+  assert.ok(m.g.grant(a.pid, 'coins', 25).ok); run(lobby, 0.5); a.catchUp(); assert.equal(a.g.P(a.pid).pts.coins, 25);
+  m.g.earn(a.pid, 'found'); a.say({ t: 'cmd', name: 'showBadges', args: [['pathfinder']] }); run(lobby, 3); a.catchUp(); b.catchUp();
+  assert.deepEqual(me.show, ['pathfinder']); assert.ok(!a.rep.wrong); if (b.sys === a.sys) assert.deepEqual(b.g.P(a.pid).show, ['pathfinder']);
 });

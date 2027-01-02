@@ -44,6 +44,7 @@ export function dangerOf(s) {
   if (s.aerie != null) return txt('calm: no monsters, no pirates · the Merc dock');
   if (s.hall != null) return txt('calm: no monsters, no pirates · Wing hall place {hall}', { hall: s.hall });
   if (s.own != null) return txt('calm: no monsters, no pirates · your Wing\'s own hall');
+  if (s.fair != null) return txt('calm: no monsters, no pirates, nobody fights or builds here');
   if (!p.pirates) out.push(txt('safe: no pirates'));
   if (p.monHp > 1) out.push(txt('monsters {monHp}x', { monHp: p.monHp }));
   if (p.monN > 1) out.push(txt('{monN}% more monsters', { monN: Math.round(p.monN * 100 - 100) }));
@@ -53,9 +54,10 @@ export function dangerOf(s) {
   return out.join(' · ');
 }
 
+// a system of a fair (fairs.js) is as calm as an Aerie: nobody fights, nothing attacks (choice: "neutral and calm")
 export function playOf(s) {
   if (!s) return null;
-  const z = s.aerie != null || s.hall != null || s.own != null ? AERIE_PLAY : ZONE_PLAY[s.zone] ?? ZONE_PLAY.outer, sp = s.special ? SPECIAL_PLAY[s.special] : null;
+  const z = s.aerie != null || s.hall != null || s.own != null || s.fair != null ? AERIE_PLAY : ZONE_PLAY[s.zone] ?? ZONE_PLAY.outer, sp = s.special ? SPECIAL_PLAY[s.special] : null;
   const play = { zone: s.zone, special: s.special ?? null, monHp: z.monHp, monDps: z.monDps, monN: z.monN, pirates: z.pirates, raidN: z.raidN, deposits: { ...z.deposits } };
   if (sp) {
     if (sp.monN) play.monN *= sp.monN;

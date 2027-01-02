@@ -3,7 +3,11 @@
 // fleet visual upgrades"; "treasures open in the wings main structure. motherships have to teleport there
 // to analyse them". Looks only: no numbers change, the team's colour stays the main colour.
 //
-//   RARITY[r]            { p (chance), s (seconds to analyse), col (brand colour key) }: common, rare, epic, legend
+//   RARITY[r]            { p (chance), s (seconds to analyse), col (brand colour key) }: common, rare, epic, legend, and junk
+//   RARITIES             those of the looks (without junk)
+//   JUNK[id]             { id, key, rarity: 'junk', name }: things worth nothing (Phex: "not everything is valueable"), the ones Ivan
+//                        sells in Relic dealer (games/relic/words.js GOODS, by the same key); id 'junk-' + key, picture: junk-art.js
+//   lootOf(id)           whatever a treasure held: a look or junk, or null
 //   LOOT[id]             { id, slot, part, rarity, theme, col, name }: every look a treasure can hold
 //                        slot: 'mothership' | 'flagship' | 'fleet' | 'wing' | 'gear'; theme: the monster that leans to it
 //                        gear: a piece your commander can wear (docs/gear.md), its id 'gear-' + the piece's own
@@ -11,8 +15,8 @@
 //   winOwn(col, who)     that fight won with who as the commander: -> the id when it is new, else null
 //   ownsGear(col, piece) is this piece (gear.js) yours (a `gift` is everyone's); gearFrom(piece) how to get it, in words
 //   rollLoot(rand, monster)   the look in a treasure of that monster (rand: g.rand in the rules, 0..1)
-//   newCollection()      { owned: { id: copies }, dust, worn: { mothership, flagship, fleet } }
-//   takeLoot(col, id)    into the collection: the first copy is a look, more copies are dust; -> { id, dust }
+//   newCollection()      { owned: { id: copies }, dust, junk: { key: how many }, worn: { mothership, flagship, fleet } }
+//   takeLoot(col, id)    into the collection: the first copy is a look, more copies are dust; junk piles up; -> { id, dust }
 //   buyLoot(col, id)     DUST_PRICE dust for a look you pick; -> { ok, why }
 //   wear(col, slot, id)  put one on (null takes it off); -> { ok, why }
 //   cleanCollection(c)   a collection from storage or the server, only what is allowed in it
@@ -22,13 +26,15 @@
 import { GEAR } from '../../src/chars/gear/gear.js';
 import { t as txt } from '../../ui/text.js';
 
+export const JUNK_SHARE = 0.35;      // so many treasures hold junk; taken from the common looks alone, the good ones stay as likely (choice)
 export const RARITY = Object.freeze({
-  common: Object.freeze({ p: 0.6, s: 10, col: 'ink-muted' }),
+  common: Object.freeze({ p: 0.6 - JUNK_SHARE, s: 10, col: 'ink-muted' }),
   rare: Object.freeze({ p: 0.28, s: 30, col: 'mood-sky' }),
   epic: Object.freeze({ p: 0.1, s: 60, col: 'mood-lilac' }),
   legend: Object.freeze({ p: 0.02, s: 180, col: 'mood-amber' }),
+  junk: Object.freeze({ p: JUNK_SHARE, s: 10, col: 'ink-muted' }),   // as long as a common look: the bar doesn't give it away
 });
-export const RARITIES = Object.freeze(Object.keys(RARITY));
+export const RARITIES = Object.freeze(Object.keys(RARITY).filter((r) => r !== 'junk'));
 export const SLOTS = Object.freeze(['mothership', 'flagship', 'fleet', 'wing', 'gear']);
 export const DUST_PRICE = 10;        // the plan: 10 dust buy one look you pick (choice)
 export const THEME_SHARE = 0.6;      // how often a treasure holds its monster's own kind of look (choice)
@@ -75,19 +81,29 @@ const L = [
 ];
 export const LOOT = Object.freeze(Object.fromEntries(L.map(([id, slot, part, rarity, theme, col, name]) => [id, Object.freeze({ id, slot, part, rarity, theme, col, name })])));
 export const LOOT_IDS = Object.freeze(Object.keys(LOOT));
+export const JUNK = Object.freeze(Object.fromEntries([
+  ['mug', txt('Chipped coffee mug')], ['duck', txt('Rubber duck')], ['hubcap', txt('Old hubcap')], ['toaster', txt('Broken toaster')], ['plunger', txt('Used plunger')],
+  ['bulb', txt('Dead light bulb')], ['remote', txt('Lost remote control')], ['gnome', txt('Garden gnome')], ['teapot', txt('Leaking teapot')], ['clock', txt('Stopped alarm clock')],
+  ['cactus', txt('Plastic cactus')], ['cone', txt('Traffic cone')], ['globe', txt('Airport snow globe')], ['trophy', txt('Bowling trophy')], ['flamingo', txt('Plastic garden flamingo')],
+  ['disco', txt('Disco ball with bald spots')], ['chicken', txt('Rubber chicken')], ['lava', txt('Lava lamp')], ['umbrella', txt('Broken umbrella')], ['meter', txt('Parking meter')],
+].map(([key, name]) => [`junk-${key}`, Object.freeze({ id: `junk-${key}`, key, rarity: 'junk', name })])));
+export const JUNK_IDS = Object.freeze(Object.keys(JUNK));
+export const lootOf = (id) => (Object.hasOwn(LOOT, id) ? LOOT[id] : Object.hasOwn(JUNK, id) ? JUNK[id] : null);
 export const OWN = Object.freeze(Object.fromEntries(Object.keys(GEAR).filter((k) => GEAR[k].only).map((k) => [`gear-${k}`, Object.freeze({ who: GEAR[k].only[0], piece: k })])));
 const WEAR = { mothership: ['halo', 'pattern', 'sparks'], flagship: ['crown'], fleet: ['trail', 'glow'] };
 
 export function rollLoot(rand, monster = '') {
   let u = rand(), rarity = 'common';
-  for (const r of RARITIES) { if (u < RARITY[r].p) { rarity = r; break; } u -= RARITY[r].p; }
+  for (const r of Object.keys(RARITY)) { if (u < RARITY[r].p) { rarity = r; break; } u -= RARITY[r].p; }
+  if (rarity === 'junk') return JUNK_IDS[Math.min(JUNK_IDS.length - 1, Math.floor(rand() * JUNK_IDS.length))];
   const all = LOOT_IDS.filter((id) => LOOT[id].rarity === rarity), own = all.filter((id) => LOOT[id].theme === monster);
   const pool = own.length && rand() < THEME_SHARE ? own : all;
   return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))];
 }
 
-export const newCollection = () => ({ owned: {}, dust: 0, worn: { mothership: [], flagship: null, fleet: [] } });
+export const newCollection = () => ({ owned: {}, dust: 0, junk: {}, worn: { mothership: [], flagship: null, fleet: [] } });
 export function takeLoot(col, id) {
+  if (Object.hasOwn(JUNK, id)) { const k = JUNK[id].key; col.junk[k] = (col.junk[k] ?? 0) + 1; return { id, dust: 0 }; }
   if (!LOOT[id]) return { id: null, dust: 0 };
   if (col.owned[id]) { col.owned[id]++; col.dust++; return { id, dust: 1 }; }
   col.owned[id] = 1; return { id, dust: 0 };
@@ -129,6 +145,7 @@ export function cleanCollection(c) {
   if (!c || typeof c !== 'object') return out;
   for (const [id, n] of Object.entries(c.owned ?? {})) if ((Object.hasOwn(LOOT, id) || Object.hasOwn(OWN, id)) && Number.isInteger(n) && n > 0) out.owned[id] = Math.min(n, 999);
   out.dust = Number.isInteger(c.dust) && c.dust > 0 ? Math.min(c.dust, 99999) : 0;
+  for (const [k, n] of Object.entries(c.junk ?? {})) if (Object.hasOwn(JUNK, `junk-${k}`) && Number.isInteger(n) && n > 0) out.junk[k] = Math.min(n, 9999);
   for (const slot of ['mothership', 'fleet']) for (const id of Array.isArray(c.worn?.[slot]) ? c.worn[slot] : []) wear(out, slot, id);
   if (c.worn?.flagship) wear(out, 'flagship', c.worn.flagship);
   return out;

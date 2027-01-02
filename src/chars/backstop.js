@@ -55,15 +55,18 @@ export function createStop(mesh, cloth, opts = {}) {
   const f = (x) => (x / unit).toFixed(6), head = 'attribute vec3 stopAt; attribute vec4 stopOut, stopIndex, stopWeight;\n', body = `#include <skinning_vertex>
     float sw = stopWeight.x + stopWeight.y + stopWeight.z + stopWeight.w; // less than 1 where the cloth begins to hang
     if (sw > 0.0) {
-      mat4 sm = getBoneMatrix(stopIndex.x) * stopWeight.x + getBoneMatrix(stopIndex.y) * stopWeight.y + getBoneMatrix(stopIndex.z) * stopWeight.z + getBoneMatrix(stopIndex.w) * stopWeight.w; sm = bindMatrixInverse * (sm / sw) * bindMatrix;
-      vec3 so = normalize(mat3(sm) * stopOut.xyz), sd = transformed - (sm * vec4(stopAt, 1.0)).xyz; float sh = dot(sd, so), sl = length(sd - so * sh);
+      vec4 rest = bindMatrix * vec4(stopAt, 1.0); mat4 sm = getBoneMatrix(stopIndex.x) * stopWeight.x + getBoneMatrix(stopIndex.y) * stopWeight.y + getBoneMatrix(stopIndex.z) * stopWeight.z + getBoneMatrix(stopIndex.w) * stopWeight.w; sm /= sw; // one point and one way go through the matrices, never matrix by matrix: there are a hundred thousand corners
+      vec3 so = normalize(mat3(bindMatrixInverse) * (mat3(sm) * (mat3(bindMatrix) * stopOut.xyz))), sd = transformed - (bindMatrixInverse * (sm * rest)).xyz; float sh = dot(sd, so), sl = length(sd - so * sh);
       transformed += so * sw * clamp(stopOut.w - sh, 0.0, ${f(S.most)}) * (1.0 - smoothstep(${f(S.near)}, ${f(S.away)}, sl)); }
     ${bars.length ? `float loose = stopTrunk;
-    if (loose > 0.0) { vec3 more = vec3(0.0); ${bars.map((x, k) => `more += outOfBar(transformed + more, ${x.e.map((j, i) => `(bindMatrixInverse * getBoneMatrix(${j.toFixed(1)}) * bindMatrix * vec4(${x.at[i].toArray().map((v) => v.toFixed(6)).join(', ')}, 1.0)).xyz`).join(', ')}, ${x.r.toFixed(6)}, ${x.r2.toFixed(6)}, stopStill[${k}]);`).join('\n      ')}
+    if (loose > 0.0) { vec3 more = vec3(0.0); ${bars.map((x, k) => `more += outOfBar(transformed + more, stopEnds[${k * 2}], stopEnds[${k * 2 + 1}], ${x.r.toFixed(6)}, ${x.r2.toFixed(6)}, stopStill[${k}]);`).join('\n      ')}
       float ml = length(more); if (ml > 0.0) transformed += more * min(1.0, ${f(S.over)} / ml) * loose; }` : ''}`;
-  const stop = { count, into(material) {
-    const pars = bars.length ? `attribute vec4 stopStill; attribute float stopTrunk;
-    vec3 outOfBar(vec3 p, vec3 a, vec3 b, float r, float r2, float still) { vec3 d = b - a; float u = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); vec3 o = p - a - d * u; float l = length(o); return l < 1e-6 ? vec3(0.0) : o / l * ${S.share.toFixed(2)} * max(0.0, mix(r, r2, u) - still - l); }\n` : '', was = material.onBeforeCompile, own = material.customProgramCacheKey; material.onBeforeCompile = function (s, r) { was?.call(this, s, r); s.vertexShader = head + pars + s.vertexShader.replace('#include <skinning_vertex>', body); }; material.customProgramCacheKey = function () { return `${own?.call(this) ?? ''}|stop${body}`; }; material.needsUpdate = true; return material;
+  // where the bars' ends are now: the same for every corner, so worked out here, once a drawing. The shader did it for each of Ivan's 250 000 corners of cloth, 64 looks and 16 products of matrices apiece
+  const ends = new Float32Array(Math.max(1, bars.length) * 6), M = new THREE.Matrix4(), p = new THREE.Vector3(), now = { get value() {
+    const L = cloth.skeleton.boneMatrices; bars.forEach((x, k) => x.e.forEach((j, i) => { p.copy(x.at[i]).applyMatrix4(cloth.bindMatrix).applyMatrix4(M.fromArray(L, j * 16)).applyMatrix4(cloth.bindMatrixInverse).toArray(ends, k * 6 + i * 3); })); return ends; } };
+  const stop = { count, ends: now, into(material) {
+    const pars = bars.length ? `attribute vec4 stopStill; attribute float stopTrunk; uniform vec3 stopEnds[${bars.length * 2}];
+    vec3 outOfBar(vec3 p, vec3 a, vec3 b, float r, float r2, float still) { vec3 d = b - a; float u = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); vec3 o = p - a - d * u; float l = length(o); return l < 1e-6 ? vec3(0.0) : o / l * ${S.share.toFixed(2)} * max(0.0, mix(r, r2, u) - still - l); }\n` : '', was = material.onBeforeCompile, own = material.customProgramCacheKey; material.onBeforeCompile = function (s, r) { was?.call(this, s, r); if (bars.length) s.uniforms.stopEnds = now; s.vertexShader = head + pars + s.vertexShader.replace('#include <skinning_vertex>', body); }; material.customProgramCacheKey = function () { return `${own?.call(this) ?? ''}|stop${body}`; }; material.needsUpdate = true; return material;
   }, shadow(material) { stop.into(material); return stop.into(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: material.side })); } };
   cloth.userData.stop = stop; return stop;
 }
