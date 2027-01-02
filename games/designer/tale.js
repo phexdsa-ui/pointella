@@ -13,7 +13,7 @@ import { dotIcon } from '../../ui/icons.js';
 import { moodFace } from '../../ui/mood-face.js';
 import { disc, tile } from '../../ui/workshop.js';
 import { lit } from '../../ui/viewer.js';
-import { CANT_COPY, copyText } from '../../ui/desk.js';
+import { CANT_COPY, copyText, recall } from '../../ui/desk.js';
 
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const grow = (a) => { a.style.height = 'auto'; a.style.height = `${a.scrollHeight}px`; }, clean = (x) => x.replace(/[<>\n]/g, ' '), some = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -73,10 +73,14 @@ export function createTale({ box, who, file, save, remember, locked, tip, told }
   }
   function add(n) { if (chapter().lines.length >= LIMITS.lines) return tip(`A chapter has at most ${LIMITS.lines} lines`, true); put(lines((A) => { A.splice(n + 1, 0, { text: '' }); return A; }), null); part(n + 1)?.focus(); }
   const drop = (n) => { put(lines((A) => A.filter((_, k) => k !== n)), null); tip('The line is out. Undo brings it back'); };
+  function inScene() { // the scene that stands in the scene editor on this device (docs/story-scene.md, "Chapters in a scene")
+    const f = recall('pointella.scene-editor'), s = f?.shows, n = (Array.isArray(f?.scene?.lines) ? f.scene.lines : []).filter((l) => l?.from?.who === who() && l.from.chapter === at).length, shows = s?.who === who() && s.chapter === at;
+    return shows || n ? [el('p', 'scene', `The scene "${f.title}" ${shows ? 'shows this chapter' : `has ${n === 1 ? 'a line' : `${n} lines`} of it`}`)] : [];
+  }
   function drawChapter() {
     const C = chapter(), next = el('button', 'next', 'Write the next line'); next.type = 'button'; next.onclick = () => add(C.lines.length - 1);
     const call = labelled('Future says before it', field({ value: C.call, word: 'Future says before it', most: LIMITS.text, hint: 'What she noticed, never the story itself', set: (v) => { chapter().call = v; } }), ear('future', () => chapter().call.trim(), () => call));
-    return [labelled('Title', field({ value: C.title, word: 'Title', most: LIMITS.title, hint: 'A short name', set: (v) => { chapter().title = v; box.querySelector(`[data-go="${at}"] span`).textContent = v || 'No title'; } })), call, ...C.lines.map(drawLine), ...(locked() ? [] : [next])];
+    return [labelled('Title', field({ value: C.title, word: 'Title', most: LIMITS.title, hint: 'A short name', set: (v) => { chapter().title = v; box.querySelector(`[data-go="${at}"] span`).textContent = v || 'No title'; } })), call, ...C.lines.map(drawLine), ...(locked() ? [] : [next]), ...inScene()];
   }
   function drawWay() { // who they are, the chapters, one more
     const way = el('div', 'tiles way'), key = (big, small, go, data) => { const b = el('button', 'tile'); b.type = 'button'; b.append(el('b', '', big), el('span', '', small)); b.onclick = go; Object.assign(b.dataset, data); way.append(b); return b; };
