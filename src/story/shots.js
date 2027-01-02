@@ -156,7 +156,7 @@ export const FILMS = {
   opening: { shots: SHOTS, needs: ['intro', 'armada'], title: 'Last Man Standing', about: 'How it begins: the whales, the fleets, and the night the pirates came.', mb: 62 },
   pirates: { shots: PIRATES, needs: ['intro'], title: 'Nothing personal', about: 'The pirates come aboard.', mb: 41 },
   battle: { shots: BATTLE, needs: ['armada'], title: 'Fleet against fleet', about: 'Your first fight against other players.', mb: 4 },
-  newyear: { shots: NEWYEAR, needs: ['party'], beat: NY_BEAT, title: 'Happy New Year', about: 'The crew lands on the fun planet, minutes before midnight. Then it is your turn to dance.', mb: 152, lightMb: 57 },
+  newyear: { shots: NEWYEAR, needs: ['party'], beat: NY_BEAT, title: 'Happy New Year', about: 'The crew lands on the fun planet, minutes before midnight. Then it is your turn to dance.', mb: 152, lightMb: 46 },
   concert: { shots: CONCERT, needs: ['concert'], beat: CONCERT_BEAT, title: 'The New Year\'s concert', about: 'A golden hall on a river of stars, a waltz and a march. Ivan has one note to play.', mb: 134, lightMb: 83 },
 };
 

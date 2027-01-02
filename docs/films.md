@@ -11,6 +11,9 @@ downloads the first time. One tap and it plays, no second question. At its end, 
 - **Dance as Ivan** goes straight to the end of the New Year film, where the player dances ([new-year-film.md](new-year-film.md#your-turn)). There Ivan is in your hands at once: the stick,
   four dances, the beat. It loads the same files as the film, but gets only that scene ready.
 - **Lighter characters** is one switch for all of them. It is on at first on a touch screen, off with a mouse, and kept.
+- **Too much for the device**: Max detail of the New Year film is about 1.7 GB on the graphics card, and a phone's browser throws the page away in the middle and loads it
+  again. It began by itself again, for ever (Phex, 2027-01-02: "it loaded. shortly showed the start buttons. and loaded again. in an infinite loop"). Now `src/story/heavy.js` remembers that Max detail was tried until the page
+  is left the usual way; a page that comes back without that waits for a tap, offers the lighter characters first and says why, and the shelf turns its switch to them. A start without a tap (`play=1`) counts once.
 - **Max detail** is the same switch in the film itself, on the card while it loads and beside the keys a tap shows (Phex, 2027-01-02, on the iPad, whose start page skips the shelf: "i miss at the films
   the high res button"). It says what it downloads. The film loads again and goes on from the same second. Only the films that have two sets of characters have it: New Year, the dance, the concert.
 - A film plays in a frame of `games/film.html?in=films` (its parameters are written at the top of its script). The shelf shows what `games/films.json` says.
