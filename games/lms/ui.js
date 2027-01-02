@@ -72,10 +72,12 @@ import { createAerieView } from './aerie-view.js';
 import { createBrawlDoor } from './brawl-door.js';
 import { createFairView } from './fair-view.js';
 import { createStandHost } from './stand-host.js';
+import { createMarketHost } from './market-host.js';
 import { createGameDoor } from './fair-doors.js';
 import { createRaceHost } from './race-host.js';
 import { createArenaHost } from './arena-host.js';
-import { FAIRS } from './fairs.js';
+import { ferryOf } from './travel.js';
+import { FAIRS, MARKET } from './fairs.js';
 import { createStoryDoor } from './story-door.js';
 import { createSimDoor } from './sim-door.js';
 import { createInsideDoor } from './inside-door.js';
@@ -520,8 +522,8 @@ const hangarView = createHangarView({ before: $('hud'), team: () => teamColor(g?
   commander: { get: () => commander, set: commanderSet, picture: commanderPicture, crest: () => commander.crest } });
 // the Depot (depot.js, docs/lms/depot.md): everything you own on one page, from your own window
 const depot = createDepot({ before: $('hud'),
-  state: () => { const p = g?.mode === 'chill' ? g.P(ME) : null; return { bank: p, treasures: p?.found ?? (p ? {} : null), looks, crest: !!commander.crest, color: teamColor(g?.P(ME)?.team ?? 1), fleet: myFleet() }; },
-  go: (kind) => ({ looks: () => hangarView.open(looks), gear: () => hangarView.open(looks, 'commander'),
+  state: () => { const p = g?.mode === 'chill' ? g.P(ME) : null; return { bank: p, treasures: p?.found ?? (p ? {} : null), looks, crest: !!commander.crest, color: teamColor(g?.P(ME)?.team ?? 1), fleet: myFleet(), coins: p?.pts?.coins ?? null }; },
+  go: (kind) => ({ ...(g?.mode === 'chill' && galaxy?.fairs && { resources: toMarket, junk: toMarket }), looks: () => hangarView.open(looks), gear: () => hangarView.open(looks, 'commander'),
     // a hall to open them at: only online; without one the Wing page, where you join or build
     treasures: online() && !$('meWing').hidden ? () => { const m = wingView.state?.mine; if (m?.hall) hallOpen(m); else wingToggle(true); } : null })[kind] ?? null });
 // the voices over the map, the crew's here and at the repairs: one player, so that nobody talks over another
@@ -622,12 +624,15 @@ const fairAbout = (s) => (s.spot === 0 ? FAIRS[s.fair].about : FAIRS[s.fair].nam
 const raceHost = createRaceHost({ net: () => (net?.gal ? net : null), gal: () => galaxy, g: () => g, mapOpen: () => !!galView?.isOpen, ferryTo: (s) => ferryTo(s) });   // the race for everybody
 const arenaHost = createArenaHost({ net: () => (net?.gal ? net : null), g: () => g, me: brawlMe });   // Brawl for two
 const standHost = createStandHost({ net: () => (net?.gal ? net : null), g: () => g });   // Rift Breach to watch
-const gameDoors = { brawl: brawlDoor, arena: arenaHost.door, race: raceHost.door, ...Object.fromEntries(['relic', 'dice'].map((id) => [id, createGameDoor(id)])) }, playing = () => Object.values(gameDoors).some((d) => d.isOpen);
-const fairView = createFairView({ before: $('hud'), onPlay: (id) => gameDoors[id].open(), onFerry: (k) => ferry(k), home: () => txt('The Aerie'), race: raceHost, arena: arenaHost, stand: standHost });
+const marketHost = createMarketHost({ net: () => (net?.gal ? net : null), g: () => g, me: () => g.P(ME), trade: (a, b, n) => g.trade(ME, a, b, n), junk: () => looks.junk });   // Ivan and the trading post
+const gameDoors = { brawl: brawlDoor, arena: arenaHost.door, race: raceHost.door, relic: marketHost.door, ...Object.fromEntries(['dice'].map((id) => [id, createGameDoor(id)])) }, playing = () => Object.values(gameDoors).some((d) => d.isOpen);
+const fairView = createFairView({ before: $('hud'), onPlay: (id) => gameDoors[id].open(), onFerry: (k) => ferry(k), home: () => txt('The Aerie'), race: raceHost, arena: arenaHost, stand: standHost, market: marketHost });
 function ferry(k) { ferryTo(k === null ? galaxy?.aeries[g.P(ME).team] : galaxy?.fairs[k][0]); }
 function ferryTo(s) { const board = fairView.isOpen ? fairView : aerieView; if (s == null) return;
   if (net?.gal) { const r = g.jump(ME, s); if (!r.ok) { board.say(inLang(r.why)); return; } }
   fairView.close(); aerieView.close(); if (net?.gal) hint(txt('The ferry leaves…'), 3000); else galVisit(galaxy.systems[s]); }
+// from the Depot to the Market: its board when you are there, the ferry from an Aerie or another fair, else the way there in words
+function toMarket() { const hub = galaxy.fairs[MARKET][0]; if (g.fair === MARKET) fairOpen(); else if (ferryOf(galaxy, g.sysId, hub)) ferryTo(hub); else hint(txt('The Market: a free ferry goes there from your Aerie'), 5000); }
 const fairOpen = () => { if (g.fair == null) return; if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); fairView.open(g.fair); fairView.place(FULL()); };
 const aerieView = createAerieView({ before: $('hud'), onFerry: (k) => ferry(k), onSim: () => simDoor.open(), send: (m) => conn?.board?.(m),
   hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? txt('[{tag}] · place {hall}', { tag: longTag(wingView.state.mine.team, wingView.state.mine.tag), hall: galaxy.systems[s].hall }) : txt('[{tag}] · your hall', { tag: longTag(wingView.state.mine.team, wingView.state.mine.tag) }); },
@@ -660,7 +665,7 @@ function looksGot(m) {
   if (!m.looks) return;
   looks = cleanCollection(m.looks); looksSaved();
   if (hangarView.isOpen) hangarView.open(looks);
-  depot.refresh();
+  depot.refresh(); marketHost.fill();
   hallView.setOwned?.(wingLooks(looks));
 }
 // your treasures by monster: in a chill game your own; the ?hall preview gets three to try (choice)
@@ -849,7 +854,7 @@ function loop(now) {
   }
   if (now > shipAt) { shipAt = now + 500; shipShow(); }
   chat.read();   // before view.frame, which empties the events
-  arenaHost.tick(dt); standHost.tick(); raceHost.tick(dt); view.race = raceHost.live; if (galView?.isOpen) galView.setRace(raceHost.live);
+  arenaHost.tick(dt); standHost.tick(); marketHost.tick(dt); raceHost.tick(dt); view.race = raceHost.live; if (galView?.isOpen) galView.setRace(raceHost.live);
   music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
   repair.frame(now);   // the start, repairing your ship (repair-view.js)
   opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
@@ -1067,7 +1072,7 @@ function openNet() {
     onLooks: (m) => looksGot(m), onTales: (m) => crew.take(m), onOther: () => crew.forget(),
     onEvents: (m) => aerieView.take(m),
     onAnalysed(m) { const done = analysed; analysed = null; done?.(m.id ?? { why: m.why }); },
-    onRace: (m) => raceHost.take(m), onArena: (m) => arenaHost.take(m), onStand: (m) => standHost.take(m),
+    onRace: (m) => raceHost.take(m), onArena: (m) => arenaHost.take(m), onStand: (m) => standHost.take(m), onMarket: (m) => marketHost.take(m),
     onHall(n) { if (view) view.hall = hallSite(n.hall); galView?.setHalls(n.halls); },
     onWatch: (w) => watchGot(w),
     onFound(m) {
@@ -1574,7 +1579,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { profile, pointsView, raceHost, arenaHost, standHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { profile, pointsView, raceHost, arenaHost, standHost, marketHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

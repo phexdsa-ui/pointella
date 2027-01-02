@@ -28,6 +28,7 @@ export const FAIRS = Object.freeze([
     games: [{ id: 'dice', name: txt('Dice table'), icon: 'die' }],
     places: [{ star: 'blue' }, { name: txt('The Big Die'), star: 'yellow', thing: 'die' }, { name: txt('Disco Ball'), star: 'twin', thing: 'disco' }, { name: txt('The Doughnut'), star: 'red', thing: 'doughnut' }] },
 ].map((f) => Object.freeze(f)));
+export const MARKET = FAIRS.findIndex((f) => f.id === 'market');
 // what stands in the systems that are still free for more
 export const TOYS = Object.freeze(['balloon', 'lolly', 'cone', 'carousel']);
 
