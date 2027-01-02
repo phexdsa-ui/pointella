@@ -19,6 +19,9 @@ services:
       paths:
         - server/**
         - games/lms/**
+        - games/race/**
+        - games/brawl/**
+        - games/relic/**
         - games/lms.html
         - ui/**
         - src/**
@@ -54,6 +57,9 @@ services:
       paths:
         - server/**
         - games/lms/**
+        - games/race/**
+        - games/brawl/**
+        - games/relic/**
         - games/lms.html
         - ui/**
         - src/**

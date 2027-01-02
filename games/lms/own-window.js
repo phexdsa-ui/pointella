@@ -3,10 +3,10 @@
 //
 //   const w = createOwnWindow({ box, veil, onClose, tell, inner })
 //     onClose(keep)   it shuts; keep: keep the name typed
-//     tell()          what it says now: { ship: { level, xp, next, k }, treasures (null: no such thing here), wing, online, asks, unread, tester, inside, tale (who of the crew wants to talk to you) }
+//     tell()          what it says now: { ship: { level, xp, next, k }, treasures (null: no such thing here), wing, online, asks, unread, tester, inside, tale (who of the crew wants to talk to you), power (your power, null: none here) }
 //     inner()         shuts what lies over the tabs (picture-fit.js); true: something did. A tab, Escape and closing ask it first
 //   w.open(tab) / w.close(keep) / w.isOpen / w.tab / w.show(tab) / w.refresh()
-import { t as txt } from '../../ui/text.js';
+import { num, t as txt } from '../../ui/text.js';
 export const OWN_TABS = Object.freeze(['you', 'ship', 'outfit', 'friends', 'settings']);
 export function createOwnWindow({ box, veil, onClose = () => {}, tell, inner = () => false }) {
   const $ = (q) => box.querySelector(q), tabs = [...box.querySelectorAll('.pt-tab')], panes = [...box.querySelectorAll('.mw-pane')];
@@ -22,6 +22,7 @@ export function createOwnWindow({ box, veil, onClose = () => {}, tell, inner = (
     const s = tell(), { ship: n } = s, points = n.next == null ? txt('The highest level') : txt('{xp} of {next} points to level {level}', { xp: Math.floor(n.xp), next: n.next, level: n.level + 1 });
     put('#meShip b', txt('Ship level {level}', { level: n.level })); put('#meShip small', points); put('.mw-ship b', txt('Ship level {level}', { level: n.level }));
     put('.mw-ship small', txt('{points}. You earn them in Chill', { points })); $('.mw-bar i').style.width = `${Math.round((n.next == null ? 1 : n.k) * 100)}%`;
+    $('#meProfile').hidden = s.power == null; put('#meProfile small', txt('Level {level} · Power {power}', { level: n.level, power: num(s.power ?? 0) }));
     $('#meInside').hidden = !s.inside; $('#meWings').hidden = !s.wing; put('#meLoot small', s.treasures == null ? txt('Your looks, gear and junk') : txt('Treasures: {n}. Also your bank, looks, gear and junk', { n: s.treasures }));
     put('#meCrew small', s.tale ? txt('{name} wants to talk to you', { name: s.tale }) : txt('Who they are, and what they told you'));
     for (const id of ['meFriends', 'meMail', 'mePlayer', 'meBlocked']) $(`#${id}`).hidden = !s.online; $('.mw-off').hidden = s.online;

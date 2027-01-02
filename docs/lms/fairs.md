@@ -77,7 +77,7 @@ With no server (Chill offline) the same race of the clock runs on the phone. Mes
 
 ## The Arena online
 
-Brawl against people ([brawl.md](../brawl.md#online) has the fight itself). Step 5 of the plan, built before the market, which waits for Dot Coins. Choices:
+Brawl against people ([brawl.md](../brawl.md#online) has the fight itself). Step 5 of the plan. Choices:
 
 - **The Arena's board** (`games/lms/arena-host.js`): Fight somebody (and who waits), Watch with up to four running fights, a key each with names and rounds, the
   week's most wins, and Brawl against the computer as before. With no server only the last one.
@@ -105,8 +105,7 @@ ticks as they become old enough, and plays them as a player's phone does. Nothin
 
 ## Later
 
-In the plan's order: the market
-(needs Dot Coins, [roadmap.md](roadmap.md)), a tournament at the Arena.
+A tournament at the Arena. The Market has its own page: [market.md](market.md).
 
 Tests: `tests/test-lms-fairs.html` (touches, a real galaxy on a made-up socket), `server/test/fairs.test.js` (where they lie, the ferry, the
 takeover of an older galaxy), `tests/test-lms-race.html` and

@@ -32,7 +32,7 @@
 // a while (✧ mod), or a charge of a one-use skill (⬢ fortify, ×2 double).
 // Motherships start at random spots, never in a no-teleport ring.
 
-import { thingOf } from './fairs.js';
+import { thingOf, MARKET } from './fairs.js';
 import { buildSystem, STEP_S } from './system.js';
 import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
@@ -41,6 +41,7 @@ import { createRepair, broken, fleetsNow } from './repair.js';
 import { installJump } from './travel.js';
 import { playOf } from './zones.js';
 import { XP, XP_MAX, xpOf, levelAt } from './levels.js';
+import { freshPoints, passPoints, deedsOf, addDeed, installPoints } from './points.js';
 import { gateOf, WARDEN } from './walls.js';
 import { ruinsOf } from './ancients.js';
 import { createWar, prizeBoost } from './war.js';
@@ -98,7 +99,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 46;   // 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 47;   // 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -282,7 +283,7 @@ export function createGame(opts = {}) {
   g.capOf = (type) => RULES.cap * g.size[type];
   g.worth = (f) => f.ships / g.size[f.type];
   let nextId = 1;
-  const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); if (chill) for (const [pid, n] of xpOf(e)) gain(pid, n); };
+  const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); if (chill) { for (const [pid, n] of xpOf(e)) gain(pid, n); for (const [pid, id, n] of deedsOf(e)) { const p = g.players[pid]; if (p && !p.away && !p.merc) addDeed(p, id, n); } } };
   // your ship's level (levels.js): points for what you do in Chill, kept with your seat
   function gain(pid, n) {
     const p = g.players[pid]; if (!p || p.away || p.merc || !(n > 0)) return;
@@ -405,7 +406,7 @@ export function createGame(opts = {}) {
   g.rift = rm ? createRift(g, rm, { ev, TYPES, RULES, dockAll: (p) => dockAll(p) }) : null;
   function addPlayer(p, i, at) {
     const pl = {
-      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0, fix: null,
+      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0, fix: null, ...(chill && { pts: freshPoints(), deeds: {}, show: [] }),
       x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
@@ -534,7 +535,7 @@ export function createGame(opts = {}) {
     if (!chill || !p) return no(txt('not a chill seat'));
     p.away = false; p.merc = null; p.together = false; p.leader = false; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
-    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.pts = { ...(carry?.pts ?? freshPoints()) }; p.deeds = { ...carry?.deeds }; p.show = [...(carry?.show ?? [])]; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
     g.eco?.reset(p);   // a fresh bank
     p.comeback = [];
@@ -569,7 +570,7 @@ export function createGame(opts = {}) {
   // the server, when a person found a system for their team (not a phone's command): points for their level
   g.earn = (pid, what) => {
     if (!chill || !P(pid) || what !== 'found') return no('?');
-    gain(pid, XP.found); return yes({});
+    gain(pid, XP.found); addDeed(P(pid), 'pathfinder', 1); return yes({});
   };
   g.unseat = (pid) => {
     const p = P(pid);
@@ -806,6 +807,11 @@ export function createGame(opts = {}) {
   g.repair = (pid, sid) => (g.bld ? g.bld.repair(pid, sid) : no(txt('only in a chill world')));
   g.takeDown = (pid, sid) => (g.bld ? g.bld.takeDown(pid, sid) : no(txt('only in a chill world')));
   g.upgrade = (pid, sid) => (g.bld ? g.bld.upgrade(pid, sid) : no(txt('only in a chill world')));   // structure levels (levels.md)
+  // the trading post (docs/lms/market.md): only while your mothership is at the Market
+  g.trade = (pid, from, to, n) => {
+    const p = P(pid); if (!p || p.away || !g.eco) return no(txt('only in a chill world'));
+    return g.fair === MARKET ? g.eco.trade(p, from, to, n) : no(txt('The trading post is at the Market'));
+  };
   g.defend = (pid, sid) => {
     const p = P(pid), s = (g.structs ?? []).find((q) => q.id === sid);
     if (!p || !s || s.team !== p.team) return no(txt('not your team\'s'));
@@ -1491,6 +1497,7 @@ export function createGame(opts = {}) {
       if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);
       if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
       if (p.away) continue;   // an empty seat waits, as it is
+      if (p.pts && !p.merc) passPoints(p.pts, dt);
       if (!p.defeated && g.T >= p.nextShips) { p.reserve += RULES.replenishN; p.nextShips += RULES.replenishS; ev({ type: 'ships', pid: p.id, x: p.x, y: p.y, team: p.team, n: RULES.replenishN }); }
       // docked fleets fill up from the reserve
       for (const f of p.fleets) {
@@ -1566,7 +1573,7 @@ export function createGame(opts = {}) {
   const copyFleet = (f) => ({ ...f, did: [...(f.did ?? [0, 0, 0])], order: f.order && { ...f.order, ...(f.order.then && { then: { ...f.order.then } }) }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
   g.save = () => ({
     T: g.T, over: g.over, phase: g.phase, nextId, rand: rand.save(), helps: g.helps.map((h) => ({ ...h })),
-    players: g.players.map(({ fleets, double, tpTo, comeback, did, ...p }) => ({ ...p, ...(did && { did: [...did] }), ...(comeback && { comeback: comeback.map((c) => [...c]) }), tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
+    players: g.players.map(({ fleets, double, tpTo, comeback, did, ...p }) => ({ ...p, ...(p.pts && { pts: { ...p.pts }, deeds: { ...p.deeds }, show: [...p.show] }), ...(did && { did: [...did] }), ...(comeback && { comeback: comeback.map((c) => [...c]) }), tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
     fleets: g.fleets.map(copyFleet),
     battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
     bonuses: g.bonuses.map((b) => ({ ...b })),
@@ -1587,7 +1594,7 @@ export function createGame(opts = {}) {
     g.helps = s.helps.map((h) => ({ ...h }));
     while (g.players.length < s.players.length) addPlayer({ team: s.players[g.players.length].team }, g.players.length, { x: 0, y: 0 });   // a chill world that grew
     nextId = s.nextId;   // the ids those fleets took come from the save below
-    s.players.forEach((p, i) => Object.assign(g.players[i], p, { did: p.did ? [...p.did] : undefined, tpTo: p.tpTo ? { ...p.tpTo, fids: [...p.tpTo.fids] } : null, double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
+    s.players.forEach((p, i) => Object.assign(g.players[i], p, { ...(p.pts && { pts: { ...p.pts }, deeds: { ...p.deeds }, show: [...p.show] }), did: p.did ? [...p.did] : undefined, tpTo: p.tpTo ? { ...p.tpTo, fids: [...p.tpTo.fids] } : null, double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
     s.fleets.forEach((f, i) => Object.assign(g.fleets[i], copyFleet(f)));
     g.battles = s.battles.map((b) => ({ ...b, lastStand: new Set(b.lastStand) }));
     g.bonuses = s.bonuses.map((b) => ({ ...b }));
@@ -1609,6 +1616,7 @@ export function createGame(opts = {}) {
   };
 
   // the galaxy (opts.galaxy = { gal, here, explore }, travel.js): this chill game is one of its systems, g.jump leaves it
+  if (chill) installPoints(g);
   if (chill && opts.galaxy) installJump(g, opts.galaxy.gal, opts.galaxy.here, !!opts.galaxy.explore);
   g.guard = chill && galSys ? createGuard(g, { system: galSys, R, ev }) : null;   // where a safe system has patrols
   // mercs: the brain gets the rules' own commands, before the server or a phone wraps them (sync.js)

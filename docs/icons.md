@@ -204,6 +204,10 @@ On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (
 | `mine` | Mine | team, ink | the Mine tab |  |
 | `team` | Team | dot, team | the Team tab |  |
 | `wing` | Wing | sky, ink | your Wing: the Wing page, the Wing tab |  |
+| `mp` | Mission points | rose, ink, amber | for missions ([lms/profile.md](lms/profile.md)) |  |
+| `ep` | Exploration points | peri, ink, sky | for discovering and scanning |  |
+| `tp` | Team points | mint, ink | out of events |  |
+| `power` | Power | coral, amber, ink | how strong you are, one number |  |
 | `hall` | Hall | steel, amber, sky | your Wing's hall: the hall key, the editor |  |
 | `undo` | Undo | soft, dot | ↶ the step before (hall editor) | ↶ glyph |
 | `roll` | Roll | steel, ink | ↻ a new one by chance (hall editor) | ↻ glyph |

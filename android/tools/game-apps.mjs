@@ -26,6 +26,8 @@ import { FLEETS } from '../../games/lms/fleets.js';
 import { SHIPS } from '../../src/ships/ships.js';
 import { TALK_LINES } from '../../src/chars/talk.js';
 import { FIRST, DEALER, PEOPLE, relicLines } from '../../games/relic/words.js';
+import { crewLines, TELLERS } from '../../src/story/crew-stories.js';
+import { callLines } from '../../src/story/future-calls.js';
 import { hasVoice, lineKey } from '../../src/chars/voice.js';
 import { filmFiles } from '../../src/story/film-needs.js';
 
@@ -89,9 +91,9 @@ export const GAME_APPS = {
   },
   character: {
     name: 'Character Designer', page: 'games/designer.html', release: 'character-designer', apk: 'pointella-character-designer.apk', tool: true,
-    about: 'Put gear on a character, drag it into place, and let every move show where something goes through the body.', first: 'A character downloads once, when you open it, then it works offline.',
-    files: ['src/chars/gear/models/*.glb', 'src/chars/gear/portraits/*.jpg', 'src/chars/moves/*.bin', ...dressed.flatMap((id) => [...person(id), ...clothes(id), `src/chars/cast/models/${id}/paint.png`])],
-    bundles: [PEOPLE_EACH, { id: 'clothes', title: 'the clothes', each: true, files: ['src/chars/cast/models/*/coat/*.glb', 'src/chars/cast/models/*/gown/*.glb'] }, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/*.bin'] }],
+    about: 'Put gear on a character, drag it into place, let every move show where something goes through the body, and write their story.', first: 'A character downloads once, when you open it, then it works offline.',
+    files: ['src/chars/gear/models/*.glb', 'src/chars/gear/portraits/*.jpg', 'src/chars/moves/*.bin', ...TELLERS.flatMap((id) => voiced(id, crewLines(id))), ...voiced('future', callLines('future')), ...dressed.flatMap((id) => [...person(id), ...clothes(id), `src/chars/cast/models/${id}/paint.png`])],
+    bundles: [PEOPLE_EACH, { id: 'clothes', title: 'the clothes', each: true, files: ['src/chars/cast/models/*/coat/*.glb', 'src/chars/cast/models/*/gown/*.glb'] }, { id: 'gear', title: '', files: ['src/chars/gear/models/*.glb', 'src/chars/moves/*.bin'] }], stay: ['src/chars/voices/*/*.ogg'],
   },
   galaxy: { // with the System designer, which its key Inside opens
     name: 'Galaxy Designer', page: 'games/galaxy-designer.html', pages: ['games/system-designer.html'], release: 'galaxy-designer', apk: 'pointella-galaxy-designer.apk', tool: true,

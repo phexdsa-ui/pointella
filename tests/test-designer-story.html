@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: the designer's Story test</title>
+<!--
+  Story in the Character designer (games/designer/tale.js, docs/designer.md) and what a story is (src/story/tale.js): the game's stories read and
+  kept as they are; with simulated touches a line is written, heard, given a mood, moved and taken out, a chapter added, Undo; an AI's answer pasted,
+  kept or not; saved and opened again; Jade, who has only his story here; Delinda, who has none yet; the same in the studio. How a story goes into the game: tests/tools-test.mjs.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 720px; border: 1px solid #345; transform-origin: top right; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Character designer"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { CREW_STORIES, TELLERS } from '../src/story/crew-stories.js';
+import { CREW_CORES } from '../src/story/crew-cores.js';
+import { FUTURE_CALLS } from '../src/story/future-calls.js';
+import { LINE_MOODS } from '../src/chars/voices/moods.js';
+import { briefTale, checkTale, madeTale, markNew, notThis, readAnswer, sameTale, taleOf, tidyTale, toDo, withTale } from '../src/story/tale.js';
+import { characterFile, readCharacter } from '../src/chars/gear/character-file.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), J = JSON.stringify, same = (a, b) => J(a) === J(b);
+for (const k of Object.keys(localStorage)) if (/^pointella(\.studio|\.designer|-outfits)/.test(k)) localStorage.removeItem(k);
+const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__designer, d = () => frame.contentDocument, $ = (id) => d().getElementById(id), one = (q) => d().querySelector(`#tale ${q}`);
+const open = async (query, ready = () => s()?.ready) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/designer.html?px=0.5&${query}`; await until(() => ready() || s()?.error, 120000); await wait(300); return !!ready(); };
+const write = async (a, text) => { a.focus(); a.value = text; a.dispatchEvent(new (W().Event)('input', { bubbles: true })); await wait(60); }, press = async (a, key) => { a.dispatchEvent(new (W().KeyboardEvent)('keydown', { key, bubbles: true, cancelable: true })); await wait(80); };
+const rows = () => [...d().querySelectorAll('#tale .line')], area = (n) => one(`[data-line="${n}"] textarea`), filed = (who) => JSON.parse(localStorage.getItem('pointella.designer-files') ?? '{}')[who]?.tale, tale = () => s().tale.tale;
+
+try {
+  section('what a story is');
+  check('the game\'s stories come as they are, with their moods and Future\'s words', TELLERS.every((id) => { const x = madeTale(id); return x.chapters.every((c, i) => c.title === CREW_STORIES[id][i].title && same(c.lines.map((l) => l.text), CREW_STORIES[id][i].lines) && c.lines.every((l) => l.mood === LINE_MOODS[l.text]) && c.call === FUTURE_CALLS[id].calls[i]) && same(x.again, [...FUTURE_CALLS[id].again]); }));
+  check('everyone who tells has a core, all four lines of it', TELLERS.every((id) => ['who', 'values', 'brings', 'never'].every((k) => CREW_CORES[id]?.[k])));
+  check('nothing is wrong with them, nothing left to do', TELLERS.every((id) => !checkTale(id, madeTale(id)).length), J(TELLERS.flatMap((id) => checkTale(id, madeTale(id)))));
+  const nova = madeTale('mechanic'), other = structuredClone(nova); other.chapters[3].lines[2] = { text: 'It is a new line, Commander.' };
+  check('a story as in the game leaves no trace in the file, a changed one does', !('tale' in withTale({ id: 'x' }, 'mechanic', nova)) && same(withTale({ id: 'x' }, 'mechanic', other).tale, other));
+  { const f = characterFile('mechanic', { gear: [] }, {}, { title: 'Nova' }, { tale: other }), back = readCharacter(J(f)).file; check('it goes into the character\'s file and comes back, and stays when the gear is saved', sameTale(taleOf('mechanic', back), other) && sameTale(taleOf('mechanic', characterFile('mechanic', { gear: ['jet'] }, {}, {}, back)), other)); }
+  { const n = toDo('mechanic', other); check('it says what the game still needs: a voice and the languages', n.record.length === 1 && n.record[0].chapter === 3 && n.record[0].line === 2 && same(n.translate, ['It is a new line, Commander.']) && checkTale('mechanic', other).some((f) => f.how === 'look' && /1 line to record, 1 text to translate/.test(f.what)), J(n)); }
+  { const x = tidyTale({ chapters: [{ title: '<b>Hi</b>', lines: ['One', { text: 'Two', mood: 'silly', by: 'me' }, 5] }, null], core: { who: 7 }, junk: 1 }); check('what can\'t be is left out', same(x, { core: { who: '', values: '', brings: '', never: '' }, chapters: [{ title: 'Hi', call: '', lines: [{ text: 'One' }, { text: 'Two' }] }], again: [] }), J(x)); }
+  { const w = checkTale('delinda', { ...madeTale('delinda'), chapters: [{ title: '', call: '', lines: [{ text: '' }] }] }).filter((f) => f.how === 'wrong').length; check('an empty chapter is wrong: title, lines, Future\'s words', w === 4, w); }
+  { const r = readAnswer(`Here it is:\n${J({ ...other, core: { who: 'Somebody else' } })}\nDone.`, nova); check('an answer with words round it: the new line is marked, the core stays', r.tale?.chapters[3].lines[2].by === 'ai' && r.tale.chapters.flatMap((c) => c.lines).filter((l) => l.by).length === 1 && r.tale.core.who === nova.core.who, J(r.error)); check('Not this: the old words again', sameTale(notThis(r.tale, 3, 2, nova), nova) && !!readAnswer('no', nova).error && !!readAnswer('{"ships":1}', nova).error); check('a line marked before stays marked', markNew(r.tale, r.tale).chapters[3].lines[2].by === 'ai'); }
+
+  section('written with a finger');
+  check('it opens, Story is in the bar', await open('who=mechanic') && !!$('story').getClientRects().length); await tap($('story')); await wait(200);
+  check('who she is, and her five chapters', s().tab === 'story' && !$('sheet').hidden && one('.say textarea').value === CREW_CORES.mechanic.who && d().querySelectorAll('#tale .way [data-go]').length === 6 && $('sum').textContent === '5 chapters, as in the game', $('sum').textContent);
+  await tap(one('[data-go="3"]')); await wait(100); check('a chapter: its title, Future\'s words, its lines', rows().length === 5 && area(0).value === CREW_STORIES.mechanic[3].lines[0] && [...d().querySelectorAll('#tale .say textarea')].map((a) => a.value).join('|') === `The box|${FUTURE_CALLS.mechanic.calls[3]}`);
+  await write(area(2), 'Jade calls it my sad box.'); await write(area(2), 'Jade calls it my sad box. It isn\'t.');
+  check('words written are kept at once, and it says they have no voice', filed('mechanic')?.chapters[3].lines[2].text === 'Jade calls it my sad box. It isn\'t.' && one('[data-line="2"] em').textContent.includes('no voice') && /1 line to record/.test($('sum').textContent), $('sum').textContent);
+  await tap($('undo')); await wait(80); check('one Undo takes back all that was written in one go', area(2).value === CREW_STORIES.mechanic[3].lines[2] && !filed('mechanic') && $('undo').disabled);
+  await tap(one('[data-line="1"] .mood')); await wait(80); check('the mood opens the line\'s shelf: six faces, and where it goes', d().querySelectorAll('#tale .line [data-mood]').length === 6 && ['up', 'down', 'out'].every((a) => one(`[data-act="${a}"]`)));
+  await tap(one('[data-mood="sadness"]')); await wait(80); check('another mood', filed('mechanic').chapters[3].lines[1].mood === 'sadness' && !one('[data-mood]')); await tap(one('[data-line="1"] .mood')); await wait(60); await tap(one('[data-act="down"]')); await wait(80); check('Later: one place down, still in hand', tale().chapters[3].lines[2].text === CREW_STORIES.mechanic[3].lines[1] && rows()[2].classList.contains('on'));
+  await tap(one('[data-act="out"]')); await wait(80); check('Take out', rows().length === 4); for (let i = 0; i < 3; i++) { await tap($('undo')); await wait(60); } check('three steps back: as in the game', !filed('mechanic') && rows().length === 5);
+  await press(area(4), 'Enter'); check('Enter starts the next line', rows().length === 6 && d().activeElement === area(5)); await press(area(5), 'Backspace'); check('Backspace in an empty one takes it out', rows().length === 5 && d().activeElement === area(4)); while (!$('undo').disabled) { await tap($('undo')); await wait(50); }
+  await tap(one('[data-act="chapter"]')); await wait(100); check('one more chapter, which still needs all its words', d().querySelectorAll('#tale .way [data-go]').length === 7 && s().tale.at === 5 && s().tale.found().filter((f) => f.how === 'wrong').length === 3); await tap($('undo')); await wait(80); check('and back', d().querySelectorAll('#tale .way [data-go]').length === 6);
+  await tap(one('[data-go="0"]')); await wait(80); await tap(one('[data-line="0"] .ear')); check('a line is heard in her voice, and lit', await until(() => s().tale.hearing === CREW_STORIES.mechanic[0].lines[0] && rows()[0].classList.contains('now'), 8000), s().tale.hearing); await tap(one('[data-go="1"]')); await wait(80); check('another chapter ends it', s().tale.hearing === null);
+
+  section('with Claude');
+  await tap(one('[data-do="brief"]')); await wait(60); check('Copy for AI: who she is, how she sounds, the rules, the whole story', ['Nova', 'husky', 'never the story itself', CREW_CORES.mechanic.never, CREW_STORIES.mechanic[4].lines[4]].every((x) => s().tale.brief.includes(x)) && s().tale.brief === briefTale('mechanic', nova));
+  { const a = structuredClone(nova); a.chapters[1].lines[0].text = 'I grew up among wrecks, Commander.'; a.chapters[1].lines.push({ text: 'And that was home.', mood: 'joy' }); Object.defineProperty(W().navigator, 'clipboard', { value: { readText: async () => `Sure!\n${J(a)}`, writeText: async () => {} }, configurable: true }); await tap(one('[data-do="paste"]')); await until(() => rows().length === 6, 2000);
+    check('Paste: its lines are marked', rows()[0].textContent.includes('From Claude') && rows()[5].textContent.includes('From Claude') && !rows()[1].textContent.includes('From Claude')); await tap(one('[data-line="0"] .mood')); await wait(60); await tap(one('[data-act="not"]')); await wait(80); check('Not this: the old words', area(0).value === CREW_STORIES.mechanic[1].lines[0]); await tap(one('[data-line="5"] .mood')); await wait(60); await tap(one('[data-act="keep"]')); await wait(80); check('Keep: it is mine', !rows()[5].textContent.includes('From Claude') && tale().chapters[1].lines[5].text === 'And that was home.'); }
+
+  section('kept, saved, opened');
+  const mine = J(tale()), text = s().fileText(); check('the file has the story beside what she wears', sameTale(taleOf('mechanic', JSON.parse(text)), JSON.parse(mine)) && JSON.parse(text).character.gear.length === 1);
+  check('opened again it is still there', await open('who=mechanic&tab=story') && J(tale()) === mine); await tap(one('[data-do="reset"]')); await wait(80); check('As in the game takes it all back, Undo brings it again', !filed('mechanic')); await tap($('undo')); await wait(80); check('…', J(tale()) === mine);
+  await tap($('menu')); await wait(100); check('Back leads to the gear, which is as before', s().tab === 'build' && $('sheet').hidden && !!s().outfit.worn.blade);
+
+  section('those without a body, and without a story');
+  await tap($('menu')); await tap(d().querySelector('[data-who="green-man"]')); await wait(300); check('Jade: his portrait and his story, no gear', s().who === 'green-man' && s().tab === 'story' && !$('portrait').hidden && one('[data-go="0"]').textContent.includes('Made of dots') && $('bar').hidden);
+  await tap(one('[data-go="0"]')); await wait(60); await write(area(0), 'Hello, Commander.'); check('written and in his file', readCharacter(s().fileText()).file?.tale.chapters[0].lines[0].text === 'Hello, Commander.'); await tap($('undo')); await wait(60); check('Undo', area(0).value === CREW_STORIES['green-man'][0].lines[0]);
+  await tap($('menu')); await wait(80); check('from him the menu opens at once', s().tab === 'menu'); await tap(d().querySelector('[data-who="delinda"]')); check('somebody else has her body again', await until(() => s().who === 'delinda' && s().ready, 120000) && $('portrait').hidden && s().tab === 'build', s().error);
+  await tap($('story')); await wait(100); check('Delinda has no story yet, only the plus', d().querySelectorAll('#tale .way [data-go]').length === 1 && $('sum').textContent === 'No story yet'); await tap(one('[data-act="chapter"]')); await wait(80); await write(one('.say textarea'), 'Home'); await write(area(0), 'I had a garden once.'); check('her first chapter begins', filed('delinda')?.chapters[0].title === 'Home' && filed('delinda').chapters[0].lines[0].text === 'I had a garden once.');
+  check('no errors on the page', frameErrors(frame).length === 0, frameErrors(frame).join());
+
+  section('in the studio');
+  frame.style.width = '1200px'; frame.style.height = '800px'; frame.style.transform = `scale(${Math.min(1, innerWidth / 1200)})`; frame.src = 'about:blank'; await wait(50); frame.src = '../games/studio.html?piece=character&px=0.5&who=captain'; const S = () => W().__studio, T = () => S().tool, inner = () => d().getElementById('frame').contentDocument, X = () => d().getElementById('frame').contentWindow.__designer;
+  await until(() => S()?.tool && X()?.ready, 120000); await until(() => !T().busy, 30000); await wait(300); await tap(d().querySelector('#opts [data-key="tale"]')); await wait(300);
+  check('Their story opens beside her in the preview', X().tab === 'story' && inner().getElementById('tale').getClientRects().length > 0 && /tale.core/.test(T().where().more) && d().getElementById('cam').hidden); { const f = JSON.parse(T().text()); f.tale = madeTale('captain'); f.tale.chapters[0].lines[0].text = 'Commander. Please sit down.'; check('Claude\'s file: the line is there, marked', T().take(J(f), { by: 'ai' }) === null && await until(() => X().tale.tale.chapters[0].lines[0].by === 'ai', 5000)); }
+  check('what the game still needs stands in the checks, a tap leads there', T().checks().some((c) => /1 line to record/.test(c.what))); T().go(T().checks().find((c) => /record/.test(c.what)).id); await wait(150); check('…', X().tale.at === 0 && inner().querySelector('[data-line="0"] textarea').value === 'Commander. Please sit down.');
+  { const f = JSON.parse(T().text()); f.tale.chapters[0].title = 'Idea'; T().look(J(f)); await wait(400); check('a mock-up is only looked at', X().tale.tale.chapters[0].title === 'Idea' && inner().querySelector('#tale textarea').readOnly); T().look(null); await wait(400); check('and away again', X().tale.tale.chapters[0].title === 'A heavy word'); } T().undo(); await wait(400); check('Undo', !T().text().includes('"tale"') && X().tale.tale.chapters[0].lines[0].text === CREW_STORIES.captain[0].lines[0]);
+} catch (e) { check('no exception', false, e.stack || e.message); }
+restore(); t.done();
+</script>
