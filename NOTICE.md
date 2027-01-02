@@ -40,6 +40,7 @@ reserved there and in this repository's history.
 | The ships and buildings built by code in Blender (Dice, Regal, eight Terran and seven Gravity ships, ten buildings) and their news picture | their folders in `src/ships/models/` and `src/builds/models/`, `thumbs/regal-code.jpg` |
 | The Dusk ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/dusk-*/`, `models-full/ships/dusk-*` |
 | The pictures of the nine places for gear in Last Man Standing | `games/lms/fit-pics/` |
+| The pictures of the six monsters on Last Man Standing's Missions page, made from our models | `games/lms/beast-pics/` |
 | The pictures of the twelve factions on Last Man Standing's start screen, made from those ships | `games/lms/factions/` |
 | The Orb ships made for Pointella by code (mothership, cruiser, destroyer, dart, five flagships): their models | `src/ships/models/orb-*/` |
 | The Aexes ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/aexes-*/`, `models-full/ships/aexes-*` |

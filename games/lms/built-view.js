@@ -56,7 +56,7 @@ export function statsOf(s, g = null) {
   return out;
 }
 
-export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), onDock = () => {}, isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, onMend = () => {}, onClose = () => api.close(), gl = () => true, doc = document }) {
+export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), onDock = () => {}, isHome = () => false, sysName = () => '', nameFor = (sys) => galaxy()?.systems[sys]?.name ?? '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, onMend = () => {}, onClose = () => api.close(), gl = () => true, doc = document }) {
   const win = createWindow({ id: 'built', before, doc, html: `<div class="bv-in">
   <div class="bv-head">
     <b class="bv-title"><i class="ti" data-ic="built"></i><span>Buildings</span></b>
@@ -119,7 +119,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   }
   function fill() {
     const G = g(), p = G.P(ME()), all = teamOf(), mine = all.filter(isMine), gal = galaxy(), row = data?.systems?.find((r) => r.sys === at);
-    $('.bv-name').textContent = far() ? gal?.systems[at]?.name ?? '' : sysName() || txt('Chill world');
+    $('.bv-name').textContent = far() ? nameFor(at) : sysName() || txt('Chill world');
     put($('.bv-home'), (far() ? gal?.homes?.[p.team] === at : isHome()) ? ti('home') : '');
     const people = far() ? row?.people ?? 0 : G.players.filter((q) => q.team === p.team && !q.bot && !q.away).length;
     $('.bv-bar').disabled = !online(); $('.bv-more').hidden = !online(); $('.bv-far').hidden = !far();
@@ -296,12 +296,12 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     ta.querySelector('b').textContent = rows.length; tn.querySelector('b').textContent = need.length; tm.querySelector('b').textContent = mineR.length;
     for (const b of [ta, tn, tm]) { const on = b.dataset.f === filter; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     const q = $('.bv-search input').value.trim().toLowerCase();
-    const shown = (filter === 'need' ? need : filter === 'mine' ? mineR : rows).filter((r) => !q || (gal?.systems[r.sys]?.name ?? '').toLowerCase().includes(q));
+    const shown = (filter === 'need' ? need : filter === 'mine' ? mineR : rows).filter((r) => !q || nameFor(r.sys).toLowerCase().includes(q));
     $('.bv-swait').hidden = !!data;
     put($('.bv-srows'), shown.map((r) => {
       const s = gal?.systems[r.sys], zc = { rim: C['mood-mint'], outer: C['mood-sky'], wild: C['mood-amber'], inner: C['mood-rose'], core: C['mood-lilac'] }[s?.zone] ?? C.dot;
-      return `<button class="bv-sys${r.sys === at || (at == null && r.sys === hereId) ? ' on' : ''}" data-sys="${r.sys}" title="${esc(s?.name ?? '')}">
-        <i class="bv-star" style="--c:${zc}"></i><b class="bv-sname">${esc(s?.name ?? `#${r.sys}`)}</b>${r.sys === hereId ? ti('me') : ''}${gal?.homes?.[p.team] === r.sys ? ti('home') : ''}
+      return `<button class="bv-sys${r.sys === at || (at == null && r.sys === hereId) ? ' on' : ''}" data-sys="${r.sys}" title="${esc(nameFor(r.sys))}">
+        <i class="bv-star" style="--c:${zc}"></i><b class="bv-sname">${esc(nameFor(r.sys) || `#${r.sys}`)}</b>${r.sys === hereId ? ti('me') : ''}${gal?.homes?.[p.team] === r.sys ? ti('home') : ''}
         <span class="bv-snum">${r.hit ? `<span class="bv-alert" title="${txt('Under attack')}">${ti('alert')}${r.hit}</span>` : ''}${r.hurt ? `<span title="${txt('Hurt')}">${ti('repair')}${r.hurt}</span>` : ''}${r.people ? `<span title="${txt('Your team there')}">${ti('people')}${r.people}</span>` : ''}<span title="${txt('Built there')}">${ti('count')}${r.n}</span>${r.mine ? `<span title="${txt('Yours')}">${ti('mine')}${r.mine}</span>` : ''}</span></button>`;
     }).join(''));
   }

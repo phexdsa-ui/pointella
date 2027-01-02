@@ -359,6 +359,7 @@ test('treasures on the server: analysed only at your hall\'s heart, taken when t
   ann.say({ t: 'treasure', do: 'take' });
   assert.equal(ann.last('no').why, 'Not yet', 'once only');
   // wearing: others in the system see it
+  gx.find(bob.token, place); gx.beat(bob.token);   // another team's hall place: known, the Warden line open
   bob.say({ t: 'cmd', name: 'jump', args: [place] }); run(0.5);
   const slot = ['wing', 'gear'].includes(LOOT[a.id].slot) ? 'mothership' : LOOT[a.id].slot, id = slot === LOOT[a.id].slot ? a.id : 'halo-soft';
   ann.say({ t: 'treasure', do: 'wear', slot, id: id === a.id && slot === 'flagship' ? a.id : id });

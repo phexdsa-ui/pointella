@@ -289,9 +289,8 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #overview h3 { margin: 0 0 6px; font: 400 17px/1.2 var(--font-display); text-align: center; }
 #overview .top:not(:empty) { margin-bottom: 8px; } #overview .pt-tabs { flex: none; margin-bottom: 8px; } #overview .pt-tab { position: relative; flex: 1 1 auto; } #overview h4[hidden] { display: none; } #overview .pt-tab b { position: absolute; left: calc(50% + 8px); top: 5px; min-width: 16px; box-sizing: border-box; padding: 2px 4px; border-radius: 9px; background: var(--mood-rose); color: #fff; text-align: center; }
 /* six tabs: in two rows where one has no room for the words, low screens keep one row and only the open one's word */
-#overview .pt-tabs:not(.subs) { flex-wrap: wrap; row-gap: 4px; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 30%; }
-@media (min-width: 700px) { #overview .pt-tabs:not(.subs) .pt-tab { min-width: 0; } }
-@media (max-height: 420px) { #overview .pt-tabs:not(.subs) { flex-wrap: nowrap; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 44px; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) span { display: none; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) b { left: calc(50% + 4px); } }
+#overview .pt-tabs:not(.subs) { flex-wrap: wrap; row-gap: 4px; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 22%; }   /* seven: four and three */
+@media (max-height: 420px) { body { --ov-w: calc(min(352px, 86vw) + var(--in-l, 0px)); } #overview .pt-tabs:not(.subs) { flex-wrap: nowrap; gap: 2px; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 44px; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) span { display: none; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) b { left: calc(50% + 4px); } }
 #overview .subs b { position: static !important; } #overview .subs .pt-tab { flex: 1 1 auto; min-width: 0; padding: 0 3px; gap: 4px; font-size: 11px; } #overview .subs .pt-tab b { padding: 2px 4px; } #overview .subs[hidden] { display: none; }
 #overview .none { margin: 18px 0; text-align: center; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); } @media (max-height: 420px) { #overview h3 { display: none; } }
 #overview .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -304,7 +303,10 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #overview .fold button:focus-visible { outline: 2px solid var(--dot); outline-offset: 1px; }
 #overview .r { display: flex; align-items: center; gap: 8px; min-height: 52px; font: 500 14px/1.2 var(--font-text); }
 #overview .tx { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; align-items: baseline; } #overview .nm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; min-height: 22px; overflow-wrap: anywhere; } #overview .nm .ti { width: 22px; height: 22px; } #overview .nm > span { font: 500 14px/1.2 var(--font-text); }
-#overview .r > .pt-key[hidden] { display: none; }
+#overview .r > .pt-key[hidden], #overview .r:not(.done) > .ti:not(:first-child), #overview .sb[hidden] { display: none; }
+#overview .sb { grid-column: 1 / 3; color: var(--ink-muted); font: 500 12px/1.2 var(--font-text); }
+#overview .r.task { min-height: 46px; box-sizing: border-box; margin: 5px 0; padding: 6px 12px 6px 8px; border-radius: 14px; background: var(--night-700); } #overview .r.task .nm { min-height: 0; } #overview .r.task .tx { gap: 3px 8px; }
+#overview .r.task.done { background: color-mix(in srgb, var(--mood-mint) 22%, var(--night-800)); } #overview .r.task.gift { background: none; border: 1px solid var(--rim); } #overview .r.gift .nm { color: var(--mood-amber); }
 #overview .nm > .fc { width: 22px; height: 22px; border-radius: 50%; background: center / cover; }
 #overview .nm > .no { min-width: 22px; height: 22px; box-sizing: border-box; border: 1.5px solid var(--rim-strong); border-radius: 11px; padding: 0 5px; font: 400 12px/20px var(--font-display); text-align: center; }
 #overview small { font: 400 12px/1 var(--font-display); color: var(--ink-muted); }
@@ -437,7 +439,7 @@ body:is([data-mode=rift], [data-watch=rift]) #sideTop { right: calc(var(--mm) * 
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
-body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#flring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
+body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#flring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#whale:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
 .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
@@ -727,7 +729,10 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #planet .pc-keys .pt-key[hidden] { display: none; }
 #planet .pc-keys .pt-key span { font: 400 13px/1 var(--font-display); color: var(--ink-muted); }
 #planet .pc-keys .pt-key:disabled { opacity: .45; }
-#planet .pc-held[hidden] { display: none; }
+#planet .pc-held[hidden], #planet .pc-find[hidden] { display: none; }
+#planet .pc-find b { font: 400 13px/1.2 var(--font-display); margin-left: 6px; }
+#planet .pc-find .old { opacity: .7; }
+#planet .pc-scan .ti { width: 15px; height: 15px; }
 #planet .pc-net { display: inline-flex; align-items: center; gap: 6px; font: 400 13px/1 var(--font-display); }
 #planet .pc-net.dark { color: var(--ink-muted); }
 #planet .pc-team { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
@@ -1166,6 +1171,20 @@ body:is([data-fight], [data-space]) #hint { position: fixed; left: 50%; right: a
 #place .pl-row input:focus { outline: none; border-color: var(--dot); }
 #place .pl-go { font: 400 11px/1.1 var(--font-display); padding: 0 8px; }
 #place .pl-off { padding: 0; }
+/* a space whale's card (whale-card.js) */
+#whale { position: fixed; left: 0; top: 0; z-index: 5; max-width: calc(100vw - 16px); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 18px; text-align: center; }
+#whale[hidden], #whale [hidden] { display: none; }
+#whale .wh-name { font: 400 15px/1.2 var(--font-display); letter-spacing: .02em; }
+#whale .wh-song { font: 500 13px/1.2 var(--font-text); color: var(--mood-mint); }
+#whale .wh-row { display: flex; gap: 8px; align-items: center; justify-content: center; }
+#whale .wh-feed { border-color: var(--dot); }
+#whale .pt-key { height: 46px; min-width: 46px; white-space: nowrap; }
+#whale .wh-feed span { display: inline-flex; align-items: center; gap: 8px; }
+#whale .wh-feed b, #whale .wh-full b { font: 400 13px/1 var(--font-display); }
+#whale .wh-feed:disabled { opacity: .45; }
+#whale .wh-full { display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 6px; }
+#whale .wh-full .ti { width: 18px; height: 18px; }
+#whale .wh-close { padding: 0; }
 #placePin { position: fixed; left: -15px; top: -15px; z-index: 3; width: 30px; height: 30px; box-sizing: border-box; border: 4px dotted var(--dot); border-radius: 50%; filter: drop-shadow(0 0 5px var(--dot)); pointer-events: none; }
 
 /* ---------- the People page (people-view.js, docs/lms/people.md): full screen over the HUD and the start screen ---------- */
@@ -1471,3 +1490,24 @@ body[data-inside] #crew { z-index: 47; }   /* talking to someone in the rooms: o
   #crew .cw-it { padding: 5px 0; gap: 3px; border-radius: 12px; font-size: 12px; line-height: 1.15; } #crew .cw-it canvas { width: 40px; height: 48px; } #crew .cw-it .cw-dots { gap: 3px; } #crew .cw-it .cw-dots i { width: 5px; height: 5px; } #crew .cw-it .new { right: 4px; top: 4px; } }
 @media (max-aspect-ratio: 1/1) and (min-width: 600px) { #crew .cw-it { font-size: 15px; } #crew .cw-it canvas { width: 70px; height: 84px; } }
 @media (max-aspect-ratio: 1/1) and (max-height: 620px) { #crew .cw-side[data-on=list] .cw-who canvas { width: 50px; height: 60px; } }
+/* the Missions page (missions-view.js, docs/lms/missions.md) */
+#missions { position: fixed; inset: 0; z-index: 40; box-sizing: border-box; padding: max(8px, var(--in-t)) max(8px, var(--in-r)) max(8px, var(--in-b)) max(8px, var(--in-l)); background: rgba(5, 8, 18, .96); display: flex; justify-content: center; }
+#missions[hidden], #missions [hidden] { display: none !important; }
+#missions .ms-in { flex: 1; max-width: 1060px; min-width: 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; color: var(--ink); font: 500 14px/1.3 var(--font-text); }
+#missions .ms-top { display: flex; align-items: center; gap: 10px; flex: none; } #missions .ms-top > .ti { width: 34px; height: 34px; flex: none; } #missions .ms-title { flex: 1; min-width: 0; font: 400 18px/1.1 var(--font-display); } #missions .ms-close { width: 44px; height: 44px; padding: 0; }
+#missions .ms-mp { display: inline-flex; align-items: center; gap: 5px; font: 400 18px/1 var(--font-display); color: var(--mood-rose); } #missions .ms-mp .ti { width: 26px; height: 26px; } #missions small { color: var(--ink-muted); font: 500 12px/1.25 var(--font-text); }
+#missions .ms-b { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; } #missions .ms-l, #missions .ms-r { min-width: 0; min-height: 0; overflow: hidden auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 6px; }
+@media (max-aspect-ratio: 1/1) { #missions .ms-b { display: flex; flex-direction: column; overflow: hidden auto; touch-action: pan-y; } #missions .ms-l, #missions .ms-r { flex: none; overflow: visible; } }
+#missions .ms-h { flex: none; display: flex; align-items: center; gap: 8px; min-height: 26px; margin: 4px 0 0; font: 400 14px/1.1 var(--font-display); color: var(--dot-soft); } #missions .ms-h:first-child { margin-top: 0; } #missions .ms-h .ti { width: 22px; height: 22px; flex: none; } #missions .ms-h small { margin-left: auto; white-space: nowrap; }
+#missions .g { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } #missions .g > b { font: 600 15px/1.15 var(--font-text); overflow-wrap: anywhere; }
+#missions .ms-row { flex: none; min-height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 10px; border-radius: 14px; background: var(--night-700); } #missions .ms-row .ti { width: 28px; height: 28px; flex: none; } #missions .ms-row .n { font: 400 14px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
+#missions .ms-row.done { background: color-mix(in srgb, var(--mood-mint) 22%, var(--night-800)); }
+#missions .ms-bar { height: 5px; position: relative; background: radial-gradient(circle at 2.5px 2.5px, var(--rim-strong) 1.6px, transparent 2px) 0 0 / 7px 5px; } #missions .ms-bar i { position: absolute; inset: 0 auto 0 0; background: radial-gradient(circle at 2.5px 2.5px, var(--mood-amber) 2px, transparent 2.4px) 0 0 / 7px 5px; } #missions .ms-bar.life i { background-image: radial-gradient(circle at 2.5px 2.5px, var(--mood-rose) 2px, transparent 2.4px); }
+#missions .ms-gifts { flex: none; display: flex; gap: 8px; } #missions .ms-gift { flex: 1; min-width: 0; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 8px 10px; border: 1px solid var(--rim-strong); border-radius: 14px; } #missions .ms-gift .ti { width: 28px; height: 28px; } #missions .ms-gift b { font: 400 14px/1 var(--font-display); color: var(--mood-amber); } #missions .ms-gift small { flex: 1 1 100%; } #missions .ms-gift.done { border-color: var(--mood-mint); } #missions .ms-gift.done b { color: var(--mood-mint); }
+#missions .ms-job { --c: var(--mood-sky); flex: none; box-sizing: border-box; min-height: 84px; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--rim)); border-radius: 16px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 16%, transparent), transparent), var(--night-800); }
+#missions .ms-job.hard { --c: var(--mood-coral); } #missions .ms-job.elite { --c: var(--mood-lilac); border-width: 1.5px; } #missions .ms-job.legend { --c: var(--mood-amber); border-width: 1.5px; min-height: 108px; }
+#missions .ms-pic { flex: none; align-self: stretch; width: 92px; min-height: 68px; border-radius: 12px; background: center / contain no-repeat, radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--c) 38%, var(--night-800)), var(--night-900)); background-color: var(--night-900); } #missions .ms-job.legend .ms-pic { width: 124px; }
+#missions .ms-pic { background-image: none; box-shadow: inset 0 0 34px color-mix(in srgb, var(--c) 45%, transparent); background-size: 92% auto; } #missions .ms-prize { display: flex; align-items: center; gap: 5px; } #missions .ms-prize .ti { width: 20px; height: 20px; flex: none; } #missions .ms-prize b { font: 600 13px/1.1 var(--font-text); color: var(--c); } #missions .simple .ms-prize b, #missions .hard .ms-prize b { color: var(--mood-amber); }
+#missions .ms-job.done { opacity: .6; } #missions .ms-job > .ti { width: 34px; height: 34px; flex: none; }
+#missions .ms-key { flex: none; min-width: 68px; max-width: 96px; min-height: 46px; padding: 4px 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; font: 600 13px/1.1 var(--font-text); text-align: center; } #missions .ms-key .ti { width: 24px; height: 24px; flex: none; } #missions .ms-key.short { opacity: .5; }
+#missions .ms-note { flex: none; margin: 4px 2px; color: var(--ink-muted); font: 500 12px/1.35 var(--font-text); }

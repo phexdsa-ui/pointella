@@ -80,7 +80,7 @@ try {
   section('its tabs');
   { if (!ov.isOpen) await openIt(); const tb = (id) => d.querySelector(`#overview [data-tab=${id}]`), num = (id) => tb(id).querySelector('b').textContent, only = () => [...d.querySelectorAll('#overview .body .r')].map((r) => r.dataset.row[0]);
     g.plant(L.ME, 'defend', me.x + 100, me.y + 900); await wait(400);
-    check('in Chill six: Fleets, War, Flags, Building, Mercs, Crew', [...d.querySelectorAll('#overview .pt-tab')].filter((b) => b.offsetWidth).map((b) => b.querySelector('span').textContent).join() === 'Fleets,War,Flags,Building,Mercs,Crew');
+    check('in Chill seven: Missions, Fleets, War, Flags, Building, Mercs, Crew', [...d.querySelectorAll('#overview .pt-tab')].filter((b) => b.offsetWidth).map((b) => b.querySelector('span').textContent).join() === 'Missions,Fleets,War,Flags,Building,Mercs,Crew');
     await tap(tb('flags')); await wait(60); check('Flags: only flags', only().join() === 'k' && tb('flags').getAttribute('aria-selected') === 'true' && ov.tab === 'flags', only().join());
     check('each says how many run', num('flags') === '1' && num('fleets') === String(me.fleets.filter((q) => q.state === 'move').length || ''), `${num('fleets')}, ${num('flags')}`);
     await tap(tb('fleets')); await wait(60); check('Fleets: only fleets, and no heading that says Fleets again', only().length && only().every((k) => k === 'f' || k === 'h') && ![...d.querySelectorAll('#overview h4')].some((h) => h.offsetWidth), only().join());

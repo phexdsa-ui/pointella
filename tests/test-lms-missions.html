@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing missions test</title>
+<!--
+  The daily missions on the page (games/lms/missions-host.js, overview.js; docs/lms/missions.md), lms.html?test&mode=chill without a server, with touches:
+    - the Overview opens on Missions while nothing of yours flies: five tasks with how far they are, the two rewards, the time left; fits a phone
+    - feeding whales on the map counts; three done give 30 Dot Coins, all five a treasure and 20 more, each with a hint
+    - what you did is kept over a new game; the older set is filled first when two are open
+    - what a server says is shown instead, its news as a hint
+  The Missions page (games/lms/missions-view.js, jobs.js): opened from the Overview; the week's legend and four for points; a priced key asks once more,
+  then takes the points and the monster is here; Go shows it on the map; beaten brings the reward; too few points, a teammate's monster, sizes.
+  The rules and the server: server/test/missions.test.js. On a phone: nothing special.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createMissions, MISSIONS_KEY } from '../games/lms/missions-host.js';
+import { DAY } from '../games/lms/missions.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage(); localStorage.removeItem(MISSIONS_KEY);
+try {
+  const frame = document.createElement('iframe');
+  frame.style.width = '360px'; frame.style.height = '740px';
+  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.eco && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, $ = (id) => doc.getElementById(id);
+  win.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(win); L.speed = 0;
+  const me = g.P(L.ME), rows = () => [...doc.querySelectorAll('#overview .body .r')], daily = () => rows().filter((r) => !/All missions/.test(r.textContent)), row = (re) => rows().find((r) => re.test(r.textContent)), hint = () => $('hintText').textContent;
+  await until(() => L.missions.sets.length === 1, 4000); const set = L.missions.sets[0]; set.draw.splice(0, 2, 'scan', 'build');
+
+  me.xp = 5000;   // no new ship level in between: its hint would cover the mission's
+  section('the list');
+  await tap($('ovTab')); await wait(350);
+  check('with nothing flying the Overview opens on Missions', L.overview.isOpen && L.overview.tab === 'missions', L.overview.tab);
+  check('five tasks and the two rewards, how far each is, the time left', daily().length === 7 && /0\/2/.test(row(/Feed 2 whales/)?.textContent) && /0\/300/.test(row(/Bring home 300/)?.textContent) && /30 Dot Coins/.test(row(/any three/)?.textContent) && /A treasure and 20 Dot Coins/.test(row(/all five/)?.textContent) && [...doc.querySelectorAll('#overview .body h4')].some((h) => /2[34]:\d\d:\d\d|24 h|2[34] h/.test(h.textContent)), doc.querySelector('#overview .body').textContent);
+  const body = doc.querySelector('#overview .body'); check('it fits a small phone, no row cut', body.scrollWidth <= body.clientWidth + 1 && rows().every((r) => r.getBoundingClientRect().right <= body.getBoundingClientRect().right + 1 && (/All missions/.test(r.textContent) || !r.querySelector('.pt-key').offsetWidth)), `${body.scrollWidth} ${body.clientWidth}`);
+  check('missions are not counted as running', $('ovTab').querySelector('.cnt').hidden);
+
+  section('what you do counts');
+  me.gas = 60; g.feed(L.ME, 'whale'); await wait(400); check('a whale fed: 1 of 2', /1\/2/.test(row(/Feed 2 whales/).textContent), row(/Feed 2/).textContent);
+  g.feed(L.ME, 'whale-calf'); await wait(400);
+  check('both: done with a tick, and a hint says so', row(/Feed 2 whales/).classList.contains('done') && row(/Feed 2/).querySelector(':scope > [data-ic="ok"]').offsetWidth > 0 && /Daily mission done: Feed 2 whales/.test(hint()), hint());
+  g.events.push({ type: 'unload', pid: L.ME, kind: 'ore', n: 120, x: 0, y: 0 }); await wait(400); check('120 brought home: 120/300', /120\/300/.test(row(/Bring home/).textContent));
+  const coins = me.pts.coins, tr = me.treasures; L.missions.talked(); g.events.push({ type: 'unload', pid: L.ME, kind: 'ore', n: 500, x: 0, y: 0 }); await wait(400);
+  check('three done: 30 Dot Coins at once, a hint, no treasure yet', me.pts.coins === coins + 30 && me.treasures === tr && /Three daily missions done: 30 Dot Coins/.test(hint()) && row(/^30 Dot Coins|30 Dot Coins/).classList.contains('done'), `${me.pts.coins - coins} ${hint()}`);
+  g.events.push({ type: 'scanned', pid: L.ME, k: 1, find: { kind: 'ore', n: 1 }, x: 0, y: 0 }, { type: 'built', pid: L.ME, kind: 'turret', sid: 1, x: 0, y: 0 }); await wait(500);
+  check('all five: a treasure and 20 more', me.pts.coins === coins + 50 && me.treasures === tr + 1 && Object.values(me.found).reduce((a, b) => a + b, 0) === me.treasures, `${me.pts.coins - coins} ${me.treasures - tr}`);
+  check('kept on this phone', JSON.parse(win.localStorage.getItem(MISSIONS_KEY)).sets[0].got === 2);
+
+  section('the Missions page');
+  {
+    const V = L.missionsView, el = $('missions'), cards = (tier) => [...el.querySelectorAll(`.ms-job.${tier}`)], keyOf = (c) => c.querySelector('.ms-key'), pts = me.pts;
+    pts.mp = 24; await wait(400); await tap(row(/All missions/).querySelector('.pt-key')); await wait(300);
+    check('the Overview opens it', V.isOpen && el.offsetWidth > 0);
+    check('an elite, a simple one, two hard ones and the legend of the week', cards('elite').length === 1 && cards('simple').length === 1 && cards('hard').length === 2 && cards('legend').length === 1, el.querySelectorAll('.ms-job').length);
+    check('each with its price, level and reward', ['4', '8', '12', '24'].every((c, i) => keyOf(cards(['simple', 'hard', 'elite', 'legend'][i])[0]).textContent.trim() === c) && [...el.querySelectorAll('.ms-job')].every((c) => /level \d+/.test(c.textContent)) && /Epic treasure/.test(cards('elite')[0].textContent) && /Legendary treasure/.test(cards('legend')[0].textContent));
+    check('a long time reads as days and hours', /6 d 2\d h left|7 d 0 h left/.test([...el.querySelectorAll('.ms-h')].find((h) => /week/.test(h.textContent))?.textContent ?? ''), [...el.querySelectorAll('.ms-h')].map((h) => h.textContent).join(' | '));
+    const wide = () => { const b = el.querySelector('.ms-in').getBoundingClientRect(); return [...el.querySelectorAll('.ms-job, .ms-row, .ms-key, .ms-close')].every((n) => { const r = n.getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1; }) && [...el.querySelectorAll('.ms-key, .ms-close')].every((n) => n.getBoundingClientRect().height >= 36 && n.getBoundingClientRect().width >= 36); };
+    check('upright: nothing sticks out, keys big enough to tap', wide()); frame.style.width = '760px'; frame.style.height = '360px'; await wait(300); check('on its side too', wide()); frame.style.width = '360px'; frame.style.height = '740px'; await wait(300);
+
+    const s = () => cards('simple')[0]; s().scrollIntoView({ block: 'center' }); await tap(keyOf(s())); await wait(200);
+    check('a price asks once more and takes nothing yet', /Call it\?/.test(keyOf(s()).textContent) && pts.mp === 24 && !g.monsters.some((m) => m.job), keyOf(s()).textContent);
+    await tap(keyOf(s())); await wait(300); const m = g.monsters.find((q) => q.job);
+    check('the second tap takes 4 points and calls it', pts.mp === 20 && m?.job.tier === 'simple' && /Go/.test(keyOf(s()).textContent), `${pts.mp} ${keyOf(s()).textContent}`);
+    m.hp *= 0.5; await wait(1300); check('how much is left of it', /% health left/.test(s().textContent), s().textContent);
+    await tap(keyOf(s())); await wait(300); check('Go shuts the page and looks there', !V.isOpen && Math.hypot(L.view.cam.x - m.x, L.view.cam.y - m.y) < 400, `${Math.round(L.view.cam.x - m.x)} ${Math.round(L.view.cam.y - m.y)}`);
+    if (!L.overview.isOpen) await tap($('ovTab')); await wait(400); check('the Overview shows it with its life', rows().some((r) => /called by you/.test(r.textContent)));
+    const tr0 = me.treasures; g.events.push({ type: 'monsterDown', id: m.id, job: m.job.id, by: [], x: m.x, y: m.y }); await wait(400); V.open(); await wait(200);
+    check('beaten: its treasure, a hint, a tick', me.treasures === tr0 + 1 && /is beaten: 1 treasure/.test(hint()) && s().classList.contains('done') && !keyOf(s()), `${me.treasures - tr0} ${hint()}`);
+    pts.mp = 5; V.refresh(); const e = cards('elite')[0]; e.scrollIntoView({ block: 'center' }); await tap(keyOf(e)); await wait(200); check('too few points: it says how many', /takes 12 mission points, you have 5/.test(hint()) && pts.mp === 5, hint());
+    const mate = g.players.find((p) => p.team === me.team && p.id !== L.ME), r = g.job(L.ME, { id: 'mate1', tier: 'hard', kind: 'maw', lv: 9 }); if (r.ok) g.M(r.mid).job.pid = mate.id; await wait(1300);
+    check('a teammate\'s monster stands on top, to pay in or help for free', r.ok && /Called by your team/.test(el.querySelector('.ms-r').textContent) && el.querySelector('.ms-r .ms-job').dataset.job === 'mate1', r.why);
+    el.querySelector('.ms-close').scrollIntoView(); await tap(el.querySelector('.ms-close')); await wait(200); check('the cross shuts it', !V.isOpen);
+    check('kept on this phone: paid and done', JSON.parse(win.localStorage.getItem(MISSIONS_KEY)).jobs.some((j) => j.tier === 'simple' && j.paid && j.done));
+  }
+  frame.remove();
+
+  section('two sets, and a server');
+  {
+    let now = 20000 * DAY + 22 * 3600000, far = false; const said = [], p = { pts: {}, id: 0 }, game = { mode: 'chill', P: () => p, fair: null, events: [], grant() { return { ok: true }; } }, store = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
+    const ms = createMissions({ game: () => game, me: () => 0, online: () => far, hint: (x) => said.push(x), store, now: () => now });
+    ms.tick(); ms.read(); now += 3 * 3600000; ms.tick(); const gr = ms.groups().filter((q) => q.count);
+    check('after midnight two lists, the older one on top with less time', gr.length === 2 && gr[0].title === 'The older set' && gr[1].title === 'The new set' && ms.sets[0].until < ms.sets[1].until, gr.map((q) => `${q.title} ${q.count}`).join());
+    game.events = [{ type: 'whaleFed', pid: 0 }, { type: 'whaleFed', pid: 0 }, { type: 'whaleFed', pid: 0 }, { type: 'whaleFed', pid: 7 }]; ms.read(); ms.read();
+    check('the older one is filled first, others\' deeds and the same event twice do not count', ms.sets[0].n.feed === 2 && ms.sets[1].n.feed === 1, JSON.stringify(ms.sets.map((s) => s.n)));
+    const again = createMissions({ game: () => game, me: () => 0, online: () => false, hint() {}, store, now: () => now }); again.tick(); check('a new start knows them', again.sets[1]?.n.feed === 1);
+    far = true; check('with a server nothing of the phone\'s own stands there', !ms.sets.length); said.length = 0;
+    ms.take({ sets: [{ day: 20001, left: 7200, draw: ['scan', 'fair'], n: { feed: 2 }, got: 0 }], news: { done: ['feed'], gifts: [] } });
+    check('what the server says, with its time and its news', ms.sets.length === 1 && ms.groups().find((q) => q.count).rows[0].done && Math.round((ms.sets[0].until - now) / 1000) === 7200 && /Daily mission done: Feed 2 whales/.test(said[0]), said.join());
+    now += 7300000; check('run out: it goes by itself', !ms.sets.length && !ms.groups().length);
+  }
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+restore();
+t.done();
+</script>

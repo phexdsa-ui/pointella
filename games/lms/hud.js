@@ -34,6 +34,7 @@ export const HUD_PARTS = [
   ['label', '.lms-lbl:not(#meWin .lms-lbl)'],   // the small word under an icon disc (discLabel)
   ['watch bar', '#watch .wv-bar'],
   ['system card', '.gal-board'],   // the picked system on the galaxy map (galaxy-view.js)
+  ['whale card', '#whale'],   // feed a whale (whale-card.js): beside it, likewise
   ['place card', '#place'],   // a spot's coordinates (place-card.js): beside its spot, so it may lie over the rest
   ['flag time', '#flWhen'],   // an event flag's time (marks-view.js), beside the flag
   ['rally', '#rbar'],   // a rally you are in, its attack's count, its flight (rally-view.js)

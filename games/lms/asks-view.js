@@ -77,9 +77,10 @@ export function createAsks(ui) {
   const war = createWarTab(ui, { here: () => ui.hereSys(), place: (sys) => shortText(ui.sysInfo(sys)) });
   const overview = createOverview({
     tab: $('ovTab'), panel: $('overview'), veil: $('ovVeil'), all: () => ui.g.mode === 'chill',
-    rows: () => overviewRows(ui.g, ui.ME, { flags: ui.flags.groups(), war: war.groups(), asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, name: ui.g.P(Number(el.dataset.pid))?.name, left: Number(el.dataset.until) - ui.g.T })) }),
+    rows: () => overviewRows(ui.g, ui.ME, { missions: ui.missions.groups(), flags: ui.flags.groups(), war: war.groups(), asks: [...$('asks').children].reverse().map((el) => ({ id: el.dataset.pid, icon: el.dataset.kind === 'defend' ? 'defend' : 'attack', text: el.title, name: ui.g.P(Number(el.dataset.pid))?.name, left: Number(el.dataset.until) - ui.g.T })) }),
     act(a) {
       if (a.go) lookThere(a.go.x, a.go.y, a.go.wide);
+      else if (a.missions) ui.missionsView.open();
       else if (a.place) ui.goPlace(a.place);
       else if (a.boost != null) { ui.boostFleets([ui.g.F(a.boost)]); return false; }   // the panel stays: there may be more to speed up
       else if (a.pick) { ui.closeRing(); ui.view.selected.clear(); for (const id of a.pick) ui.view.selected.add(id); ui.updateSide(); ui.hint(txt('{n} selected: tap the map', { n: a.pick.length }), 2600); }

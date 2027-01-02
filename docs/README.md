@@ -56,6 +56,8 @@ request keeps these true and extends them: what to update is listed in
 | [lms/system-3d.md](lms/system-3d.md) | Last Man Standing: your star system live in 3D, with every order of the flat map: the 3D key beside the minimap, what it shows, how you play in it, the planets' shadows, how it opens. |
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |
 | [lms/levels.md](lms/levels.md) | Last Man Standing: structure levels 1 to 3, the ⬆ Upgrade key, what each level costs and adds. Built. |
+| [lms/missions.md](lms/missions.md) | Last Man Standing: the missions: the daily set, missions for points, daily elite and weekly legend. |
+| [lms/whales.md](lms/whales.md) | Last Man Standing: the space whales, where they swim and how you feed them. |
 | [lms/planets.md](lms/planets.md) | Last Man Standing: lair guards (built), the planet card (built: tap a planet), the suppression network and the planet upgrades (built). |
 | [lms/galaxy.md](lms/galaxy.md) | Last Man Standing: the chill galaxy (400 systems, four spiral arms, zones, lanes, barriers, the core and the vault); built: the view (`?galaxy`), the tactical map with its Grid key, online systems, discovery, zones in play and the walls and the core's ancient structures (steps 1 to 4a). |
 | [lms/built.md](lms/built.md) | Last Man Standing: draft of the 🏗 page: what you or your team built, one system at a time with a picker for the others, 3D dot models, numbers, actions, Watch and Jump. Built (all four steps): the system you are in, Repair, Defend, Take down, the sheet of your team's systems online, Watch. |

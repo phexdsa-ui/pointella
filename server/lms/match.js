@@ -51,7 +51,7 @@ import { createBots } from '../../games/lms/bots.js';
 import { RIFT, riftPlayers } from '../../games/lms/rift.js';
 import { fleetOk } from '../../games/lms/fleets.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
-import { wakeSystem, carryOf } from '../../games/lms/travel.js';
+import { wakeSystem, carryOf, noWay } from '../../games/lms/travel.js';
 import { COINS } from '../../games/lms/points.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { warOf } from '../../games/lms/fights.js';
@@ -65,6 +65,8 @@ import { createStand } from './stand.js';
 import { createMarket } from './market.js';
 import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
+import { count, deedsFor, giftKind, paysFor, visit } from '../../games/lms/missions.js';
+import { TIERS, WHY, dear, jobsIn } from '../../games/lms/jobs.js';
 import { cleanTales, mergeTales, contactToday, dayOf } from '../../games/lms/tales.js';
 import { createSocial } from './social.js';
 import { createMail, MAIL } from './mail.js';
@@ -167,7 +169,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const hallMsg = (token, team) => (galaxy ? { hall: galaxy.gx.hallFor(galaxy.sys, token), halls: galaxy.gx.hallsOf(team) } : {});
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), testers: testers(), ships: [...seats.values()].map((x) => [x.pid, shipsAt(x.pid)]).filter((e) => e[1]), whos: [...seats.values()].map((x) => [x.pid, whoAt(x.pid)]).filter((e) => e[1]), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf(), tags: m.tags(), decos: m.decos(), cmds: m.cmds(), looks: galaxy.gx.looks.get(tokenOf(s.pid)) ?? null, commander: galaxy.gx.commanders.get(tokenOf(s.pid)) ?? null, ...hallMsg(tokenOf(s.pid), g.P(s.pid).team) }) }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), testers: testers(), ships: [...seats.values()].map((x) => [x.pid, shipsAt(x.pid)]).filter((e) => e[1]), whos: [...seats.values()].map((x) => [x.pid, whoAt(x.pid)]).filter((e) => e[1]), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(tokenOf(s.pid)), opened: galaxy.gx.openOf(tokenOf(s.pid)), ...(galaxy.gx.isLit(tokenOf(s.pid)) && { lit: true }), ...galaxy.gx.warOf(), tags: m.tags(), decos: m.decos(), cmds: m.cmds(), looks: galaxy.gx.looks.get(tokenOf(s.pid)) ?? null, commander: galaxy.gx.commanders.get(tokenOf(s.pid)) ?? null, ...hallMsg(tokenOf(s.pid), g.P(s.pid).team) }) }));
     seatNews(s.pid); roomNews();
   }
 
@@ -427,24 +429,20 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     where = text;
     for (const m of systems()) m.send(text);
   }
-  // the walls: a built veil anchor opens the veil for its team, a beaten Warden the Warden line for every
-  // team that fought it; everyone in the galaxy hears it (a phone keeps its own team's)
+  // the walls: a built veil anchor opens the veil for its team, everyone in the galaxy hears it (a phone
+  // keeps its own team's). A beaten Warden opens the Warden line for everyone who fought it, and only they hear it
   function openings(m) {
     const opens = [];
     for (const s of m.g.structs) if (s.kind === 'anchor' && s.built) opens.push([s.team, 'veil', m.g.P(s.owner)?.name]);
-    // the core (ancients.js): a repaired ancient gate opens the gravity rift; a repaired beacon shows the team every core system
+    // the core (ancients.js): a repaired ancient gate opens the gravity rift; a repaired beacon lights the core for its team
     for (const s of m.g.structs) if (s.kind === 'gateway' && s.built) opens.push([s.team, 'rift', m.g.P(s.owner)?.name]);
     m.lit ??= new Set();   // beacons already shining (the server's own mark, not the rules')
     for (const s of m.g.structs) if (s.kind === 'beacon' && s.built && !m.lit.has(s.id)) {
       m.lit.add(s.id);
-      const by = m.g.P(s.owner)?.name ?? null;
-      for (const c of gx.gal.systems) if (c.zone === 'core' && gx.find(s.team, c.id, by)) {
-        const text = JSON.stringify({ t: 'found', sys: c.id, team: s.team, by, beacon: true });
-        for (const x of systems()) x.send(text);
-      }
+      if (gx.light(s.team)) { const text = JSON.stringify({ t: 'lit', team: s.team, by: m.g.P(s.owner)?.name ?? null }); for (const x of systems()) x.send(text); }
     }
     const wins = m.g.wardenWins;
-    for (let i = m.wardensSeen ?? 0; i < wins.length; i++) for (const t of wins[i].teams) opens.push([t, 'warden', null]);
+    for (let i = m.wardensSeen ?? 0; i < wins.length; i++) for (const [token, s] of m.seats) if (wins[i].who.includes(s.pid) && gx.beat(token)) s.send(JSON.stringify({ t: 'opened', wall: 'warden', mine: true }));
     m.wardensSeen = wins.length;
     for (const [team, wall, by] of opens) if (gx.open(team, wall, by)) {
       const text = JSON.stringify({ t: 'opened', team, wall, by: by ?? null });
@@ -489,7 +487,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     for (const [t, tell] of socks) if (mate(t) && !who.mutes(t, token)) tell({ ...line, me: t === token });
   }
   const warText = () => JSON.stringify({ t: 'war', ...gx.warOf() });
-  let warSaid = '', warIn = 60;
+  let warSaid = '', warIn = 60, dayIn = 20;
   // step 6 (wings.md): trophies, earned by the Wings of the people on the side that did it (one each, choice):
   // a prize taken (banner), a monster beaten in the core (wreck), a Rift Breach won (shard); the vault comes with it
   function trophy(m, team, kind, what) {
@@ -554,8 +552,72 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       }
     }
   }
+  // the daily missions (games/lms/missions.js, docs/lms/missions.md): kept for each person, counted from what happens in the game, given at once
+  // and the missions for points (jobs.js): a monster is called into the system you are in; whoever paid for it has it in their own list
+  const jobAt = (id) => systems().find((m) => !m.done && jobsIn(m.g).some((q) => q.job.id === id)) ?? null;
+  const seatOf = (token) => { const m = systems().find((x) => x.seats.get(token)?.send); return m ? { m, pid: m.seats.get(token).pid } : null; };
+  const leftOf = ({ until, ...o }) => ({ ...o, left: Math.max(0, Math.round((until - now()) / 1000)) });
+  function tellMissions(token, news) {
+    const ms = gx?.missionsOf(token), say = socks.get(token); if (!ms || !say) return;
+    say({ t: 'missions', sets: ms.sets.filter((s) => s.until > now()).map(leftOf), jobs: ms.jobs.filter((j) => j.until > now()).map((j) => { const at = j.paid && !j.done ? jobAt(j.id) : null; return { ...leftOf(j), ...(at && { at: at.sys }) }; }), ...(news && { news }) });
+  }
+  function missionDay(token, tell = false) {
+    const ms = gx?.missionsOf(token); if (!ms) return; const s = seatOf(token), is = visit(ms, token, now(), levelAt(s?.m.g.P(s.pid).xp ?? 0)); if (is) gx.touched(); if (is || tell) tellMissions(token);
+    for (const j of ms.jobs) if (j.due && s) payJob(token, j);
+  }
+  // a beaten one's reward; with its owner not in the galaxy it waits for them
+  function payJob(token, j) {
+    const s = seatOf(token), r = paysFor(j); gx.touched(); j.done = true; delete j.k; if (!s) { j.due = true; return; }
+    delete j.due; s.m.g.grant(s.pid, 'treasure', r.n, r.key); s.m.g.earn(s.pid, 'job', r.xp); tellMissions(token, { job: { id: j.id, tier: j.tier, kind: j.kind } });
+  }
+  function jobDone(id) { for (const [token, p] of gx.people) for (const j of p.missions?.jobs ?? []) if (j.id === id && j.paid && !j.done) payJob(token, j); }
+  // now and then: what is left of a legend is written down, and a monster whose time is up goes
+  function jobsKept() {
+    const here = systems().flatMap((m) => jobsIn(m.g).map((q) => [m, q])); if (!here.length) return; const own = new Map();
+    for (const p of gx.people.values()) for (const j of p.missions?.jobs ?? []) if (j.paid && !j.done && j.until > now()) own.set(j.id, [...(own.get(j.id) ?? []), j]);
+    for (const [m, q] of here) {
+      const list = own.get(q.job.id); if (!list) { m.g.jobOff(q.job.pid, q.job.id); continue; }
+      if (q.job.tier === 'legend') { const k = Math.round(q.hp / m.g.monHp(q.kind, q) * 1000) / 1000; for (const j of list) if (k < 1 && k > 0 && j.k !== k) { j.k = k; gx.touched(); } }
+    }
+  }
+  // start: pay and call it; call: bring it here (again); join: pay in for one a teammate called into this system
+  function jobAsk(m, token, pid, { do: what, id }, no) {
+    const ms = gx.missionsOf(token), p = m.g.P(pid); if (!ms || !p || typeof id !== 'string') return;
+    let j = ms.jobs.find((q) => q.id === id); const mine = !!j, t = now();
+    if (what === 'join' && !j) {
+      const q = jobsIn(m.g).find((o) => o.job.id === id), from = q && [...gx.people.values()].flatMap((o) => o.missions?.jobs ?? []).find((o) => o.id === id && o.paid && !o.done && o.until > t);
+      if (from) j = { id, tier: from.tier, kind: from.kind, lv: from.lv, until: from.until, ...(from.k && { k: from.k }) };
+    }
+    if (!j || j.done || j.until <= t) { no(WHY.over); return; }
+    if (what !== 'call' && j.paid) { no(WHY.paid); return; }
+    if (what === 'call' && !j.paid) { no(WHY.start); return; }
+    const cost = TIERS[j.tier].cost; if (!j.paid && p.pts.mp < cost) { no(dear(cost, p.pts.mp)); return; }
+    if (what !== 'join') {
+      const at = jobAt(id); if (at === m) { tellMissions(token); return; }
+      if (at) { const r = at.g.jobOff(pid, id); if (!r.ok) { no(r.why); return; } if (j.tier === 'legend' && r.k < 1) j.k = r.k; }
+      const r = m.g.job(pid, { id, tier: j.tier, kind: j.kind, lv: j.lv, ...(j.k && { hp: j.k }) }); if (!r.ok) { no(r.why); return; }
+    }
+    if (!j.paid) { m.g.grant(pid, 'mp', -cost); j.paid = true; if (!mine) ms.jobs.push(j); }
+    gx.touched(); tellMissions(token);
+  }
+  function missionDone(m, token, task, n = 1) {
+    const ms = gx?.missionsOf(token), pid = m.seats.get(token)?.pid; if (!ms || pid === undefined) return;
+    const r = count(ms, task, n, now()); if (!r) return; gx.touched();
+    for (const q of r.gifts) { m.g.grant(pid, 'coins', q.coins); if (q.treasure) m.g.grant(pid, 'treasure', q.treasure, giftKind(token, q.day)); m.g.earn(pid, 'job', q.xp); }
+    tellMissions(token, { done: r.done, gifts: r.gifts });
+  }
+  const counted = new WeakSet();   // events by command have the time of the step before, so each is looked at by itself
+  function missionDeeds(m) {
+    if (m.sys === null) return; let of = null;
+    for (const e of m.g.events) {
+      if (counted.has(e)) continue; counted.add(e); if (e.type === 'monsterDown' && e.job) jobDone(e.job); const list = deedsFor(e); if (!list.length) continue;
+      of ??= new Map([...m.seats].filter(([, s]) => s.send).map(([token, s]) => [s.pid, token]));
+      for (const [pid, task, n] of list) if (of.has(pid)) missionDone(m, of.get(pid), task, n);
+    }
+  }
   function trophies(m) {
     losses(m);
+    missionDeeds(m);
     ownPieces(m);
     if (m.sys !== null && gx.gal.systems[m.sys]?.zone === 'core') for (const e of m.g.events) {
       if (e.T <= (m.trT ?? -1)) continue;
@@ -596,13 +658,12 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     warSaid = text; warIn = 60;
     for (const x of systems()) x.send(text);
   }
-  // the first of a team in a system finds it for the whole team: everyone in the galaxy hears it (a phone keeps its own team's)
+  // a person's first time in a system: they found it, for themselves (Phex: "scanning should be personal")
   function discover(m, token) {
     const p = m.g.P(m.seats.get(token)?.pid);
-    if (!p || !gx.find(p.team, m.sys, p.name)) return;
+    if (!p || !gx.find(token, m.sys)) return;
     gx.wings.points(token, 'found'); m.g.earn(p.id, 'found');   // your ship's level (games/lms/levels.js)
-    const text = JSON.stringify({ t: 'found', sys: m.sys, team: p.team, by: p.name });
-    for (const x of systems()) x.send(text);
+    m.seats.get(token).send(JSON.stringify({ t: 'found', sys: m.sys }));
   }
   const galaxyCopy = (bye) => JSON.stringify({ t: 'galcopy', galaxy: gx.seed, at: gx.at, data: seal(gx.copy(matches)), ...(bye && { bye }) });
   function sendGalaxy(bye) {
@@ -672,6 +733,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (lounge.size && (standIn -= dt) <= 0) { standIn = STAND_S; tellStand(); }
       for (const m of matches) if (m.done) m.stand?.end();
       if (gx) for (const m of matches) if (!m.done && (m.sys !== null || m.mode === 'rift')) trophies(m);
+      if (gx && (dayIn -= dt) <= 0) { dayIn = 20; for (const m of systems()) for (const [token, s] of m.seats) if (s.send) missionDay(token); jobsKept(); }   // the next set at 00:00 UTC
       if (gx) { tellWar(dt); upkeep(dt); }
       for (const m of matches) if (m.done && m.sys !== null) gx.sleep(m);   // asleep: its record stays
       matches = matches.filter((m) => !m.done);
@@ -716,9 +778,10 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       // into match m; null: no room for a new one
       function enter(m, name, team = null, carry = null) {
         if (!m) { say({ t: 'full' }); return false; }
+        if (carry && m.sys !== null) carry = { ...carry, scanned: gx.scansOf(token, m.sys) };   // what they scanned here before
         if (!m.join(token, send, name, team, carry)) { say({ t: 'no', name: 'join', why: 'that match is full' }); return false; }
         match = m; waiting.delete(send);
-        if (m.sys !== null) { discover(m, token); setFar(m, token); }
+        if (m.sys !== null) { discover(m, token); setFar(m, token); missionDay(token, true); if (m.g.fair != null) missionDone(m, token, 'fair'); }
         const p = m.g.P(m.seats.get(token).pid); if (people) { people.touch(token, p.name, m.sys !== null ? p.team : null); social.met([token, ...[...m.seats].filter(([t, s]) => s.send && t !== token).map(([t]) => t)]); m.retag(token); }
         return true;
       }
@@ -761,6 +824,10 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
             if (m.name === 'giveWing' && !gx?.wings.of(token)) { say({ t: 'no', name: 'giveWing', why: 'You are in no Wing' }); return; }
             const r = match.command(token, m.name, m.args);
             if (m.name === 'giveWing' && r?.ok) for (const t of gx.wings.give(token, r.n) ?? []) tellWing(t);   // the Wing bank (wings.md step 3b)
+            if (m.name === 'scan' && r?.ok && match.sys !== null) {
+              gx.scan(token, match.sys, m.args[0]);
+              if (r.find.kind === 'junk') { const col = gx.looksOf(token); takeLoot(col, `junk-${r.find.key}`); say({ t: 'looks', looks: col }); }   // junk lies with the looks
+            }
             if (m.name === 'repair' && r?.took && match.sys !== null) tookOver(match, m.args[0], token);
             if (m.name === 'build' && r?.ok && match.sys !== null) { gx.builder(match.sys, r.id, token); gx.wings.points(token, 'built'); }   // the 🏗 page's Mine across systems
             return;
@@ -769,10 +836,11 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const to = Array.isArray(m.args) ? m.args[0] : null, s = match.seats.get(token);
           if (!s || !gx.gal.systems[to]) return;
           if (!awake(to) && systems().length >= MAX_AWAKE) { say({ t: 'no', name: 'jump', why: 'The galaxy is busy: try again in a minute' }); return; }
-          // the walls (walls.js): only the way in, and not while exploring
-          const team = match.g.P(s.pid).team, shut = gx.shut(team, match.sys, to);
+          // the walls (walls.js): only the way in, while exploring only the Warden line
+          const shut = gx.shut(token, match.sys, to), is = gx.jumpOf(token, to);
           if (shut.length) { say({ t: 'no', name: 'jump', why: shutWhy(shut[0]) }); return; }
-          const name = match.g.P(s.pid).name, r = match.command(token, 'jump', m.args);
+          if (!is) { say({ t: 'no', name: 'jump', why: noWay() }); return; }
+          const name = match.g.P(s.pid).name, r = match.command(token, 'jump', [to, is]);
           if (!r?.ok) return;
           match.gone(token);
           watching?.unwatch(send); watching = null;
@@ -949,6 +1017,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
             default: no('?');
           }
         },
+        job(m) { if (gx && match.sys !== null) { const pid = match.seats.get(token)?.pid; jobAsk(match, token, pid, m, (why) => say({ t: 'no', name: 'job', why })); } },
         // the Market: Ivan's day with your junk (open), and a piece of it sold (sale): counted again here, paid once
         market(m) {
           if (!gx || match.sys === null) return;
@@ -989,6 +1058,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (!people) { say({ t: 'tales', kept: false }); return; }
           const day = dayOf(now()), s = mergeTales(cleanTales(people.touch(token).tales), cleanTales(m.have), day), fresh = m.ask === true ? contactToday(s, day) : null;
           people.tales(token, s); say({ t: 'tales', kept: true, tales: s, fresh });
+          if (m.ask === false && s.talked === day && match?.sys != null) missionDone(match, token, 'talk');   // a talk is through, also one heard again
         },
         // friends and the blacklist (social.js): do undefined asks for the page, look for one person
         people(m) {

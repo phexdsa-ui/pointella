@@ -60,11 +60,11 @@ export function sectorPainter(gl) {
       span(() => { const q = p.runs; for (let i = 0; i < q.length; i += 4) { const dx = q[i + 2] - q[i], dy = q[i + 3] - q[i + 1], l = Math.hypot(dx, dy); if (!l) continue; const u = dx / l, w = dy / l, c = (end, s) => all.push(q[i + end * 2], q[i + 1 + end * 2], -w * s + (end ? u : -u), u * s + (end ? w : -w), end * l, s); c(0, 1); c(0, -1); c(1, 1); c(1, 1); c(0, -1); c(1, -1); } });
       span(() => { for (let i = 0; i < p.skin.length; i += 2) for (const [s, t] of [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]]) all.push(p.skin[i], p.skin[i + 1], s, t, s, t); });
       return spans; });
-    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(all), gl.STATIC_DRAW);
+    const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(all), gl.STATIC_DRAW);
     ['p', 'n', 'e'].forEach((name, i) => { const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, FLOATS * 4, i * 8); });
-    return { vao, spans, size };
+    return { vao, buf, spans, size };
   }
-  return (cut, i, v, { a, grid, close, inks, from = [0, 0], to = from, W, H }) => {
+  const paint = (cut, i, v, { a, grid, close, inks, from = [0, 0], to = from, W, H }) => {
     let m = made.get(cut); if (!m) made.set(cut, m = build(cut));
     const k = v.k * v.dpr, draw = (kind, alpha) => { const [first, n] = m.spans[i][kind]; if (!n || alpha < 0.004) return; gl.uniform1i(U.kind, kind); gl.uniform1f(U.a, alpha); gl.drawArrays(gl.TRIANGLES, first, n); };
     gl.useProgram(prog); gl.bindVertexArray(m.vao); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -72,4 +72,6 @@ export function sectorPainter(gl) {
     gl.uniform2f(U.size, W, H); gl.uniform2f(U.from, ...from); gl.uniform2f(U.to, ...to); gl.uniform1f(U.px, k); gl.uniform1f(U.dpr, v.dpr); gl.uniform1f(U.grain, m.size); gl.uniform3f(U.ink, ...inks[0]); gl.uniform3f(U.ink2, ...(inks[1] ?? inks[0])); gl.uniform1i(U.dotted, close ? 1 : 0);
     draw(FILL, 0.13 * a); draw(SKIN, (close ? 0.3 : 0.26) * a * Math.max(0, Math.min(1, (9 - v.z) / 4))); if (grid) draw(LINE, (close ? 0.95 : 0.8) * a); draw(EDGE, a);
   };
+  paint.forget = (cut) => { const m = made.get(cut); if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); made.delete(cut); } };
+  return paint;
 }

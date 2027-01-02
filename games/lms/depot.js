@@ -13,7 +13,7 @@
 //
 //   const dp = createDepot({ before, state, go })     go(kind id) -> what its key does, or null
 //   dp.open(tab) / dp.close() / dp.isOpen / dp.tab / dp.show(tab) / dp.refresh()   refresh: what you have changed
-import { LOOT, LOOT_IDS, JUNK, RARITY, DUST_PRICE, ownsGear } from './treasure.js';
+import { LOOT, LOOT_IDS, JUNK, RARITY, DUST_PRICE, SURE, ownsGear } from './treasure.js';
 import { drawLook } from './look-tile.js';
 import { drawJunk, junkSheet } from './junk-art.js';
 import { drawMonster, drawTreasure } from './monsters.js';
@@ -32,8 +32,8 @@ export const KINDS = Object.freeze([
   { id: 'resources', icon: 'ore', name: txt('Resources'), about: txt('In your bank. It travels with you from system to system.'), none: txt('Your bank is empty. Send a fleet to gather.'), key: { icon: 'store', word: txt('Trading post') },
     items: (s) => s.bank && RES_KEYS.filter((k) => s.bank[k] >= 1).map((k) => ({ id: k, name: txt(SHAPES[k].name), n: Math.floor(s.bank[k]), sum: true, icon: k })) },
   { id: 'treasures', icon: 'treasure', name: txt('Treasures'), about: txt('Still shut. It opens at your Wing\'s hall, your mothership at the heart.'), none: txt('No treasures yet. Beat a monster to win one.'), key: { icon: 'hall', word: txt('Open them') },
-    items: (s) => s.treasures && MONSTER_IDS.filter((k) => s.treasures[k] > 0).map((k) => ({ id: k, name: MONSTERS[k].name, n: s.treasures[k], sum: true,
-      draw: (g, w, h) => { drawMonster(g, k, w / 2, h * 0.42, Math.min(w, h) * 0.17, 1.5); drawTreasure(g, w * 0.74, h * 0.74, h * 0.085, 1); } })) },
+    items: (s) => s.treasures && [...Object.keys(SURE), ...MONSTER_IDS].filter((k) => s.treasures[k] > 0).map((k) => ({ id: k, name: SURE[k] ?? MONSTERS[k].name, n: s.treasures[k], sum: true, ...(SURE[k] && rarity(k)),
+      draw: (g, w, h) => { if (SURE[k]) { drawTreasure(g, w / 2, h / 2, h * 0.2, 1); return; } drawMonster(g, k, w / 2, h * 0.42, Math.min(w, h) * 0.17, 1.5); drawTreasure(g, w * 0.74, h * 0.74, h * 0.085, 1); } })) },
   { id: 'looks', icon: 'ships', name: txt('Looks'), about: txt('A copy of a look you have turns into dust.'), none: txt('No looks yet. They come out of treasures.'), key: { icon: 'inside', word: txt('To the Hangar') },
     items: (s) => [...(s.looks.dust ? [{ id: 'dust', name: txt('Dust'), n: s.looks.dust, sum: true, icon: 'glow', note: txt('{n} dust buys a look you pick', { n: DUST_PRICE }) }] : []),
       ...LOOT_IDS.filter((id) => LOOT[id].slot !== 'gear' && s.looks.owned[id]).map((id) => ({ id, name: LOOT[id].name, n: s.looks.owned[id], ...rarity(LOOT[id].rarity), on: worn(s.looks, LOOT[id]),

@@ -64,9 +64,9 @@ export function areaMap(gal, shape, id) {
 // Inside a sector every system has its own ground: all that is nearer to it than to another system of that sector.
 export function plotAt(map, gal, p) { const o = map.sectors[sectorAt(map, p)]; let best = Infinity, id = -1; for (const i of o?.ids ?? []) { const s = gal.systems[i], d = (s.x - p[0]) ** 2 + (s.y - p[1]) ** 2; if (d < best) { best = d; id = i; } } return id; }
 export function plotLines(map, gal, gap) { const out = []; borders(map, gal, gap, (k, dots) => { for (const d of dots) if (d) out.push(d[0], d[1]); }); return out; }
-export function plotRuns(map, gal, gap) { // the same borders as lines, for each sector [x, y, x, y, ...]: from, to, from, to
+export function plotRuns(map, gal, gap, known = null) { // known: only the grounds of these systems; the same borders as lines, for each sector [x, y, x, y, ...]: from, to, from, to
   const out = map.sectors.map(() => []);
-  borders(map, gal, gap, (k, dots, hx, hy) => { let from = null, last = null; for (const d of [...dots, null]) { if (d) { from ??= d; last = d; } else if (from) { out[k].push(from[0] - hx, from[1] - hy, last[0] + hx, last[1] + hy); from = null; } } }); return out;
+  borders(map, gal, gap, (k, dots, hx, hy) => { let from = null, last = null; for (const d of [...dots, null]) { if (d) { from ??= d; last = d; } else if (from) { out[k].push(from[0] - hx, from[1] - hy, last[0] + hx, last[1] + hy); from = null; } } }, known); return out;
 }
 // the border of each sector as closed ways round it: [[[x, y], ...], ...] for each
 export function outlines(map) {
@@ -77,10 +77,10 @@ export function outlines(map) {
     for (const list of next.values()) while (list.length) { const loop = []; let e = list.pop(); while (e) { const [a, b] = e; put(loop, a[0], a[1]); if (a[0] === b[0] && a[0]) { const d = ((b[1] - a[1] + spokes * 1.5) % spokes) - spokes / 2; for (let i = 1; i < FINE; i++) put(loop, a[0], a[1] + d * i / FINE); } e = next.get(b[0] ? b[0] * spokes + b[1] % spokes : 0)?.pop(); } loops.push(loop); }
     return loops; });
 }
-function borders(map, gal, gap, put) {
+function borders(map, gal, gap, put, known = null) {
   const R = map.rings * map.step;
   map.sectors.forEach((o, k) => { const S = o.ids.map((id) => gal.systems[id]);
-    for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { // on the line between two, the stretch no third one is nearer to
+    for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { if (known && !known.has(S[i].id) && !known.has(S[j].id)) continue; // on the line between two, the stretch no third one is nearer to
       const a = S[i], b = S[j], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, l = Math.hypot(b.x - a.x, b.y - a.y); if (!l) continue; const ux = (a.y - b.y) / l, uy = (b.x - a.x) / l; let lo = -2 * R, hi = 2 * R;
       for (const c of S) { if (c === a || c === b) continue; const q = ((c.x - mx) ** 2 + (c.y - my) ** 2 - l * l / 4) / 2, w = (c.x - mx) * ux + (c.y - my) * uy; if (Math.abs(w) < 1e-9) { if (q < 0) lo = hi; } else if (w > 0) hi = Math.min(hi, q / w); else lo = Math.max(lo, q / w); if (lo >= hi) break; }
       if (hi - lo < gap / 2) continue; const n = Math.max(1, Math.round((hi - lo) / gap)), dots = [], h = (hi - lo) / n / 2; for (let e = 0; e < n; e++) { const v = lo + (2 * e + 1) * h, x = mx + ux * v, y = my + uy * v; dots.push(sectorAt(map, [x, y]) === k ? [x, y] : null); } put(k, dots, ux * h, uy * h);

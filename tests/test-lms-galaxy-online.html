@@ -104,23 +104,37 @@ try {
   section('a jump from the galaxy view');
   $('cam-galaxy').click();
   check('🌌 opens the galaxy', L.galView.isOpen);
-  L.galView.pick(bob.sys);
-  check('Jump there is ready for Bob\'s system (no lane from here needed while exploring)', !$('gk-visit').disabled && !gal.near[home].includes(bob.sys));
-  section('discovery');
-  check('your team has found only its home, its Aerie and its Wing hall systems, and the four fairs: the map says so', L.galView.known?.size === 50 && L.galView.known.has(home) && L.galView.known.has(gal.aeries[team]) && gal.halls[team].every((i) => L.galView.known.has(i)) && L.galView.known.has(gal.owns[team]) && L.galView.isKnown(home));
-  check('Bob\'s system is not found yet: no name, only its zone', L.galView.caption.name === 'Unknown system' && /not found yet/.test(L.galView.caption.about), JSON.stringify(L.galView.caption));
-  const cap = (fr) => { const c = fr.contentDocument.querySelector('#galaxy canvas'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
-  check('the map draws it (as a grey dot)', cap(f).some((v, i) => i % 4 === 3 && v > 0));
+  section('your map is your own');
+  const gx = lobby.galaxy, gv = L.galView, token = [...lobby.matches.find((m) => m.sys === home).seats.keys()][0];
+  check('you know your home, your Aerie and your Wing hall systems, and the fairs', gv.known?.size === 50 && gv.known.has(home) && gv.known.has(gal.aeries[team]) && gal.halls[team].every((i) => gv.known.has(i)) && gv.known.has(gal.owns[team]) && gv.isKnown(home));
+  const ways = gv.ways, next = ways.find((o) => o.from === home)?.to, near = ways.map((o) => o.to);
+  check('ways lead on into the dark, one for every lane from a system you know', ways.length > 0 && next !== undefined && ways.every((o) => gv.isKnown(o.from) && !gv.isKnown(o.to) && gal.near[o.from].includes(o.to)), ways.length);
+  gv.pick(bob.sys);
+  check('Bob\'s system is not on your map: nothing to pick, nothing to jump to', !near.includes(bob.sys) && gv.picked === -1 && $('gk-visit').disabled);
+  L.g.jump(L.ME, bob.sys); await new Promise((r) => setTimeout(r, 600));
+  check('…and no jump goes there, also while exploring', L.net.sys === home && /No lane leads there/.test(L.net.jumpOf(bob.sys).why ?? ''));
+  gv.pick(next); await new Promise((r) => setTimeout(r, 200));
+  check('the end of a way: no name, and what it costs', gv.picked === next && gv.caption.name === 'Unknown system' && /into the dark/.test(gv.caption.about) && !JSON.stringify(gv.caption).includes(gal.systems[next].name) && !$('galaxy').textContent.includes(gal.systems[next].name) && [...d.querySelectorAll('#galaxy .gb-stat')].some((c) => c.dataset.icon === 'ep' && c.textContent.includes('4')), JSON.stringify(gv.caption));
+  const ep = L.g.P(L.ME).pts.ep;
+  await tap($('gk-visit'));
+  check('Jump follows it: you are there, for 4 exploration points', await until(() => L.net.sys === next && L.running, 8000) && await until(() => Math.floor(L.g.P(L.ME).pts.ep) === Math.floor(ep) - 4, 4000), `sys ${L.net.sys} ${ep} -> ${L.g.P(L.ME).pts.ep}`);
+  check('you know it now, with its name, and new ways lead on from there', await until(() => L.net.found?.has(next) && gv.isKnown(next)) && gv.known.size === 51 && gv.nameFor(next) === gal.systems[next].name && gv.ways.some((o) => o.from === next));
+  check('the server keeps it for you alone', gx.knows(token, next) && gx.people.size === 2 && !gx.knows([...gx.people.keys()].find((k) => k !== token), next));
+  $('cam-galaxy').click(); gv.pick(home); await tap($('gk-visit'));
+  check('back home costs nothing: you know it', await until(() => L.net.sys === home && L.running, 8000) && Math.floor(L.g.P(L.ME).pts.ep) === Math.floor(ep) - 4);
+
+  section('into a system you know');
+  const learn = (i) => { gx.find(token, i); L.net.found.add(i); gv.setKnown(L.net.found); };   // as if discovered before
+  learn(bob.sys);
   const energy = L.g.P(L.ME).energy;
+  $('cam-galaxy').click(); gv.pick(bob.sys);
+  check('Jump there is ready for Bob\'s system (no lane from here needed while exploring)', !$('gk-visit').disabled && !gal.near[home].includes(bob.sys));
   await tap($('gk-visit'));
   check('the jump: you are in Bob\'s system, on your own team', await until(() => L.net.sys === bob.sys && L.running, 8000) && L.g.P(L.ME).team === team, `sys ${L.net.sys}`);
   const there = lobby.matches.find((m) => m.sys === bob.sys);
   check('the server: two people in that system now, Bob sees you', there.people() === 2 && there.g.P(L.ME).away === false && bob.got.some((m) => m.t === 'tick' && m.c.some((c) => c[1] === 'seat' && c[2] === L.ME)));
   check('free while exploring: your energy came along whole', Math.abs(L.g.P(L.ME).energy - energy) < 5, `${energy} -> ${L.g.P(L.ME).energy}`);
   check('the galaxy closed and says where you are', !L.galView.isOpen && L.galView.here === bob.sys && L.galHere === bob.sys);
-  check('you found it: your team knows it now, with its name', await until(() => L.net.found?.has(bob.sys) && L.galView.isKnown(bob.sys)) && L.galView.known.size === 51);
-  check('the Team chat says so', await until(() => d.querySelector('.lines.team')?.textContent.includes(`You found ${gal.systems[bob.sys].name}`)), d.querySelector('.lines.team')?.textContent.slice(-200));
-  check('the server keeps it for your team, not for Bob\'s', lobby.galaxy.foundOf(team).includes(bob.sys) && lobby.galaxy.foundOf(lobby.matches.find((m) => m.sys === bob.sys).g.P(bob.pid).team).length === 50);
   check('your home empties and is counted no more', await until(() => L.galView.people.get(bob.sys) === 2 && !L.galView.people.has(home)), JSON.stringify([...L.galView.people]));
   $('cam-galaxy').click(); L.galView.pick(bob.sys);
   check('Jump there is off for the system you are in', $('gk-visit').disabled);
@@ -129,7 +143,8 @@ try {
   section('battles (step 4b, war.js): a prize taken');
   {
     const prize = gal.systems.find((x) => x.prize && x.front === team);
-    L.g.jump(L.ME, prize.id);
+    learn(prize.id); check('the Warden line stands while exploring: no way in without a Warden beaten', /Warden line is shut for you/.test(L.net.jumpOf(prize.id).why ?? '') && !L.g.jump(L.ME, prize.id).ok);
+    gx.beat(token); L.net.opened.add('warden'); L.g.jump(L.ME, prize.id);
     check('into a prize system of a battle zone', await until(() => L.net.sys === prize.id && L.running, 8000), `sys ${L.net.sys}`);
     const pm = lobby.matches.find((m) => m.sys === prize.id);
     check('people fight there: another team is hostile', pm.g.hostile(L.ME, pm.g.players.find((p) => p.team !== team).id));

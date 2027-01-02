@@ -15,6 +15,7 @@ import { PIRATE } from './pirates.js';
 import { MERC } from './mercs.js';
 import { RIFT } from './rift.js';
 import { WAR } from './war.js';
+import { DISCOVER } from './travel.js';
 import { buildGalaxy } from './galaxy.js';
 import { GUIDE } from './guide.js';
 import { drawMothership, drawFlagship, drawShipHD, drawPlace, drawPopcorn, drawRimShip } from './looks.js';
@@ -114,7 +115,7 @@ const chill = [
   ]),
   chapter('ship', txt('Your ship\'s level'), 'inside', [
     { id: 'level', name: txt('It grows with what you do'), draw: discs(['inside', 'upgrade']), about: txt('{n} levels, about a week of playing. The number sits on your frame\'s corner, its dots show how near the next one is. You never lose a level.', { n: MAX_LEVEL }),
-      steps: [['ore', txt('Bring home ore, ice and gas: about a point for ten. Rare ones bring more.')], ['build', txt('Build and raise: a fifth of what it cost.')], ['monster', txt('A monster beaten: {monster} points for everyone who fought it. A pirate: {pirate}.', { monster: XP.monster, pirate: XP.pirate })], ['galaxy', txt('A system your team did not know: {found}.', { found: XP.found })], ['inside', txt('Tap :inside: at the bottom. Rooms, chairs and docked ships open with your level, and you furnish them.')]] },
+      steps: [['ore', txt('Bring home ore, ice and gas: about a point for ten. Rare ones bring more.')], ['build', txt('Build and raise: a fifth of what it cost.')], ['monster', txt('A monster beaten: {monster} points for everyone who fought it. A pirate: {pirate}.', { monster: XP.monster, pirate: XP.pirate })], ['galaxy', txt('A system you discover: {found}.', { found: XP.found })], ['inside', txt('Tap :inside: at the bottom. Rooms, chairs and docked ships open with your level, and you furnish them.')]] },
   ]),
   chapter('fleets', txt('Your fleets'), 'send', [send(false), ring, counters, losses('chill')]),
   chapter('gather', txt('Gather'), 'ore', [
@@ -169,7 +170,7 @@ const chill = [
   ]),
   chapter('galaxy', txt('The galaxy'), 'galaxy', [
     { id: 'map', name: txt('Jump to another system'), draw: galaxyPic(), about: txt(':galaxy: opens the galaxy map, :system: goes back. Your mothership and all your fleets jump together.'),
-      steps: [['target', txt('Tap a system: its board shows what it holds and how dangerous it is.')], ['jump', txt('Press :jump: to go. Right now, while we explore, every jump is free and goes anywhere.')], ['search', txt('The first of your team in a system finds it for all of you.')], ['time', txt('A system sleeps when nobody is there. Your buildings wait.')]] },
+      steps: [['target', txt('Tap a system: its board shows what it holds and how dangerous it is.')], ['jump', txt('Press :jump: to go. Right now, while we explore, every jump to a system you know is free.')], ['search', txt('Your map is your own: follow a way into the dark and you discover the next system, for {n} :ep:.', { n: DISCOVER.ep })], ['time', txt('A system sleeps when nobody is there. Your buildings wait.')]] },
     { id: 'island', name: txt('Your island'), draw: galaxyPic((s) => (s.zone === 'rim' || s.zone === 'outer') && s.arm === 0), about: txt('Nobody from another team builds or fights here.'),
       steps: [['ok', txt('The outer half, round your home: no pirates at all.')], ['pirates', txt('The half towards the middle: pirates, and more to find.')]] },
     { id: 'wilds', name: txt('Wilds and battle zones'), draw: galaxyPic((s) => s.zone === 'inner' || s.zone === 'wild'), about: txt('Monsters 1.5× as tough, twice the pirates, and :crystal:.'),
@@ -184,8 +185,8 @@ const chill = [
       steps: [['count', txt('A beaten mothership is {scoreDown} war score for the other team, {scoreDown2} in the core.', { scoreDown: WAR.scoreDown, scoreDown2: WAR.scoreDown * WAR.coreX })], ['time', txt('Lost ships are back after {comebackS} minutes.', { comebackS: WAR.comebackS / 60 })]] },
   ]),
   chapter('walls', txt('Walls'), 'gate', [
-    { id: 'walls', name: txt('Three walls to the middle'), draw: model('anchor'), about: txt('They stop nobody while we explore. You can open them already, and what your team opens stays open.'),
-      steps: [['st-anchor', txt('The ion veil, across your island: build a veil anchor in a gate system ({cost}).', { cost: cost(S.anchor.cost) })], ['warden', txt('The Warden line, on the way out: beat the Warden in a gate system. Every team that fought it may pass.')], ['st-gateway', txt('The gravity rift, round the core: repair an ancient gate.')]] },
+    { id: 'walls', name: txt('Three walls to the middle'), draw: model('anchor'), about: txt('While we explore only the Warden line stops you. The other two can be opened already, and what your team opens stays open.'),
+      steps: [['st-anchor', txt('The ion veil, across your island: build a veil anchor in a gate system ({cost}).', { cost: cost(S.anchor.cost) })], ['warden', txt('The Warden line, on the way out: help to beat a Warden in a gate system. Then it is open for you, for good.')], ['st-gateway', txt('The gravity rift, round the core: repair an ancient gate.')]] },
   ]),
   chapter('ruins', txt('Ruins'), 'ruin', ['gateway', 'forge', 'beacon', 'bastion'].map((k) => ({ id: k, name: txt(':st-{k}: {name}', { k, name: S[k].name }), draw: model(k, { fix: 0.6 }), about: `${S[k].about[0].toUpperCase()}${S[k].about.slice(1)}.`, steps: [['repair', txt('{cost}, in the core, with :build: on the ruin.', { cost: cost(S[k].cost) })], ['time', txt('It takes {span}. Guard it.', { span: span(S[k].fix) })]] }))),
   chapter('wings', txt('Wings'), 'wing', [

@@ -86,6 +86,8 @@ try {
   check('Needs you: only the far one', rows().length === 1 && Number(rows()[0].dataset.sys) === farSys);
   await tap(d.querySelectorAll('#built .bv-stabs .pt-tab')[0]); await wait(100);
   const inp = q('#built .bv-search input');
+  check('a place you have not discovered: its number, never its name', q(`#built .bv-sys[data-sys="${farSys}"] .bv-sname`).textContent === L.galView.codes[farSys] && !q('#built').textContent.includes(farName), q(`#built .bv-sys[data-sys="${farSys}"] .bv-sname`).textContent);
+  gx.find(token, farSys); L.net.found.add(farSys); L.galView.setKnown(L.net.found);   // as if discovered
   inp.value = farName.slice(0, 3).toLowerCase(); inp.dispatchEvent(new w.Event('input')); await wait(100);
   check('the search finds it by name', rows().some((r) => Number(r.dataset.sys) === farSys) && rows().length <= 2);
   inp.value = 'zzzz'; inp.dispatchEvent(new w.Event('input')); await wait(100);

@@ -6,6 +6,8 @@
 //                               explore: the exploration phase, to any system, for nothing
 //   jumpCost(gal, from, to, explore)  the energy a jump costs, null: no such lane
 //                               g.giveWing(pid, n): n ore out of your bank into your Wing bank (the server keeps it)
+//   startsOf(gal, team)        the systems everyone of a team knows from the start
+//   nextTo(gal, knows, to)     a lane leads there from a system you know: it can be discovered (knows: id => do you know it)
 //   teleportOf(gal, from, to)   the Aerie's teleporter goes there: your Aerie to your Wing halls and back, free
 //   ferryOf(gal, from, to)      the ferry goes there: any Aerie to any fair and back, and from fair to fair, free
 //   carryOf(p, T, g)            what a person takes along: their own bank, their treasures, their ship's points (levels.js), ships on their way home, their mercs (g.merc)
@@ -19,6 +21,11 @@
 // For now the server is in the exploration phase (Phex 2026-12-18: "for now the server is in
 // "exploration phase". meaning players can teleport anywhere as they like for free"): explore lets a
 // jump go to any system and costs nothing. The server says which in every start message.
+//
+// Discovery is each person's own (Phex 2027-01-02: "scanning should be personal. I actually wouldnt even show systems which are not
+// discovered personally"): a system you do not know costs DISCOVER.ep exploration points, and a lane has to lead there from one you know.
+// What you know is kept by the server (server/lms/galaxy.js), so it says with each jump if it is a discovery: o.fresh, o.lit (a repaired
+// beacon lights the core for your team: no points there).
 
 import { addDeed, cleanPoints, cleanDeeds, cleanShow } from './points.js';
 import { cleanStaff, factor, hasUnique, DO_SKILL } from './staff.js';
@@ -32,6 +39,12 @@ export const JUMP = Object.freeze({
   base: 20,          // energy a jump costs at least (choice)
   perUnit: 600,      // and more by the lane's length: a lane is 0.02 to 0.19 galaxy units, so 33 to 134 (choice)
 });
+
+export const DISCOVER = Object.freeze({ ep: 4 });   // exploration points for a new system (told to Phex 2027-01-02)
+
+export const startsOf = (gal, team) => [gal.homes[team], ...(gal.aeries ? [gal.aeries[team]] : []), ...(gal.halls?.[team] ?? []), ...(gal.owns ? [gal.owns[team]] : []), ...(gal.fairs ?? []).flat()];
+export const noWay = () => txt('No lane leads there from a system you know. Discover the ones on the way first');
+export const nextTo = (gal, knows, to) => !!gal.near[to]?.some(knows);
 
 // the Aerie's teleporter (docs/lms/wings.md step 3b; Phex: "it will have a teleporter to the clans home system"):
 // from a team's Aerie to its Wing hall places and its own-hall system, and back, for nothing (choice: free, no lane)
@@ -82,13 +95,16 @@ export function cleanCarry(c) {
 
 export function installJump(g, gal, here, explore = false) {
   g.galaxy = { gal, here, explore };
-  g.jump = (pid, to) => {
+  g.jump = (pid, to, o = null) => {
     const p = g.P(pid);
     if (g.mode !== 'chill' || !p || p.away) return { ok: false, why: txt('not here') };
     if (broken(p) && p.fix !== STEP.jump) return { ok: false, why: txt('repair your ship first') };
     const lane = jumpCost(gal, here, to, explore), cost = lane === null ? null : p.fix === STEP.jump ? 0 : Math.round(lane * factor(p, 'jump'));   // the first jump costs nothing (repair.js)
     if (cost === null) return { ok: false, why: to === here ? txt('you are there') : txt('no lane from here to there') };
     if ((p.energy ?? 0) < cost) return { ok: false, why: txt('the jump needs {cost} energy (you have {energy})', { cost, energy: Math.floor(p.energy ?? 0) }) };
+    const ep = o?.fresh && !o.lit && p.pts && p.fix !== STEP.jump ? DISCOVER.ep : 0;
+    if (ep && p.pts.ep < ep) return { ok: false, why: txt('Discovering a system takes {n} exploration points, you have {have}. One more comes every hour', { n: ep, have: p.pts.ep }) };
+    if (ep) p.pts.ep -= ep;
     p.energy -= cost; g.fix?.jumps(p); addDeed(p, 'traveller', 1); g.staffDeed?.(p.id, 'traveller', 1);
     const carry = carryOf(p, g.T, g);
     g.unseat(pid);

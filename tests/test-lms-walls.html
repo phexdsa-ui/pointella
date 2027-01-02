@@ -20,7 +20,7 @@
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, RULES_VERSION } from '../games/lms/rules.js';
 import { buildGalaxy } from '../games/lms/galaxy.js';
-import { crossing, gateOf, WARDEN, WALL_IDS } from '../games/lms/walls.js';
+import { crossing, gateOf, WARDEN, WALL_IDS, shutWalls, shutWhy } from '../games/lms/walls.js';
 import { STRUCT } from '../games/lms/build.js';
 import { buildPills } from '../games/lms/build-view.js';
 import { sum } from '../games/lms/sync.js';
@@ -47,6 +47,10 @@ try {
   const home = gal.homes[0], heart = gal.systems.find((s) => s.heart).id, outer = gal.systems.find((s) => s.zone === 'outer').id;
   check('from home to the Heart: through all three walls', crossing(gal, home, heart).join() === 'veil,warden,rift');
   check('only the way in: out is free, along a zone too', crossing(gal, heart, home).length === 0 && crossing(gal, outer, home).length === 0 && crossing(gal, home, gal.homes[1]).length === 0);
+  const no = () => false, all = () => true, wall = (ex, op) => shutWalls(gal, 0, home, heart, op, ex).join();
+  check('while exploring only the Warden line stands, then all three', wall(true, no) === 'warden' && wall(false, no) === 'veil,warden,rift' && wall(false, all) === '' && /shut for you/.test(shutWhy('warden')) && /your team/.test(shutWhy('veil')));
+  const hallAt = gal.halls[0][0];
+  check('a Wing hall place out in the wilds: everyone reaches it, the way on is behind the walls, and it is no gate', crossing(gal, home, hallAt).length === 0 && crossing(gal, hallAt, gal.near[hallAt][0]).includes('warden') && gateOf(gal, hallAt) === null);
   const [veils, wardens, rifts] = ['veil', 'warden', 'rift'].map(ids);
   check('gate systems: veil gates on an island\'s home side, Warden gates on its gate side (three: two to the battle zones, the tip), the eight landings for the rift', veils.length > 0 && veils.every((s) => s.zone === 'rim') && wardens.length > 0 && wardens.every((s) => s.zone === 'outer') && rifts.length === 8 && rifts.every((s) => s.landing), `${veils.length} ${wardens.length} ${rifts.length}`);
   check('a veil gate has a lane through the veil, a Warden gate one through the Warden line', veils.every((s) => gal.near[s.id].some((j) => gal.systems[j].zone === 'outer')) && wardens.every((s) => gal.near[s.id].some((j) => gal.systems[j].zone === 'inner' || gal.systems[j].zone === 'wild')));   // the tip: into the team's wilds
@@ -92,8 +96,8 @@ try {
     const on = (p) => p.fleets.some((f) => f.state === 'monster' && f.mon === w.id);
     for (let k = 0; k < 20 * 600 && !down; k++) { w.hp = on(a) && on(b) ? Math.min(w.hp, 1) : g.monHp('watcher', w); g.step(0.05); down = g.events.find((e) => e.type === 'monsterDown' && e.warden); g.events.length = 0; }
     check('beaten: the event says it was the Warden', !!down);
-    check('the win is kept with every team that fought it', g.wardenWins.length === 1 && g.wardenWins[0].teams.join() === [a.team, b.team].sort().join(), JSON.stringify(g.wardenWins));
-    check('it comes back after three days, not the usual time', !w.alive && Math.abs(w.back - g.T - WARDEN.backS) < 1);
+    check('the win is kept with everyone who fought it, and nobody else', g.wardenWins.length === 1 && g.wardenWins[0].who.slice().sort((x, y) => x - y).join() === '0,10', JSON.stringify(g.wardenWins));
+    check('it comes back after a day, not the usual time', WARDEN.backS === 24 * 3600 && !w.alive && Math.abs(w.back - g.T - WARDEN.backS) < 1);
     const h = world(s); h.load(JSON.parse(JSON.stringify(g.save())));
     check('a save keeps the wins and the Warden', h.wardenWins.length === 1 && h.monsters.find((m) => m.id === w.id).warden === true && sum(h) === sum(g));
   }

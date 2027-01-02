@@ -19,7 +19,7 @@ import { HEARTS, FRAMES, WORKS, TROPHIES, PAINT, METALS, LIGHTS, DUSTS, NEBULAS,
   worksMax, trophyMax, locked, cleanRecipe, rollRecipe, costOf, packRecipe, ownsPiece } from './hall.js';
 import { hallModel, pieceModel, stale } from './hall-art.js';
 import { drawHall } from './hall-models.js';
-import { lootOf, RARITY } from './treasure.js';
+import { lootOf, RARITY, SURE } from './treasure.js';
 import { drawJunk } from './junk-art.js';
 import { longTag } from './wings.js';
 import { MONSTERS } from './rules.js';
@@ -120,7 +120,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
     if (tab === 'open') {   // your treasures, by the monster they came from: a tap analyses one at the hall's heart
       const kinds = Object.keys(treasures).filter((k) => treasures[k] > 0);
       if (!kinds.length) opts.insertAdjacentHTML('beforeend', `<p class="hl-none"><i class="ti big" data-ic="treasure"></i></p>`);
-      for (const k of kinds) { const b = doc.createElement('button'); b.className = `hl-opt hl-tr${job?.kind === k ? ' on' : ''}`; b.dataset.key = k; b.title = txt('Analyse a treasure of the {k}', { k: lower(MONSTERS[k].name) }); b.setAttribute('aria-label', b.title);
+      for (const k of kinds) { const b = doc.createElement('button'); b.className = `hl-opt hl-tr${job?.kind === k ? ' on' : ''}`; b.dataset.key = k; b.title = SURE[k] ?? txt('Analyse a treasure of the {k}', { k: lower(MONSTERS[k].name) }); if (SURE[k]) b.style.borderColor = BRAND.color[RARITY[k].col]; b.setAttribute('aria-label', b.title);
         const cv = doc.createElement('canvas'); b.append(cv); b.insertAdjacentHTML('beforeend', `<span class="cnt">×${treasures[k]}</span>`);
         b.addEventListener('click', () => analyse(k)); opts.append(b); trTiles.push({ cv, kind: k }); }
     }
@@ -152,7 +152,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
       sws.append(swRow(ti('nebula'), NEBULAS, R.nebula, (k) => set({ ...R, nebula: k }), txt('Nebula')));
     }
     dotIcons(el);
-    for (const t of trTiles) { const r = t.cv.getBoundingClientRect(), w = Math.max(40, Math.round(r.width || 100)), h = Math.max(30, Math.round(r.height || 64)); t.cv.width = w * 2; t.cv.height = h * 2; const g = t.cv.getContext('2d'); g.scale(2, 2); drawMonster(g, t.kind, w / 2, h / 2, Math.min(w, h) * 0.22, 1.5); drawTreasure(g, w / 2, h / 2, Math.min(w, h) * 0.12, 1.5); }
+    for (const t of trTiles) { const r = t.cv.getBoundingClientRect(), w = Math.max(40, Math.round(r.width || 100)), h = Math.max(30, Math.round(r.height || 64)); t.cv.width = w * 2; t.cv.height = h * 2; const g = t.cv.getContext('2d'); g.scale(2, 2); if (!SURE[t.kind]) drawMonster(g, t.kind, w / 2, h / 2, Math.min(w, h) * 0.22, 1.5); drawTreasure(g, w / 2, h / 2, Math.min(w, h) * (SURE[t.kind] ? 0.2 : 0.12), 1.5); }
     for (const t of tiles) { const r = t.cv.getBoundingClientRect(); t.w = Math.max(40, Math.round(r.width || 100)); t.h = Math.max(30, Math.round(r.height || 64)); t.cv.width = t.w * 2; t.cv.height = t.h * 2; drawTile(t, 2.2); }
   }
   function drawTile(t, time) { if (!t.model || stale(t.model)) t.model = t.make(); const g = t.cv.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, t.w, t.h); drawHall(g, t.model, t.w, t.h, time, { yaw: 0.6, pitch: 0.4, zoom: t.zoom, dot: 0.8, team: ART_PAL.mint }); }

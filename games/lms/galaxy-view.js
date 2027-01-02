@@ -17,7 +17,9 @@
 //   gv.setStyle(l)    how suns, planets and the sky look (GALAXY_LOOKS): 'neon' (as it starts) or 'real'; also in 3D. Without a GPU all of it is dots
 //   gv.deep           that 3D picture, for tests
 //   gv.region         the region seen from near, cut into its own sectors; gv.enter('island0') goes in
-//   gv.setKnown(set) discovery: only the systems your team has found show what they are (null: all, offline)
+//   gv.setLit(on)    a beacon lights the core for your team: no points there
+//   gv.ways          the ways into the dark [{ from, to, x, y }]; gv.sighted(id): known, or the end of one
+//   gv.setKnown(set) discovery: only the systems you know are on the map, and the ways into the dark from them (null: all, offline)
 
 import { findRoom } from './galaxy-room.js';
 import { hudParts } from './hud.js';
@@ -32,7 +34,7 @@ import { gateOf, WALLS } from './walls.js';
 import { ruinsOf } from './ancients.js';
 import { planOf, planetR } from './system-plan.js';
 import { STRUCT } from './build.js';
-import { ferryOf, teleportOf } from './travel.js';
+import { DISCOVER, nextTo, ferryOf, teleportOf } from './travel.js';
 import { FAIRS, fairName } from './fairs.js';
 import { drawBulbs } from './fair-art.js';
 import { sectorCodes } from './places.js';
@@ -99,10 +101,15 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   for (const ev of ['pointerdown', 'pointerup', 'wheel']) board.addEventListener(ev, (e) => e.stopPropagation());
   const codes = sectorCodes(gal);   // the systems' sector numbers (docs/lms/coordinates.md)
   board.querySelector('.gb-at').addEventListener('click', () => { if (picked >= 0) onShare(picked); });
-  let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, opened = null, war = null, halls = new Map();
+  let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, lit = false, opened = null, war = null, halls = new Map();
   const isKnown = (i) => !known || known.has(i);
-  // one lane from a found system: seen from there, a dot without a name (choice)
-  const sighted = (i) => isKnown(i) || gal.near[i].some((j) => known.has(j));
+  // Phex 2027-01-02: "I actually wouldnt even show systems which are not discovered personally". So one you do not know is nowhere; where
+  // a lane leads on from one you know it goes into the dark, and its end is what you tap to follow it (choice: DARK of the way)
+  const DARK = 0.5, sighted = (i) => isKnown(i) || (!hidden(i) && nextTo(gal, isKnown, i)), hidden = (i) => gal.systems[i].own != null && gal.systems[i].own !== team;
+  const endOf = (from, to) => { const a = gal.systems[from], b = gal.systems[to]; return { x: a.x + (b.x - a.x) * DARK, y: a.y + (b.y - a.y) * DARK }; };
+  let darkWays = null, waysFor = -1;   // [{ from, to, x, y }]: every way into the dark
+  const waysNow = () => { if (darkWays && waysFor === (known?.size ?? 0)) return darkWays; waysFor = known?.size ?? 0; return (darkWays = !known ? [] : gal.lanes.flatMap(([i, j]) => (isKnown(i) === isKnown(j) || hidden(i) || hidden(j) ? [] : [isKnown(i) ? { from: i, to: j, ...endOf(i, j) } : { from: j, to: i, ...endOf(j, i) }]))); };
+  const spot = (i) => (isKnown(i) ? gal.systems[i] : waysNow().find((w) => w.to === i) ?? gal.systems[i]);   // where it is on the map
   const cam = { x: 0, y: 0, z: 1 };            // z: share of the shorter side the rim's radius fills / 0.46
   let W = 0, H = 0, dpr = 1, picked = -1, route = null, raf = 0, isOpen = false, ver = '', status = null, tact = LAYERS[0], glide = null;
   const sectors = createSectorBoard(gal), seen = () => { const k = scale(); return { ox: room.x - cam.x * k, oy: room.y - cam.y * k, k, sc, ss, dpr, x: cam.x * sc + cam.y * ss, y: cam.y * sc - cam.x * ss, z: cam.z, W, H }; };
@@ -162,7 +169,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   let sc = 1, ss = 0; const turn = () => { const a = TAU / 4 - islandAngle(team); sc = Math.cos(a); ss = Math.sin(a); };
   const V = (x, y) => [x * sc - y * ss, x * ss + y * sc];
   turn();
-  const at = (i) => { const s = gal.systems[i], k = scale(), [x, y] = V(s.x, s.y); return [room.x + (x - cam.x) * k, room.y + (y - cam.y) * k]; };
+  const at = (i) => onMap(spot(i)), onMap = (s) => { const k = scale(), [x, y] = V(s.x, s.y); return [room.x + (x - cam.x) * k, room.y + (y - cam.y) * k]; };
   const toG = (x, y) => { const k = scale(); return [cam.x + (x - room.x) / k, cam.y + (y - room.y) / k]; };
   function size() { dpr = Math.min(2, devicePixelRatio || 1); W = el.clientWidth || innerWidth; H = el.clientHeight || innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
@@ -267,7 +274,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const slabs = tact !== 'stars'; if (slabs && gd) try { sectors.paint(gd.gl, seen(), tact === 'grid', cv.width, cv.height); } catch (e) { if (!gd.gl.isContextLost()) { tries = 0; console.warn(e); } gd.lost = true; }
     else if (slabs) sectors.draw(cx, seen(), tact === 'grid');   // under all the dots
     else for (const [x0, y0, s, c] of dust) { const [x, y] = V(x0, y0); dot(ox + x * k, oy + y * k, 0.8 + s * 0.6, s > 0.8 ? '#cfd8ff' : c, 0.06 + 0.12 * s); }
-    // the walls, as dots; a wall your team opened: mint and calm (choice). Each island's border in its team's colour
+    // the walls, as dots; a wall open for you: mint and calm (choice). Each island's border in its team's colour
     // (no one else jumps in), the ion veil across it, the Warden line round its two gates, the gravity rift round the core
     // a wall along an outline: dots that breathe, walking slowly round
     const along = (pts, col, a0, spin) => { const n = pts.length, sh = ((t * spin * n) % n + n) % n;
@@ -283,7 +290,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       // the ion veil: across the island, from edge to edge, between its home side and its gate side
       const n = Math.max(12, Math.round((up + dn) * k / 5));
       for (let i = 0; i <= n; i++) { const v = -dn + i / n * (up + dn), [gx, gy] = putAt(gx0, gy0, ia, 0, v), [x, y] = V(gx, gy); dot(ox + x * k, oy + y * k, 1.3, wallCol('veil'), wallA('veil') * (0.6 + 0.4 * Math.sin(i + t * 2) ** 2)); }
-      for (const gid of gal.islands?.[q]?.gates ?? []) { const s0 = gal.systems[gid]; ringAt(s0.x, s0.y, 0.032, wallCol('warden'), wallA('warden'), 18, 0.3); }
+      for (const gid of gal.islands?.[q]?.gates ?? []) { if (!isKnown(gid)) continue; const s0 = gal.systems[gid]; ringAt(s0.x, s0.y, 0.032, wallCol('warden'), wallA('warden'), 18, 0.3); }
     }
     // the fairs: a chain of coloured lights that run round each, no team's own (fairs.js)
     fairRims ??= gal.fairs.map((_, q) => chain(sectors.rim(`fair${q}`), 0.026)); for (const l of fairRims) drawBulbs((x, y, r, c, a) => dot(ox + x * k, oy + y * k, r, c, a), l.map(([x, y]) => V(x, y)), t, Math.max(1.3, Math.min(3, k / 260)));
@@ -293,9 +300,13 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const neon = real() && look === 'neon', laneA = real() ? GALAXY_LOOKS[look].lane : 0.35;   // in Neon a light runs along each lane
     for (const [i, j] of gal.lanes) { const a = gal.systems[i], b = gal.systems[j], [au, av] = V(a.x, a.y), [bu, bv] = V(b.x, b.y), ax = ox + au * k, ay = oy + av * k, bx = ox + bu * k, by = oy + bv * k;
       if ((ax < -40 && bx < -40) || (ax > W + 40 && bx > W + 40) || (ay < -40 && by < -40) || (ay > H + 40 && by > H + 40)) continue;
-      if (!isKnown(i) && !isKnown(j)) continue;   // undiscovered both ends: no lane yet
+      if (!isKnown(i) || !isKnown(j)) continue;   // the ways into the dark come after
       const lit = onRoute.has(i * 1000 + j); dim = slabs && !lit ? Math.max(sectors.dim(i, cam.z), sectors.dim(j, cam.z)) : 1; const n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / (lit ? 6 : 8)));
       for (let q = 1; q < n; q++) dot(ax + (bx - ax) * q / n, ay + (by - ay) * q / n, lit ? 1.8 : 1.1, lit ? C.dot : C['dot-soft'], lit ? 0.95 : neon ? laneA + 0.6 * (((q / n - t * 0.12 + i * 0.37) % 1 + 1) % 1) ** 9 : laneA); }
+    for (const w of waysNow()) { const a = gal.systems[w.from], [au, av] = V(a.x, a.y), [bu, bv] = V(w.x, w.y), ax = ox + au * k, ay = oy + av * k, bx = ox + bu * k, by = oy + bv * k; if (bx < -40 || bx > W + 40 || by < -40 || by > H + 40) continue;
+      dim = slabs && w.to !== picked ? sectors.dim(w.from, cam.z) : 1; const n = Math.max(3, Math.round(Math.hypot(bx - ax, by - ay) / 8)), on = w.to === picked;
+      for (let q = 1; q < n; q++) dot(ax + (bx - ax) * q / n, ay + (by - ay) * q / n, on ? 1.6 : 1.1, on ? C.dot : C['dot-soft'], (on ? 0.95 : 0.4) * (1 - 0.6 * q / n));
+      if (k > 300) { const r = on ? 7 : 4.5; for (let q = 0; q < 8; q++) { const a = q / 8 * TAU + t * 0.5; dot(bx + Math.cos(a) * r, by + Math.sin(a) * r, 1.1, on ? C.dot : C['ink-muted'], 0.35 + 0.35 * Math.sin(t * 2 + w.to) ** 2); } } }
     dim = 1;
     // systems: more dots and effects the closer you look (Phex: "using a bit more dots and effects", "getting more detailed when zooming in")
     const big = Math.max(1.4, Math.min(2.6, k / 200)) * (slabs ? 0.72 + 0.28 * Math.min(1, Math.max(0, (k - 200) / 400)) : 1);   // bigger on phones: Phex could not make out the systems
@@ -305,11 +316,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const starR = (s) => lite * (s.heart ? 5 : s.star === 'blue' ? 2.6 : s.star === 'red' ? 1.8 : 2.2) * big * (R > 40 ? 1 + (R - 40) / 70 : 1);
     for (const s of gal.systems) { if (s.own != null && s.own !== team) continue;   // another team's own-hall system: never shown
       const [u0, v0] = V(s.x, s.y), x = ox + u0 * k, y = oy + v0 * k, m = Math.max(20, R * 1.2); if (x < -m || x > W + m || y < -m || y > H + m) continue;
+      if (!isKnown(s.id)) continue;
       const c = STAR_COLOUR[s.star], r = starR(s); dim = slabs && s.id !== here && s.id !== picked ? sectors.dim(s.id, cam.z) : 1;
-      // not found yet (discovery): a grey dot, brighter one lane from a found system; no star, no details, no name
-      if (!isKnown(s.id)) { layer = 1; const near = sighted(s.id); dot(x, y, r * (near ? 0.85 : 0.65), near ? C['ink-muted'] : C['dot-soft'], near ? 0.85 : 0.45);
-        layer = 2; if (s.id === picked) { const pr = Math.max(13 + 2 * big, R * 1.08); for (let i = 0, n = Math.round(16 + pr / 4); i < n; i++) { const a = i / n * TAU + t * 0.6; dot(x + Math.cos(a) * pr, y + Math.sin(a) * pr, 1.6, C.dot, 1); } }
-        continue; }
       drawSystem(s, x, y, r, R, c, t, slabs && R < 30); layer = 2;
       const hr = Math.max(8 + 2 * big, R * 0.98), pr = Math.max(13 + 2 * big, R * 1.08);
       if (s.home != null) { const tc = TEAMS[s.home].color; for (let i = 0, n = Math.round(12 + hr / 4); i < n; i++) { const a = i / n * TAU - t * 0.4; dot(x + Math.cos(a) * hr, y + Math.sin(a) * hr, s.id === home ? 1.8 : 1.2, tc, s.id === home ? 1 : 0.6); } }
@@ -329,20 +337,20 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     dim = 1; flush(); if (slabs) sectors.labels(cx, seen(), { isKnown, all: !known, war, you: at(here) });
     cx.globalAlpha = 1; cx.font = `400 ${12}px ${BRAND.font.text}`; cx.textAlign = 'center';
     // where people are (online): a ring of mint dots round the system and how many (choice: mint, the brand's "people" mood)
-    for (const [id, n] of people) { const [x, y] = at(id); if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue; const pr = Math.max(11 + 2 * big, starR(gal.systems[id]) * 1.25);
+    for (const [id, n] of people) { if (!isKnown(id)) continue; const [x, y] = at(id); if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue; const pr = Math.max(11 + 2 * big, starR(gal.systems[id]) * 1.25);
       for (let i = 0, m = Math.round(10 + pr / 4); i < m; i++) { const a = i / m * TAU + t * 0.3; dot(x + Math.cos(a) * pr, y + Math.sin(a) * pr, 1.3, C['mood-mint'], 0.85); } }
     flush();
     cx.globalAlpha = 1; cx.textAlign = 'center';
-    for (const [id, n] of people) { if (id === here) continue; const [x, y] = at(id); cx.font = `400 11px ${BRAND.font.display}`; cx.fillStyle = C['mood-mint']; cx.fillText(String(n), x, y - Math.max(14 + 2 * big, R + 6)); }
+    for (const [id, n] of people) { if (id === here || !isKnown(id)) continue; const [x, y] = at(id); cx.font = `400 11px ${BRAND.font.display}`; cx.fillStyle = C['mood-mint']; cx.fillText(String(n), x, y - Math.max(14 + 2 * big, R + 6)); }
     cx.font = `400 ${12}px ${BRAND.font.text}`;
     const [hx, hy] = at(here), you = people.get(here) > 1 ? txt('You +{n}', { n: people.get(here) - 1 }) : txt('You'), yy = hy - Math.max(16 + 2 * big, R + 8); if (slabs) { cx.strokeStyle = C['night-900']; cx.lineWidth = 3; cx.strokeText(you, hx, yy); } cx.fillStyle = TEAMS[team].color; cx.fillText(you, hx, yy);
-    if (picked >= 0 && !afar) { const [px, py] = at(picked); cx.font = `400 12px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(`${nameOf(gal.systems[picked])} ${codes[picked]}`, px, py + Math.max(26 + 2 * big, starR(gal.systems[picked]) * 2 + 20)); }   // its name and number only: the rest is on the side board
+    if (picked >= 0 && !afar && isKnown(picked)) { const [px, py] = at(picked); cx.font = `400 12px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(`${nameOf(gal.systems[picked])} ${codes[picked]}`, px, py + Math.max(26 + 2 * big, starR(gal.systems[picked]) * 2 + 20)); }   // its name and number only: the rest is on the side board
     drawBoard(t);
     // the version, how much your team has found, the connection: short lines at the bottom left, over the chat or the card, clear of the map
     for (const n of notes) { cx.font = `400 ${n.px}px ${BRAND.font.text}`; cx.textAlign = 'left'; if (n.pill) { cx.globalAlpha = 0.85; cx.fillStyle = C['night-800']; cx.beginPath(); cx.roundRect(n.left, n.top, n.right - n.left, n.bottom - n.top, 13); cx.fill(); }
       cx.globalAlpha = n.a; cx.fillStyle = n.col; cx.fillText(n.pill ? status?.() ?? n.text : n.text, n.left + (n.pill ? 12 : 0), n.bottom - (n.pill ? 8 : 4)); cx.globalAlpha = 1; }
-    // close enough: each system's number, and its name once your team has found it
-    if (k > (slabs ? 620 : 420)) { const written = slabs ? sectors.taken(seen()) : []; cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked || (s.own != null && s.own !== team)) continue; if (slabs && sectors.dim(s.id, cam.z) < 1) continue; const [x, y] = at(s.id), name = isKnown(s.id) ? `${s.name} ${codes[s.id]}` : codes[s.id], ty = y + starR(s) * 1.7 + 12; if (x <= 0 || x >= W || y <= 0 || y >= H) continue;
+    // close enough: each system's name and number
+    if (k > (slabs ? 620 : 420)) { const written = slabs ? sectors.taken(seen()) : []; cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked || !isKnown(s.id) || (s.own != null && s.own !== team)) continue; if (slabs && sectors.dim(s.id, cam.z) < 1) continue; const [x, y] = at(s.id), name = `${s.name} ${codes[s.id]}`, ty = y + starR(s) * 1.7 + 12; if (x <= 0 || x >= W || y <= 0 || y >= H) continue;
       if (slabs) { const w = 3 + name.length * 2.7; if (written.some(([u, v, q]) => Math.abs(u - x) < w + q && Math.abs(v - ty) < 11)) continue; written.push([x, ty, w]); }   // no name on another one: come closer for the rest
       cx.fillText(name, x, ty); } }
     gd?.end();
@@ -359,11 +367,15 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const opener = { veil: 'st-anchor', warden: 'monster', rift: 'st-gateway' };
   function fillBoard() {
     const s = gal.systems[picked], kn = isKnown(picked), p = kn ? playOf(s) : null;
-    board.querySelector('.gb-name').textContent = nameOf(s); board.querySelector('.gb-at').textContent = codes[picked];
+    board.querySelector('.gb-name').textContent = nameOf(s); board.querySelector('.gb-at').textContent = codes[picked]; board.querySelector('.gb-at').hidden = !kn;
     board.querySelector('.gb-about').textContent = about(s);
     const stats = board.querySelector('.gb-stats'), rows = board.querySelector('.gb-rows'), made = [];
     stats.replaceChildren(); rows.replaceChildren();
     const put = (box, c) => { box.append(c); made.push(c); return c; };
+    if (!kn) {   // a way into the dark: what following it costs (travel.js DISCOVER)
+      const free = lit && s.zone === 'core', cost = free ? 0 : DISCOVER.ep; put(stats, cell('ep', String(cost), C['mood-peri'], free ? txt('Your team\'s beacon lights the core: discovering it takes no points') : txt('Discovering it takes {n} exploration points', { n: cost })));
+      rows.hidden = true; return made;
+    }
     // where you stand to it
     if (picked === here) put(stats, cell(picked === home ? 'home' : 'me', '', C['mood-mint'], lanesFromHome(picked)));
     else if (teleportOf(gal, here, picked)) put(stats, cell('teleport', '0', C.dot, txt('The Aerie\'s teleporter: there at once, for nothing')));
@@ -395,7 +407,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     if (w) {   // a gate of a wall: which wall, open for your team or what opens it
       const r = line(); r.title = gateText(picked);
       const wc = put(r, cell('gate', WALLS[w].name, WALL_COLOUR[w], gateText(picked))); wc.style.font = `500 14px/1 ${BRAND.font.text}`;
-      put(r, opened?.has(w) ? cell('send', '', C['mood-mint'], txt('Open for your team')) : cell(opener[w], '', C['mood-amber'], gateText(picked)));
+      put(r, opened?.has(w) ? cell('send', '', C['mood-mint'], w === 'warden' ? txt('Open for you') : txt('Open for your team')) : cell(opener[w], '', C['mood-amber'], gateText(picked)));
     }
     const ru = kn ? ruinsOf(gal, picked) : [];
     if (ru.length) {   // the core's ruins (ancients.js): each kind with how many, then what their repair costs in rare resources
@@ -499,7 +511,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   }
   // what a system is, for the line under its name on the map
   // a gate system: which wall, and how it opens (walls.js)
-  const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? txt('{name} gate · open for your team', { name: WALLS[w].name }) : txt('{name} gate · {more}', { name: WALLS[w].name, more: w === 'veil' ? txt('build a veil anchor here') : w === 'warden' ? txt('beat its Warden') : txt('repair its ancient gate') }); };
+  const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? w === 'warden' ? txt('{name} gate · open for you', { name: WALLS[w].name }) : txt('{name} gate · open for your team', { name: WALLS[w].name }) : txt('{name} gate · {more}', { name: WALLS[w].name, more: w === 'veil' ? txt('build a veil anchor here') : w === 'warden' ? txt('beat its Warden') : txt('repair its ancient gate') }); };
   // the core's ruins (ancients.js), step 4a
   const ruinText = (i) => { const r = ruinsOf(gal, i); return r.length ? txt('Ruins: {list} · repair them with crystal and antimatter', { list: r.map((k) => lower(STRUCT[k].name)).join(', ') }) : ''; };
   const nameOf = (s) => (!isKnown(s.id) ? txt('Unknown system') : s.own != null ? txt('Your hall') : s.hall != null ? (halls.has(s.id) ? `[${longTag(s.arm, halls.get(s.id).tag)}]` : txt('Hall place {hall}', { hall: s.hall })) : s.name);
@@ -510,14 +522,14 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   function notesNow() {
     const out = [], says = status?.(), foot = Math.min(...['chatBar', 'chat', ...(H > W ? ['cams', 'compass'] : ['skills'])].map((id) => [id, document.getElementById(id)?.getBoundingClientRect()]).filter(([id, r]) => r?.width && (id !== 'compass' || r.width > 80)).map(([, r]) => r).map((r) => r.top), !board.hidden && H > W * 1.1 ? board.getBoundingClientRect().top : H, H);
     let y = foot - 8; const line = (text, px, col, a, pill, isVer) => { main.font = `400 ${px}px ${BRAND.font.text}`; const h = pill ? 26 : px + 5, left = Math.max(12, notesLeft()); out.push({ text, px, col, a, pill, ver: isVer, left, right: left + main.measureText(text).width + (pill ? 24 : 0), top: y - h, bottom: y }); y -= h; };
-    if (says) line(says, 13, C['mood-amber'], 0.95, true); else if (known) line(txt('Your team found {n} of {n2}', { n: known.size, n2: gal.systems.length }), 12, C['ink-muted'], 0.95);
+    if (says) line(says, 13, C['mood-amber'], 0.95, true); else if (known) line(txt('You know {n} of {n2} systems', { n: known.size, n2: gal.systems.filter((q) => !hidden(q.id)).length }), 12, C['ink-muted'], 0.95);
     if (ver) { const bits = ver.split(' · '), at = bits.length > 3 ? 3 : bits.length; if (bits.length > at) line(bits.slice(at).join(' · '), 10, C['mood-amber'], 0.6, false, true); line(bits.slice(0, at).join(' · '), 10, C['mood-amber'], 0.6, false, true); }
     return out;
   }
   const notesLeft = () => (H > W && document.getElementById('skills')?.getBoundingClientRect().right + 8 || parseFloat(getComputedStyle(document.getElementById('hud') ?? document.body).paddingLeft) || 0) + 4;
   // one short line: star, zone, special (the layout is in the preview; the rest are pictures)
   const place = (s) => (s.arm >= 0 ? (s.zone === 'wild' ? txt('{name} wilds', { name: TEAMS[s.arm].name }) : txt('{name} island', { name: TEAMS[s.arm].name })) : s.fair != null ? fairName(s) : ZONE_NAME[s.zone]);
-  const about = (s, belt = true) => !isKnown(s.id) ? txt('{place} · not found yet', { place: place(s) }) : s.heart ? txt('The middle of the galaxy') : s.aerie != null ? txt('{name} Aerie · the Merc dock', { name: TEAMS[s.aerie].name }) : s.hall != null ? txt('Wing hall place {hall}{more}', { hall: s.hall, more: halls.has(s.id) ? ` · ${halls.get(s.id).name}` : txt(' · empty') }) : s.own != null ? txt('Your Wing\'s own hall') : [STARS[s.star].name, place(s), belt && BELT_NAMES[planOf(s).made.belts[0]], s.special && SPECIALS[s.special].name, s.landing && txt('Landing'), s.prize && txt('Prize')].filter(Boolean).join(' · ');
+  const about = (s, belt = true) => !isKnown(s.id) ? txt('A way into the dark: follow it to discover what is there') : s.heart ? txt('The middle of the galaxy') : s.aerie != null ? txt('{name} Aerie · the Merc dock', { name: TEAMS[s.aerie].name }) : s.hall != null ? txt('Wing hall place {hall}{more}', { hall: s.hall, more: halls.has(s.id) ? ` · ${halls.get(s.id).name}` : txt(' · empty') }) : s.own != null ? txt('Your Wing\'s own hall') : [STARS[s.star].name, place(s), belt && BELT_NAMES[planOf(s).made.belts[0]], s.special && SPECIALS[s.special].name, s.landing && txt('Landing'), s.prize && txt('Prize')].filter(Boolean).join(' · ');
   const lanesFromHome = (i) => (i === here ? (i === home ? txt('Your home') : txt('You are here')) : !gal.path(here, i) ? (gal.systems[i].fair != null ? txt('By the free ferry from your Aerie') : txt('By the ferry, over your Aerie')) : here === home ? txt('{n} lanes from home', { n: gal.path(home, i).length - 1 }) : txt('{n} lanes from here', { n: gal.path(here, i).length - 1 }));
   function pick(i) { picked = i; route = null; onPick?.(i); }
   // input: drag to pan, pinch or wheel to zoom, a tap goes one step closer
@@ -540,8 +552,9 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const o = sectors.part(v, x, y), own = zoomFor(sectors.frame(id).r), z = Math.min(11, Math.max(own * 1.5, o ? zoomFor(o.r) : 0));
     const key = o?.id ?? id, near = cam.z >= Math.max(z * 0.8, own * DEEPER);
     if (!near || (inPart !== key && cam.z < Math.min(CLOSE * 0.95, Math.max(CLOSE * 0.7, z * 1.6)))) { inPart = key; if (picked >= 0) pick(-1); const [gx, gy] = toG(x, y); const deep = near && cam.z > z; glideTo(o && !deep ? o : { x: gx * sc + gy * ss, y: gy * sc - gx * ss }, deep ? cam.z * 1.3 : z); return; }
-    let best = -1, bd = 24 * 24; for (const s of gal.systems) { if (s.own != null && s.own !== team) continue; const [sx, sy] = at(s.id), d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = s.id; } }
-    if (best < 0) best = sectors.plot(v, x, y); pick(best); if (best >= 0) glideTo(gal.systems[best], Math.max(cam.z, CLOSE));
+    let best = -1, bd = 24 * 24; const may = (q, id) => { const [sx, sy] = onMap(q), d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = id; } };
+    for (const s of gal.systems) if (isKnown(s.id) && !hidden(s.id)) may(s, s.id); for (const w of waysNow()) may(w, w.to);
+    if (best < 0) { best = sectors.plot(v, x, y); if (best >= 0 && (!isKnown(best) || hidden(best))) best = -1; } pick(best); if (best >= 0) glideTo(spot(best), Math.max(cam.z, CLOSE));
   }
   // nothing is picked while the map is not deeper than a whole region (Phex: "if the zoom is not deeper than the zone zone dont select systems
   // please"): not by a tap, not when the map opens, and what was picked is let go on the way out
@@ -562,21 +575,22 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     // what the map says under the picked system (drawn on the canvas, no card)
     get board() { return board; },
     codes,
-    nameFor: (id) => (isKnown(id) ? nameOf(gal.systems[id]) : ''),   // '' while your team has not found it: its number says enough
+    nameFor: (id) => (isKnown(id) ? nameOf(gal.systems[id]) : ''),   // '' while you do not know it: its number says enough
     planOf: (id) => detailOf(gal.systems[id]),   // what the map draws inside a system (system-plan.js)
     get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', ruins: isKnown(s.id) ? ruinText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
     goHome() { if (up3) { g3.go(home); return; } const s = gal.systems[home], [x, y] = V(s.x, s.y); fly(x, y, Math.max(cam.z, 6)); pick(home); },
     whole() { if (up3) { g3.whole(); return; } inPart = ''; fly(0, 0, 1); },
-    look(id, z = cam.z) { if (tact === '3d') setLayer(flat); const s = gal.systems[id], [x, y] = V(s.x, s.y); fly(x, y, z); },   // the camera on a system (the map is turned)
+    look(id, z = cam.z) { if (tact === '3d') setLayer(flat); const s = spot(id), [x, y] = V(s.x, s.y); fly(x, y, z); },   // the camera on a system (the map is turned)
     showRoute() { if (picked >= 0 && picked !== here) route = gal.path(here, picked); return route; },
     // a line in amber at the top (the connection, ui.js), from a function called every frame; null: none
     status(fn) { status = fn; },
     get statusText() { return status?.() ?? null; },
-    setTeam(t) { team = t; home = gal.homes[t] ?? gal.homes[0]; turn(); },
+    setTeam(t) { team = t; darkWays = null; home = gal.homes[t] ?? gal.homes[0]; turn(); },
     setHere(id) { if (gal.systems[id]) { here = id; route = null; } },
     setStyle(l) { look = Object.hasOwn(GALAXY_LOOKS, l ?? '') ? l : 'neon'; paintLook(); }, get style() { return look; },
     setLayer, get layer() { return tact; }, get flat() { return flat; }, get deep() { return up3 ? g3 : null; }, get region() { return tact === 'stars' || tact === '3d' ? null : sectors.region; }, enter(id) { if (tact === '3d') setLayer(flat); enter(id); }, get room() { return { ...room, goal, notes }; }, get sectors() { return sectors; }, seen,
-    setKnown(set) { known = set ?? null; },
+    setKnown(set, l = false) { known = set ?? null; lit = l; darkWays = null; sectors.setKnown(known); if (picked >= 0 && !sighted(picked)) pick(-1); },
+    sighted, get ways() { return waysNow(); }, setLit(on) { lit = on; warKey++; },
     setOpened(set) { opened = set ?? null; },
     setRace(r) { race = r; },   // the race for everybody (race-live.js)
     setWar(w) { war = w ?? null; warKey++; },
@@ -587,7 +601,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     isKnown,
     setPeople(list) { people = new Map((list ?? []).filter(([id, n]) => gal.systems[id] && n > 0)); },
     get here() { return here; }, get people() { return people; },
-    el, cam, get gpu() { return gd; }, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick(i) { if (tact === '3d' && i >= 0) setLayer(flat); pick(i); if (i >= 0 && (tooFar(i) || !inView(i))) { const s = gal.systems[i], [x, y] = V(s.x, s.y); fly(x, y, tooFar(i) ? CLOSE : cam.z); } },   // from outside: the map goes there
+    el, cam, get gpu() { return gd; }, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, get home() { return home; }, at, pick(i) { if (i >= 0 && !sighted(i)) i = -1; if (tact === '3d' && i >= 0) setLayer(flat); pick(i); if (i >= 0 && (tooFar(i) || !inView(i))) { const s = spot(i), [x, y] = V(s.x, s.y); fly(x, y, tooFar(i) ? CLOSE : cam.z); } },   // from outside: the map goes there
     get atHome() { if (tact === '3d' || picked !== home || (tact !== 'stars' && cam.z < AFAR)) return false; const [x, y] = at(home); return x > 0 && x < W && y > 0 && y < H; },   // your home is what you look at
     open(id = -1) { el.hidden = false; isOpen = true; goal = null; roomKey = ''; size(); cancelAnimationFrame(raf); placeRoom(performance.now(), true); pick(id >= 0 && !tooFar(id) && inView(id) ? id : -1); draw(); },   // picked at once only when you look at it from near
     close() { if (tact === '3d') setLayer(flat); el.hidden = true; isOpen = false; cancelAnimationFrame(raf); },

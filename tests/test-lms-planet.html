@@ -78,6 +78,15 @@ try {
   check('the card: the wyrm by name, its health as dots, the ice in colour', /Star wyrm/.test(card.textContent) && vis(q('#planet .pc-hp')) && q('#planet .pc-dep [data-ic="ice"]'));
   const fight = q('#planet .pc-act[data-act="fight"]'), mine = q('#planet .pc-act[data-act="mine"]');
   check('Fight and Mine, each showing the 5 fleets at home', vis(fight) && vis(mine) && /5/.test(fight.textContent) && /5/.test(mine.textContent), `${fight.textContent}|${mine.textContent}`);
+  section('Scan (scan.js)');
+  const scan = q('#planet .pc-scan'), me = g.P(L.ME), find = q('#planet .pc-find');
+  me.pts.ep = 1; await wait(350);
+  check('Scan shows its cost in exploration points, off while you have too few', vis(scan) && /2/.test(scan.textContent) && !!scan.querySelector('[data-ic="ep"]') && scan.disabled && /you have 1/.test(scan.title), scan.title);
+  me.pts.ep = 24; let won = null; { const raw = g.scan; g.scan = (...a) => { const chance = g.rand.save(), r = raw(...a); won = r.find; g.rand.load(chance); return r; };   /* the rest of this page plays as without it */ } await wait(350); const big = scan.getBoundingClientRect(); check('…on with enough, big enough to tap, its words not cut', !scan.disabled && big.width >= 44 && big.height >= 44 && scan.scrollWidth <= scan.clientWidth + 1, `${big.width}x${big.height}`);
+  await tap(scan); await wait(300);
+  check('a tap: what it found stands on the card and in the hint, Scan is gone', !!won && me.scanned.includes(k) && !vis(scan) && vis(find) && /Your scan found/.test($('hintText').textContent), `${JSON.stringify(won)} ${$('hintText').textContent} ${find.textContent}`);
+  check('…it took 2 points', me.pts.ep === (won.kind === 'chart' ? 26 : 22), me.pts.ep);
+  check('…junk lies with your looks, all else in your bank', won.kind !== 'junk' || Object.values(JSON.parse(win.localStorage.getItem('lms.looks')).junk).some((n) => n > 0));
   const r = card.getBoundingClientRect();
   check('upright it stays on screen, right of what you do', r.left >= $('skills').getBoundingClientRect().right - 1 && r.right <= win.innerWidth && r.bottom <= win.innerHeight && r.top >= 0, `${r.left} ${r.right} ${r.top} ${r.bottom}`);
   check('its keys are big enough to tap', [fight, mine, q('#planet .pc-close')].every((b) => { const x = b.getBoundingClientRect(); return x.width >= 36 && x.height >= 36; }));
