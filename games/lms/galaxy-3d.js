@@ -1,6 +1,6 @@
 // Last Man Standing: the galaxy map in 3D (docs/lms/galaxy.md, "In 3D"; Phex: "i think the same should be done with the map. but maybe just add it to
 // the existing view toggle button", "3D is for viewing it"). Drawn by the Galaxy designer's own pictures in the look the player picked, Neon or Realistic (games/galaxy-designer/scene.js,
-// deep.js), so close by every system stands there with its star and planets. What your team has not found stays a grey light, as on the flat map.
+// deep.js), so close by every system stands there with its star and planets. What you do not know is not there, as on the flat map.
 // Loaded with three.js the first time someone looks. Nothing is picked and nobody jumps from here.
 //
 //   const g3 = createGalaxy3d({ host, before, gal, zone, frame, nameOf })   throws without WebGL2. host: the galaxy's element; before: its canvas goes in front
@@ -10,7 +10,7 @@
 //   g3.whole()   g3.go(id)     all of it; to a system, close
 //   g3.spot                    { x, y, span }: what it looks at, for the flat map after it
 //   g3.at(id)                  [x, y] on the screen, px
-//   g3.seen                    the galaxy as it is drawn: a system's `veiled`: not found yet, `gone`: another team's own hall
+//   g3.seen                    the galaxy as it is drawn: a system's `gone`: not there for you (`veiled`: as you do not know it, else another team's own hall)
 //   g3.frames                  how many are drawn since show()
 //   g3.stage, g3.view, g3.sky, g3.deep, g3.near (id of the system looked at from close, or -1)
 import * as THREE from 'three';
@@ -46,16 +46,16 @@ export function createGalaxy3d({ host, before = null, gal, zone, frame, nameOf }
   const rgb = (hex) => { const k = parseInt(hex.slice(1), 16); return [(k >> 16 & 255) / 255, (k >> 8 & 255) / 255, (k & 255) / 255]; };
   function ring(o) {
     const pos = [], how = [], col = [], add = (id, r, n, size, spin, c) => { const s = gal.systems[id]; if (!s) return; for (let i = 0; i < n; i++) { pos.push(s.x * UNIT, 0, s.y * UNIT); how.push(i / n * TAU, r, size, spin); col.push(...rgb(c)); } };
-    for (const [id] of o.people ?? []) if (id !== o.here) add(id, 9, 12, 3, 0.4, BRAND.color['mood-mint']);
+    for (const [id] of o.people ?? []) if (id !== o.here && (!o.known || o.known.has(id))) add(id, 9, 12, 3, 0.4, BRAND.color['mood-mint']);
     add(o.here, 15, 20, 4, -0.5, BRAND.color.dot); const g = marks.geometry; g.dispose(); marks.geometry = new THREE.BufferGeometry(); for (const [k, n, a] of [['position', 3, pos], ['aRing', 4, how], ['aCol', 3, col]]) marks.geometry.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
   }
-  // the galaxy as your team knows it: not found is a grey light without anything round it, another team's own hall is not there at all
+  // the galaxy as you know it: what you have not discovered is not there, nor another team's own hall
   function lay(o) {
     if ((o.look ?? 'neon') !== look) deep.style(look = o.look);
     const who = `${o.here}|${[...(o.people ?? [])].join(';')}`; if (who !== ringed) { ringed = who; ring(o); }
     const key = `${o.team}|${o.known?.size ?? 'all'}`; if (key === is) return; is = key; const known = (i) => !o.known || o.known.has(i);
-    seen = { ...gal, systems: gal.systems.map((s) => (s.own != null && s.own !== o.team ? { ...s, gone: true } : known(s.id) ? s : { ...s, veiled: true, star: 'unknown', special: null, prize: false, heart: false })) };
-    seen.lanes = gal.lanes.filter(([a, b]) => (known(a) || known(b)) && !seen.systems[a].gone && !seen.systems[b].gone); sky.show(seen, shape); deep.show(seen, shape, things);
+    seen = { ...gal, systems: gal.systems.map((s) => (known(s.id) && (s.own == null || s.own === o.team) ? s : { ...s, gone: true, veiled: !known(s.id) })) };
+    seen.lanes = gal.lanes.filter(([a, b]) => known(a) && known(b) && !seen.systems[a].gone && !seen.systems[b].gone); sky.show(seen, shape); deep.show(seen, shape, things);
   }
 
   // a tap goes closer, as on the flat map: into the region, then to a system

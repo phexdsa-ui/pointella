@@ -7,6 +7,7 @@
 //     board.paint(gl, v, grid, W, H)   the same on the GPU (galaxy-gl.js), W, H: the canvas in pixels
 //     board.labels(cx, v, o)       letters, how many systems, special places; o: { isKnown, all, war, you }: you: where "You" stands
 //     board.hit(v, x, y)           the region whose letter is at that point of the screen, or null
+//     board.setKnown(set)          only the systems in it have their ground drawn (null: all); it may grow
 //     board.region                 the region that is seen from near, cut into its own sectors, or null
 //     board.dim(id, z)             how bright a system is: those outside the region that is looked at step back
 //     board.frame(id)              { x, y, r }: the middle of a region and how far it reaches
@@ -31,16 +32,18 @@ const coloursOf = (o) => (o.kind === 'core' ? [CORE_COLOUR] : o.kind === 'fair' 
 export const zoomFor = (r) => Math.max(2.4, Math.min(8, 0.4 / 0.46 / r));   // how near a piece of that size fills the screen
 
 export function createSectorBoard(gal) {
-  let whole = null, region = null, inside = null; const areas = new Map();
+  let whole = null, region = null, inside = null, known = null, painter = null; const areas = new Map();
   // the shapes of a map, in the galaxy's own units
   function cut(map, space, size) {
-    const loops = outlines(map), runs = plotRuns(map, gal, map.step * 0.1), far = (map.rings + 1) * map.step;
+    const loops = outlines(map), runs = plotRuns(map, gal, map.step * 0.1, known), n0 = known?.size, far = (map.rings + 1) * map.step;
     const parts = map.sectors.map((o, i) => { const edge = new Path2D(), fine = new Path2D(); for (const l of loops[i]) { l.forEach(([x, y], n) => (n ? edge.lineTo(x, y) : edge.moveTo(x, y))); edge.closePath(); } for (let n = 0; n < runs[i].length; n += 4) { fine.moveTo(runs[i][n], runs[i][n + 1]); fine.lineTo(runs[i][n + 2], runs[i][n + 3]); } return { o, edge, fine, dots: new Path2D(), skin: [], runs: runs[i], loops: loops[i], cols: coloursOf(o), ink: null }; });
     for (let x = -far; x < far; x += space) for (let y = -far; y < far; y += space) { const u = map.mid[0] + x, v = map.mid[1] + y, i = sectorAt(map, [u, v]); if (i >= 0) { parts[i].dots.rect(u - size / 2, v - size / 2, size, size); parts[i].skin.push(u, v); } }
-    return { map, parts, size };
+    return { map, parts, size, space, n0 };
   }
-  const all = () => (whole ??= cut(wholeMap(gal), 0.024, 0.0046));
-  const area = (id) => { if (!areas.has(id)) { const m = areaMap(gal, null, id); areas.set(id, cut(m, m.step * 0.62, m.step * 0.075)); } return areas.get(id); };
+  // one more system known: the same map with its ground
+  const fresh = (c) => { if (c.n0 === known?.size) return c; painter?.slab.forget(c); return cut(c.map, c.space, c.size); };
+  const all = () => (whole = whole ? fresh(whole) : cut(wholeMap(gal), 0.024, 0.0046));
+  const area = (id) => { if (areas.has(id)) areas.set(id, fresh(areas.get(id))); else { const m = areaMap(gal, null, id); areas.set(id, cut(m, m.step * 0.62, m.step * 0.075)); } return areas.get(id); };
   // a battle zone goes from the colour of one team to the other's
   const across = (p) => { const at = p.zone ?? p.o.at, a = Math.atan2(at[1], at[0]), dx = -Math.sin(a) * 0.05, dy = Math.cos(a) * 0.05; return [[at[0] - dx, at[1] - dy], [at[0] + dx, at[1] + dy]]; };
   const inkOf = (cx, p) => { if (p.ink) return p.ink; if (p.cols.length < 2) return (p.ink = p.cols[0]); const [from, to] = across(p), g = cx.createLinearGradient(...from, ...to); g.addColorStop(0.2, p.cols[0]); g.addColorStop(0.8, p.cols[1]); return (p.ink = g); };
@@ -54,7 +57,6 @@ export function createSectorBoard(gal) {
     line(p.edge, 8, 0.1); line(p.edge, 4.5, 0.2); line(p.edge, 1.7, 0.95);
   }
   // what is to be drawn now: one(cut map, which sector, how strong, with the systems' borders, from near)
-  let painter = null;
   function each(v, grid, one) {
     const f = near(v.z), cut = all(), { map, parts } = cut; if (f > 0) { const i = sectorAt(map, [v.x, v.y]); if (i >= 0) region = map.sectors[i].id; } else region = null;
     parts.forEach((p, i) => { const a = p.o.id === region ? 1 - f : 1 - 0.65 * f; if (a > 0.02) one(cut, i, a, grid && f < 0.5, false); });
@@ -72,6 +74,7 @@ export function createSectorBoard(gal) {
   }
   return {
     get region() { return region; },
+    setKnown(set) { if (set === known) return; known = set; for (const c of [whole, ...areas.values()]) if (c) painter?.slab.forget(c); whole = null; areas.clear(); },
     dim(id, z) { if (!region) return 1; const o = all().map.sectors.find((s) => s.id === region); inside ??= new Map(all().map.sectors.map((s) => [s.id, new Set(s.ids)])); return inside.get(o.id).has(id) ? 1 : 1 - 0.75 * near(z); },
     frame(id) { const { map } = area(id); return { x: map.mid[0], y: map.mid[1], r: sizeOf(id) }; },
     get regions() { return all().parts.filter((p) => p.o.ids.length).map((p) => p.o.id); },

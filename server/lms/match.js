@@ -51,7 +51,7 @@ import { createBots } from '../../games/lms/bots.js';
 import { RIFT, riftPlayers } from '../../games/lms/rift.js';
 import { fleetOk } from '../../games/lms/fleets.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
-import { wakeSystem, carryOf } from '../../games/lms/travel.js';
+import { wakeSystem, carryOf, noWay } from '../../games/lms/travel.js';
 import { COINS } from '../../games/lms/points.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { warOf } from '../../games/lms/fights.js';
@@ -167,7 +167,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const hallMsg = (token, team) => (galaxy ? { hall: galaxy.gx.hallFor(galaxy.sys, token), halls: galaxy.gx.hallsOf(team) } : {});
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), testers: testers(), ships: [...seats.values()].map((x) => [x.pid, shipsAt(x.pid)]).filter((e) => e[1]), whos: [...seats.values()].map((x) => [x.pid, whoAt(x.pid)]).filter((e) => e[1]), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf(), tags: m.tags(), decos: m.decos(), cmds: m.cmds(), looks: galaxy.gx.looks.get(tokenOf(s.pid)) ?? null, commander: galaxy.gx.commanders.get(tokenOf(s.pid)) ?? null, ...hallMsg(tokenOf(s.pid), g.P(s.pid).team) }) }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), testers: testers(), ships: [...seats.values()].map((x) => [x.pid, shipsAt(x.pid)]).filter((e) => e[1]), whos: [...seats.values()].map((x) => [x.pid, whoAt(x.pid)]).filter((e) => e[1]), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(tokenOf(s.pid)), opened: galaxy.gx.openOf(tokenOf(s.pid)), ...(galaxy.gx.isLit(tokenOf(s.pid)) && { lit: true }), ...galaxy.gx.warOf(), tags: m.tags(), decos: m.decos(), cmds: m.cmds(), looks: galaxy.gx.looks.get(tokenOf(s.pid)) ?? null, commander: galaxy.gx.commanders.get(tokenOf(s.pid)) ?? null, ...hallMsg(tokenOf(s.pid), g.P(s.pid).team) }) }));
     seatNews(s.pid); roomNews();
   }
 
@@ -427,24 +427,20 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     where = text;
     for (const m of systems()) m.send(text);
   }
-  // the walls: a built veil anchor opens the veil for its team, a beaten Warden the Warden line for every
-  // team that fought it; everyone in the galaxy hears it (a phone keeps its own team's)
+  // the walls: a built veil anchor opens the veil for its team, everyone in the galaxy hears it (a phone
+  // keeps its own team's). A beaten Warden opens the Warden line for everyone who fought it, and only they hear it
   function openings(m) {
     const opens = [];
     for (const s of m.g.structs) if (s.kind === 'anchor' && s.built) opens.push([s.team, 'veil', m.g.P(s.owner)?.name]);
-    // the core (ancients.js): a repaired ancient gate opens the gravity rift; a repaired beacon shows the team every core system
+    // the core (ancients.js): a repaired ancient gate opens the gravity rift; a repaired beacon lights the core for its team
     for (const s of m.g.structs) if (s.kind === 'gateway' && s.built) opens.push([s.team, 'rift', m.g.P(s.owner)?.name]);
     m.lit ??= new Set();   // beacons already shining (the server's own mark, not the rules')
     for (const s of m.g.structs) if (s.kind === 'beacon' && s.built && !m.lit.has(s.id)) {
       m.lit.add(s.id);
-      const by = m.g.P(s.owner)?.name ?? null;
-      for (const c of gx.gal.systems) if (c.zone === 'core' && gx.find(s.team, c.id, by)) {
-        const text = JSON.stringify({ t: 'found', sys: c.id, team: s.team, by, beacon: true });
-        for (const x of systems()) x.send(text);
-      }
+      if (gx.light(s.team)) { const text = JSON.stringify({ t: 'lit', team: s.team, by: m.g.P(s.owner)?.name ?? null }); for (const x of systems()) x.send(text); }
     }
     const wins = m.g.wardenWins;
-    for (let i = m.wardensSeen ?? 0; i < wins.length; i++) for (const t of wins[i].teams) opens.push([t, 'warden', null]);
+    for (let i = m.wardensSeen ?? 0; i < wins.length; i++) for (const [token, s] of m.seats) if (wins[i].who.includes(s.pid) && gx.beat(token)) s.send(JSON.stringify({ t: 'opened', wall: 'warden', mine: true }));
     m.wardensSeen = wins.length;
     for (const [team, wall, by] of opens) if (gx.open(team, wall, by)) {
       const text = JSON.stringify({ t: 'opened', team, wall, by: by ?? null });
@@ -596,13 +592,12 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     warSaid = text; warIn = 60;
     for (const x of systems()) x.send(text);
   }
-  // the first of a team in a system finds it for the whole team: everyone in the galaxy hears it (a phone keeps its own team's)
+  // a person's first time in a system: they found it, for themselves (Phex: "scanning should be personal")
   function discover(m, token) {
     const p = m.g.P(m.seats.get(token)?.pid);
-    if (!p || !gx.find(p.team, m.sys, p.name)) return;
+    if (!p || !gx.find(token, m.sys)) return;
     gx.wings.points(token, 'found'); m.g.earn(p.id, 'found');   // your ship's level (games/lms/levels.js)
-    const text = JSON.stringify({ t: 'found', sys: m.sys, team: p.team, by: p.name });
-    for (const x of systems()) x.send(text);
+    m.seats.get(token).send(JSON.stringify({ t: 'found', sys: m.sys }));
   }
   const galaxyCopy = (bye) => JSON.stringify({ t: 'galcopy', galaxy: gx.seed, at: gx.at, data: seal(gx.copy(matches)), ...(bye && { bye }) });
   function sendGalaxy(bye) {
@@ -769,10 +764,11 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const to = Array.isArray(m.args) ? m.args[0] : null, s = match.seats.get(token);
           if (!s || !gx.gal.systems[to]) return;
           if (!awake(to) && systems().length >= MAX_AWAKE) { say({ t: 'no', name: 'jump', why: 'The galaxy is busy: try again in a minute' }); return; }
-          // the walls (walls.js): only the way in, and not while exploring
-          const team = match.g.P(s.pid).team, shut = gx.shut(team, match.sys, to);
+          // the walls (walls.js): only the way in, while exploring only the Warden line
+          const shut = gx.shut(token, match.sys, to), is = gx.jumpOf(token, to);
           if (shut.length) { say({ t: 'no', name: 'jump', why: shutWhy(shut[0]) }); return; }
-          const name = match.g.P(s.pid).name, r = match.command(token, 'jump', m.args);
+          if (!is) { say({ t: 'no', name: 'jump', why: noWay() }); return; }
+          const name = match.g.P(s.pid).name, r = match.command(token, 'jump', [to, is]);
           if (!r?.ok) return;
           match.gone(token);
           watching?.unwatch(send); watching = null;

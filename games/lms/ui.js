@@ -39,7 +39,6 @@ import { createOwnWindow } from './own-window.js';
 import { createPictureFit, shrink } from './picture-fit.js';
 import { STRUCT, kOf, ownKind } from './build.js';
 import { buildGalaxy, ZONES } from './galaxy.js';
-import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView, LAYERS } from './galaxy-view.js';
 import { createFps, gpuName } from '../../ui/fps.js';
 import { createBuiltView } from './built-view.js';
@@ -347,7 +346,7 @@ const setup = createSetup(ui), { buildSetup, pickFaction, showShips, drawShipTil
 
 // ---------- the camera: your station, the last ask ----------
 // 🏗: what you and your team built here (built-view.js; Phex: "plan an overview of built things in galaxy")
-const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, onClose: () => builtToggle(false), gl: () => q.get('gl') !== '0', isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
+const builtView = createBuiltView({ before: $('hud'), nameFor: (sys) => (galView ? galView.nameFor(sys) || galView.codes[sys] : ''), game: () => g, me: () => ME, onClose: () => builtToggle(false), gl: () => q.get('gl') !== '0', isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
   sysName: () => (galaxy && galHere >= 0 ? galaxy.systems[galHere]?.name : ''),
   onDock(m) { const r = g.crew(ME, m); hint(!r.ok ? inLang(r.why) : m.do === 'dock' ? txt(':docked: Your mothership docks: one minute') : txt(':docked: Undocked'), 2600); },
   onAct(act, s) {   // the page's keys are rules commands (online they go to the server)
@@ -463,6 +462,7 @@ function goPlace(p) {
   if (p.sys !== null && here === null) { hint(txt('That is in the galaxy: play Chill to go there'), 2600); return; }
   if (p.sys === null || p.sys === here) { if (p.x === null) hint(txt('You are in this system'), 1800); showSpot(p); return; }
   goNext = p.x === null ? null : p;   // another system: the galaxy map on it, Jump goes there
+  if (!galView.sighted(p.sys)) { goNext = null; hint(txt('You have not discovered that system yet'), 3000); return; }
   placeCard.close(); if (!galView.isOpen) galShowFn();
   galView.look(p.sys, Math.max(galView.cam.z, 6)); galView.pick(p.sys);
   hint(txt(':teleport: Jump takes you to {place}', { place: longText(sysInfo(p.sys)) }), 3000);
@@ -1050,7 +1050,8 @@ function openNet() {
       if (mine) hint(txt('Prize taken: {name}', { name: s.name }), 3000);
     },
     // the walls: your team opened one (walls.js), told in the Team chat
-    onOpened(m) { if (!net) return; const w = { veil: txt('the ion veil'), warden: txt('the Warden line'), rift: txt('the gravity rift') }[m.wall]; chat.news(m.by ? txt('{by} opened {w} for your team', { by: m.by, w }) : txt('Your team opened {w}', { w }), m.team); hint(txt('{w} is open for your team', { w: w[0].toUpperCase() + w.slice(1) }), 3000); },
+    onLit(m) { if (!net) return; galView?.setLit(true); const say = m.by ? txt('{by} repaired an ancient beacon: the core is lit, discovering its systems takes your team no points', { by: m.by }) : txt('An ancient beacon is lit: discovering the core\'s systems takes your team no points'); chat.news(say, m.team); hint(say, 4000); },
+    onOpened(m) { if (!net) return; if (m.mine) { hint(txt('The Warden is beaten: the Warden line is open for you, for good'), 4000); return; } const w = { veil: txt('the ion veil'), warden: txt('the Warden line'), rift: txt('the gravity rift') }[m.wall]; chat.news(m.by ? txt('{by} opened {w} for your team', { by: m.by, w }) : txt('Your team opened {w}', { w }), m.team); hint(txt('{w} is open for your team', { w: w[0].toUpperCase() + w.slice(1) }), 3000); },
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
     onMended(m) { mended(m); if (peopleView.isOpen) peopleView.say($('hintText').textContent); },
     onBuilt(m) { builtOnline = (m.systems ?? []).reduce((n, s) => n + s.mine, 0); builtView.take(m); },
@@ -1091,9 +1092,7 @@ function openNet() {
     onWatch: (w) => watchGot(w),
     onFound(m) {
       const s = galaxy?.systems[m.sys]; if (!s || !net) return;
-      const mine = m.by === g.P(ME)?.name && m.sys === net.sys;
-      chat.news(mine ? txt('You found {place}', { place: numbered(s) }) : txt('{by} found {place}', { by: m.by, place: numbered(s) }), m.team);
-      if (mine) hint(txt('New system found: {name}', { name: s.name }), 3000);
+      hint(txt('You discovered {place}', { place: numbered(s) }), 3500);
     },
     onSeat(p, was) { if (net && g.phase === 'play' && p.id !== ME) chat.news(p.bot ? txt('{name} is gone, a bot plays on', { name: was.name }) : txt('{name} is in', { name: p.name }), p.team); },
     onStart(n) {
@@ -1465,16 +1464,14 @@ function makeGalaxy() {
   galVisit = (s) => { if (!s) return;
     // online (step 2): the jump goes to the server, which puts you in that system's match (Phex: "for now the
     // server is in "exploration phase". meaning players can teleport anywhere as they like for free")
-    if (net?.gal) { const shut = net.explore ? [] : [...border(galaxy, g.P(ME).team, s.id), ...crossing(galaxy, net.sys, s.id).filter((w) => !net.opened?.has(w))];
-      if (shut.length) { hint(shutWhy(shut[0]), 4000); return; }
-      const r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 3000); return; } closeGal(); hint(txt('Jumping to {place}…', { place: numbered(s) }), 3000); return; }
+    if (net?.gal) { const fresh = !net.found?.has(s.id), r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 4000); return; } closeGal(); hint(fresh ? txt('Into the dark…') : txt('Jumping to {place}…', { place: numbered(s) }), 3000); return; }
     const me = g.P(ME); let bring = null; if (broken(me)) { const r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 3000); return; } bring = r.carry; }   // the start's jump: what is yours comes along, offline too
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); if (bring) g.seat(ME, me.name, bring); running = true; updateTop(); updateSkills();
     hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.fair != null ? fairAbout(s) : s.aerie != null ? txt('{name}\'s Aerie, the Merc dock', { name: TEAMS[s.aerie]?.name ?? txt('a team') }) : s.zone === 'core' ? txt('in the core') : s.zone === 'inner' ? txt('a battle zone') : s.zone === 'wild' ? txt('{name}\'s wilds', { name: TEAMS[s.arm]?.name ?? txt('a team') }) : txt('{name} island', { name: TEAMS[s.arm]?.name ?? '?' })}`); arrived(); };
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(txt('The server plays galaxy {seed}, this page shows {seed2}', { seed: n.gal.seed, seed2: galaxy.seed }), 4000);
-    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galView.setHalls(n.halls); galHere = n.sys;
+    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setLit(n.lit); galView.setOpened(n.opened); galView.setWar(n.war); galView.setHalls(n.halls); galHere = n.sys;
     if (galView.isOpen && !opening?.isOn) closeGal();   // the opening scene closes it itself
     if (dockNext) setTimeout(dockHere, 200);   // the Mercs page's hot link: arrived in your Aerie
     const s = galaxy.systems[n.sys]; if (s) hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.fair != null ? fairAbout(s) : s.aerie != null ? txt('the Aerie, the Merc dock') : s.zone === 'core' ? txt('in the core') : ZONES.find((z) => z.id === s.zone)?.name ?? s.zone}`, 3000);

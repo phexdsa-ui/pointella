@@ -45,6 +45,9 @@ function phone(lobby, { name = 'Ann', token = null, galAt = null, held = null } 
   return p;
 }
 
+// a test that wants to be far away: these systems are known and the Warden line is open
+const may = (lobby, p, ...ids) => { for (const i of ids) lobby.galaxy.find(p.token, i); lobby.galaxy.beat(p.token); };
+
 test('travel: jump costs by the lane, only along lanes, or anywhere for nothing while exploring', () => {
   const home = gal.homes[0], next = gal.near[home][0], far = gal.homes[2];
   const cost = jumpCost(gal, home, next);
@@ -97,6 +100,7 @@ test('online: into your home, jump to another system, the others there see you',
   const to = bob.sys;
   assert.ok(cleanArgs(ann.g, 'jump', [to]), 'jump is a checked command');
   ann.g.P(ann.pid).ore = 0;
+  may(lobby, ann, to);
   const oreBefore = lobby.matches.find((m) => m.sys === ann.sys).g.P(ann.pid).ore = 33;
   ann.say({ t: 'cmd', name: 'jump', args: [to] });
   run(lobby, 1);
@@ -147,8 +151,9 @@ test('your ship\'s level: a found system brings points, they go with you from sy
   const xp = () => lobby.matches.find((m) => m.sys === ann.sys).g.P(ann.pid).xp, first = xp();
   ann.say({ t: 'cmd', name: 'earn', args: [ann.pid, 'found'] }); run(lobby, 0.5);
   assert.equal(xp(), first, 'a phone can not give itself points');
-  ann.say({ t: 'cmd', name: 'jump', args: [200] }); run(lobby, 1);
-  assert.equal(ann.sys, 200); assert.equal(xp(), first + XP.found, 'found: points');
+  const next = gal.near[ann.sys].find((i) => !lobby.galaxy.knows(ann.token, i));
+  ann.say({ t: 'cmd', name: 'jump', args: [next] }); run(lobby, 1);
+  assert.equal(ann.sys, next); assert.equal(xp(), first + XP.found, 'found: points');
   ann.catchUp(); assert.equal(ann.g.P(ann.pid).xp, first + XP.found, 'her phone counts the same');
   ann.close(); run(lobby, CHILL_DROP_S + EMPTY_S + 2);
   assert.equal(lobby.galaxy.people.get(ann.token).carry.xp, first + XP.found, 'kept while she is away');
@@ -162,7 +167,7 @@ test('awake systems are capped: a jump into one more is refused, nothing lost', 
   run(lobby, 0.5);
   // fill the galaxy with awake systems
   const others = [];
-  for (let i = 0; lobby.matches.length < MAX_AWAKE; i++) { const o = phone(lobby, { name: `P${i}` }); run(lobby, 0.2); o.say({ t: 'cmd', name: 'jump', args: [100 + i] }); run(lobby, 0.2); others.push(o); }
+  for (let i = 0; lobby.matches.length < MAX_AWAKE; i++) { const o = phone(lobby, { name: `P${i}` }); run(lobby, 0.2); may(lobby, o, 100 + i); o.say({ t: 'cmd', name: 'jump', args: [100 + i] }); run(lobby, 0.2); others.push(o); }
   const from = ann.sys;
   ann.say({ t: 'cmd', name: 'jump', args: [300] });
   run(lobby, 0.5);
@@ -216,36 +221,37 @@ test('the chill world and battles are not touched by the galaxy', () => {
   assert.ok(c.sys !== null);
 });
 
-test('discovery: a team finds a system on its first visit, the whole team hears it, it is kept in the copies', () => {
-  const seal = createSeal('k');
-  const lobby = createLobby({ seed: () => 5, ...seal });
+test('discovery is your own: a lane on from what you know, for 4 exploration points, only you hear it, kept in the copies', () => {
+  const seal = createSeal('k'), lobby = createLobby({ seed: () => 5, ...seal }), gx = lobby.galaxy;
   const ann = phone(lobby, { name: 'Ann' });
   run(lobby, 0.5);
-  const team = lobby.matches[0].g.P(ann.pid).team, home = gal.homes[team];
-  const fairs = gal.fairs.flat();
-  assert.deepEqual(ann.last('start').found, [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...fairs], 'a team starts knowing its home, its Aerie, its Wing hall places, its own-hall system and the fairs');
-  const far = gal.homes[(team + 2) % 4];
-  ann.say({ t: 'cmd', name: 'jump', args: [far] });
-  run(lobby, 0.5);
-  const news = ann.last('found');
-  assert.deepEqual([news.sys, news.team, news.by], [far, team, 'Ann'], 'Ann found it, for her team');
-  assert.deepEqual(lobby.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...fairs, far]);
-  assert.ok(!lobby.galaxy.foundOf((team + 1) % 4).includes(far), 'not for the other teams');
-  ann.say({ t: 'cmd', name: 'jump', args: [home] });
-  run(lobby, 0.5);
+  const team = lobby.matches[0].g.P(ann.pid).team, home = gal.homes[team], start = [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...gal.fairs.flat()];
+  const mate = 'c'.repeat(32); gx.people.set(mate, { team, sys: home, carry: null });
+  const points = () => lobby.matches.find((m) => m.sys === ann.sys).g.P(ann.pid).pts.ep;
+  assert.deepEqual(ann.last('start').found, start, 'home, the Aerie, the Wing halls and the fairs are known from the start');
+  const jump = (to) => { ann.say({ t: 'cmd', name: 'jump', args: [to] }); run(lobby, 0.5); };
+  const far = gal.homes[(team + 2) % 4], next = gal.near[home].find((i) => !start.includes(i));
+  jump(far); assert.equal(ann.sys, home); assert.match(ann.last('no').why, /No lane leads there/, 'not anywhere, also while exploring');
+  const had = points(); jump(next);
+  assert.equal(ann.sys, next); assert.equal(points(), had - 4, '4 exploration points');
+  assert.deepEqual(ann.last('found'), { t: 'found', sys: next });
+  assert.ok(gx.knows(ann.token, next) && !gx.knows(mate, next), 'hers, not her teammate\'s');
   const n = ann.got.filter((m) => m.t === 'found').length;
-  ann.say({ t: 'cmd', name: 'jump', args: [far] });
-  run(lobby, 0.5);
-  assert.equal(ann.got.filter((m) => m.t === 'found').length, n, 'found once only');
-  assert.ok(ann.last('start').found.includes(far), 'a start says what the team has found');
-  const copy = seal.unseal(JSON.parse(JSON.stringify({ d: seal.seal(lobby.galaxy.copy(lobby.matches)) })).d);
-  const fresh = createLobby({ seed: () => 5, ...seal });
+  jump(home); jump(next); assert.equal(points(), had - 4, 'known: for nothing'); assert.equal(ann.got.filter((m) => m.t === 'found').length, n, 'found once only');
+  assert.ok(ann.last('start').found.includes(next), 'a start says what you know');
+  // a phone can not say that it knows a system
+  const on = gal.near[next].find((i) => !gx.knows(ann.token, i)); lobby.matches.find((m) => m.sys === next).g.P(ann.pid).pts.ep = 3;
+  ann.say({ t: 'cmd', name: 'jump', args: [on, { lit: true }] }); run(lobby, 0.5);
+  assert.equal(ann.sys, next); assert.match(ann.last('no').why, /takes 4 exploration points, you have 3/);
+  const copy = seal.unseal(JSON.parse(JSON.stringify({ d: seal.seal(gx.copy(lobby.matches)) })).d), fresh = createLobby({ seed: () => 5, ...seal });
   fresh.galaxy.take(copy);
-  assert.deepEqual(fresh.galaxy.foundOf(team), [home, gal.aeries[team], ...gal.halls[team], gal.owns[team], ...fairs, far], 'a new server takes what was found from a copy');
-  assert.equal(fresh.galaxy.found[team].get(far), 'Ann', 'and who found it');
+  assert.deepEqual(fresh.galaxy.foundOf(ann.token), [...start, next], 'a new server takes what she knows from a copy');
+  gx.rekey(ann.token, 'd'.repeat(32)); assert.ok(gx.knows('d'.repeat(32), next), 'a new key keeps it');
+  fresh.galaxy.take({ ...copy, people: [['e'.repeat(32), { team, sys: home, carry: null, known: [next, next, -1, 1e9, 'x'] }]] });
+  assert.deepEqual(fresh.galaxy.people.get('e'.repeat(32)).known, [next], 'only systems there are');
 });
 
-test('the walls: shut inward per team out of exploring, opened by a veil anchor or a beaten Warden, kept in the copies', async () => {
+test('the walls: shut inward out of exploring, opened for the team by a veil anchor, for who fought it by a beaten Warden, kept in the copies', async () => {
   const { gateOf, crossing } = await import('../../games/lms/walls.js');
   const seal = createSeal('k');
   const lobby = createLobby({ seed: () => 5, explore: false, ...seal });
@@ -261,7 +267,7 @@ test('the walls: shut inward per team out of exploring, opened by a veil anchor 
   const way = []; for (let x = gate; x !== home; x = seen.get(x)) way.unshift(x);
   const here = () => lobby.matches.find((m) => m.sys === lobby.galaxy.people.get(ann.token).sys && !m.done);
   for (const to of way) {
-    here().g.P(ann.pid).energy = 1e6;
+    Object.assign(here().g.P(ann.pid), { energy: 1e6 }).pts.ep = 24;
     ann.say({ t: 'cmd', name: 'jump', args: [to] });
     run(lobby, 0.5);
   }
@@ -285,25 +291,27 @@ test('the walls: shut inward per team out of exploring, opened by a veil anchor 
   run(lobby, 0.3);
   const news = ann.last('opened');
   assert.deepEqual([news.team, news.wall, news.by], [team, 'veil', 'Ann']);
-  assert.deepEqual(lobby.galaxy.openOf(team), ['veil']);
-  assert.deepEqual(lobby.galaxy.shut((team + 1) % 4, gate, outer), ['border', 'veil'], 'still shut for the other teams (and it is not their island)');
+  const other = 'c'.repeat(32), mate = 'd'.repeat(32); lobby.galaxy.people.set(other, { team: (team + 1) % 4, sys: gal.homes[(team + 1) % 4], carry: null }); lobby.galaxy.people.set(mate, { team, sys: home, carry: null });
+  assert.deepEqual(lobby.galaxy.openOf(ann.token), ['veil']); assert.deepEqual(lobby.galaxy.openOf(mate), ['veil'], 'for the whole team');
+  assert.deepEqual(lobby.galaxy.shut(other, gate, outer), ['border', 'veil'], 'still shut for the other teams (and it is not their island)');
   // the islands (Phex picked "B: Four islands, a battle ring"): another team's island is closed for good
   const theirs = gal.homes[(team + 1) % 4];
-  assert.deepEqual(lobby.galaxy.shut(team, gate, theirs).slice(0, 1), ['border']);
+  assert.deepEqual(lobby.galaxy.shut(ann.token, gate, theirs).slice(0, 1), ['border']);
   here().g.P(ann.pid).energy = 1e6;
   ann.say({ t: 'cmd', name: 'jump', args: [theirs] });
   run(lobby, 0.5);
   assert.match(ann.last('no').why, /another team's island/);
   assert.equal(lobby.galaxy.people.get(ann.token).sys, gate, 'and she stays');
-  here().g.P(ann.pid).energy = 1e6;
+  Object.assign(here().g.P(ann.pid), { energy: 1e6 }).pts.ep = 24;
   ann.say({ t: 'cmd', name: 'jump', args: [outer] });
   run(lobby, 0.5);
   assert.equal(lobby.galaxy.people.get(ann.token).sys, outer, 'through the veil now');
-  // a beaten Warden opens the Warden line for the teams that fought it
-  here().g.wardenWins.push({ T: here().g.T, teams: [team, (team + 1) % 4] });
+  // a beaten Warden opens the Warden line for who fought it, and for nobody else (Phex: "a player also must not be able to pass without having defeated one")
+  here().g.wardenWins.push({ T: here().g.T, who: [ann.pid] });
   run(lobby, 0.3);
-  assert.deepEqual(lobby.galaxy.openOf(team), ['veil', 'warden']);
-  assert.deepEqual(lobby.galaxy.openOf((team + 1) % 4), ['warden']);
+  assert.deepEqual(ann.last('opened'), { t: 'opened', wall: 'warden', mine: true });
+  assert.deepEqual(lobby.galaxy.openOf(ann.token), ['veil', 'warden']);
+  assert.deepEqual(lobby.galaxy.openOf(mate), ['veil'], 'not for a teammate who was not there');
   assert.ok(ann.last('start').opened.includes('veil'), 'a start says what the team has opened');
   const copy = seal.unseal(JSON.parse(JSON.stringify({ d: seal.seal(lobby.galaxy.copy(lobby.matches)) })).d);
   const fresh = createLobby({ seed: () => 5, explore: false, ...seal });
@@ -311,14 +319,16 @@ test('the walls: shut inward per team out of exploring, opened by a veil anchor 
   assert.equal(old.galaxy.take({ ...copy, layout: 1 }), false, 'a copy of another layout (the spiral arms) is not taken');
   assert.equal(copy.layout, gal.layout, 'a copy says its layout');
   fresh.galaxy.take(copy);
-  assert.deepEqual(fresh.galaxy.openOf(team), ['veil', 'warden'], 'a new server takes the openings from a copy');
-  // while exploring (Phex: "Walls off while exploring") nothing is shut
-  const open = createLobby({ seed: () => 5 });
-  assert.deepEqual(open.galaxy.shut(team, home, gal.systems.findIndex((s) => s.heart)), []);
+  assert.deepEqual(fresh.galaxy.openOf(ann.token), ['veil', 'warden'], 'a new server takes the openings from a copy');
+  // while exploring (Phex: "Walls off while exploring") only the Warden line stands
+  const open = createLobby({ seed: () => 5 }), heart = gal.systems.findIndex((s) => s.heart); open.galaxy.people.set(mate, { team, sys: home, carry: null });
+  assert.deepEqual(open.galaxy.shut(mate, home, heart), ['warden']); open.galaxy.beat(mate); assert.deepEqual(open.galaxy.shut(mate, home, heart), []);
+  // a Wing hall place lies in the wilds: everyone gets there, not on from there
+  const hall = gal.halls[team][0]; assert.deepEqual(crossing(gal, home, hall), []); assert.ok(crossing(gal, hall, gal.near[hall][0]).includes('warden'));
   assert.deepEqual(crossing(gal, home, gal.systems.findIndex((s) => s.heart)), ['veil', 'warden', 'rift']);
 });
 
-test('the core: a repaired ancient gate opens the rift for its team, a repaired beacon shows it every core system', async () => {
+test('the core: a repaired ancient gate opens the rift for its team, a repaired beacon lights the core: no points to discover there', async () => {
   const { crossing } = await import('../../games/lms/walls.js');
   const { ruinsOf } = await import('../../games/lms/ancients.js');
   const lobby = createLobby({ seed: () => 5, explore: false });
@@ -334,16 +344,13 @@ test('the core: a repaired ancient gate opens the rift for its team, a repaired 
   m.g.structs.push({ id: 9001, kind: 'gateway', team, owner: ann.pid, x: 0, y: 0, hp: 2000, built: true });
   run(lobby, 0.3);
   assert.deepEqual([ann.last('opened').wall, ann.last('opened').team, ann.last('opened').by], ['rift', team, 'Ann']);
-  assert.deepEqual(lobby.galaxy.shut(team, landing.id, field), [], 'the rift is open for the team');
-  const core = gal.systems.filter((s) => s.zone === 'core').map((s) => s.id);
-  const n0 = ann.got.filter((x) => x.t === 'found').length;
+  assert.deepEqual(lobby.galaxy.shut(ann.token, landing.id, field), [], 'the rift is open for the team');
+  assert.equal(lobby.galaxy.isLit(ann.token), false);
   m.g.structs.push({ id: 9002, kind: 'beacon', team, owner: ann.pid, x: 500, y: 0, hp: 1200, built: true });
   run(lobby, 0.3);
-  assert.ok(core.every((id) => lobby.galaxy.foundOf(team).includes(id)), 'every core system found for the team');
-  assert.equal(ann.got.filter((x) => x.t === 'found').length - n0, core.length, 'and the team hears each one');
-  run(lobby, 0.3);
-  assert.equal(ann.got.filter((x) => x.t === 'found').length - n0, core.length, 'once');
-  assert.ok(!lobby.galaxy.foundOf((team + 1) % 4).includes(core[0]), 'not for the other teams');
+  assert.deepEqual(ann.last('lit'), { t: 'lit', team, by: 'Ann' }); assert.ok(!lobby.galaxy.knows(ann.token, field), 'nobody is shown a system they were not in');
+  lobby.galaxy.find(ann.token, landing.id); assert.deepEqual(lobby.galaxy.jumpOf(ann.token, field), { fresh: true, lit: true }, 'discovering it takes no points');
+  const again = createLobby({ seed: () => 5, explore: false }); again.galaxy.take(lobby.galaxy.copy(lobby.matches)); assert.ok(again.galaxy.isLit(ann.token), 'kept in the copies');
 });
 
 test('the 🏗 page: your team\'s systems with something built, Mine by who built it, also asleep, under attack', () => {
@@ -459,7 +466,7 @@ test('battles: a prize system is taken by a team alone there for 3 minutes; ever
   const ann = phone(lobby, { name: 'Ann' }), bob = phone(lobby, { name: 'Bob' });
   run(lobby, 1);
   const team = ann.g.P(ann.pid).team, prize = gal.systems.find((x) => x.prize && x.front === team);
-  ann.say({ t: 'cmd', name: 'jump', args: [prize.id] });
+  may(lobby, ann, prize.id); ann.say({ t: 'cmd', name: 'jump', args: [prize.id] });
   run(lobby, 1);
   assert.equal(ann.sys, prize.id);
   const m = lobby.matches.find((x) => x.sys === prize.id);
@@ -487,7 +494,7 @@ test('battles: a mothership beaten by another team goes home whole and scores 5 
   const ann = phone(lobby, { name: 'Ann' }), bob = phone(lobby, { name: 'Bob' });
   run(lobby, 1);
   const zone = gal.systems.find((x) => x.zone === 'inner' && !x.prize && !x.landing);
-  for (const p of [ann, bob]) p.say({ t: 'cmd', name: 'jump', args: [zone.id] });
+  for (const p of [ann, bob]) { may(lobby, p, zone.id); p.say({ t: 'cmd', name: 'jump', args: [zone.id] }); }
   run(lobby, 1);
   const m = lobby.matches.find((x) => x.sys === zone.id), a = m.g.P(ann.pid), b = m.g.P(bob.pid);
   assert.equal(m.people(), 2);

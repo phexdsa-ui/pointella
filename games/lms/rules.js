@@ -100,7 +100,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 50;   // 50: flagships with levels, ranks and a way of their own (flagships.js); 49: a command crew, its trees, gear and skills, three months to level 15 (staff.js, fittings.js, levels.js); 48: things of your own to build, three drills a deposit, decay (build.js); 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 51;   // 51: discovery costs exploration points, a Warden is back after a day and opens the line for who fought it; 50: flagships with levels, ranks and a way of their own (flagships.js); 49: a command crew, its trees, gear and skills, three months to level 15 (staff.js, fittings.js, levels.js); 48: things of your own to build, three drills a deposit, decay (build.js); 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -456,9 +456,9 @@ export function createGame(opts = {}) {
     g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: monHp(kind), alive: true, back: 0, by: null, phase: 0, rage: false, kin: [] });
   }
   // the galaxy (walls.js): a gate system of the outer arms has its Warden, a watcher six times as tough;
-  // beating it opens the Warden line for every team that fought it (the server keeps that)
+  // beating it opens the Warden line for everyone who fought it (the server keeps that)
   g.gate = chill && opts.galaxy ? gateOf(opts.galaxy.gal, opts.galaxy.here) : null;
-  g.wardenWins = [];   // [{ T, teams }] each time a Warden went down
+  g.wardenWins = [];   // [{ T, who }] each time a Warden went down
   // step 4b (war.js): people fight in the battle zones and the core; a prize system is taken by a team alone there;
   // g.mineBoost[team]: the mining a team's prizes give (the server sets it with g.prizes, for every copy at once)
   // the Aerie (galaxy layout 5): the team whose Merc dock is here, else null (mercs.js rents only there)
@@ -576,7 +576,7 @@ export function createGame(opts = {}) {
     g.mineBoost = counts.map((n) => prizeBoost(n));
     return yes({});
   };
-  // the server, when a person found a system for their team (not a phone's command): points for their level
+  // the server, when a person discovered a system (not a phone's command): points for their level
   g.earn = (pid, what) => {
     if (!chill || !P(pid) || what !== 'found') return no('?');
     gain(pid, XP.found); addDeed(P(pid), 'pathfinder', 1); g.staffDeed?.(pid, 'pathfinder', 1); return yes({});
@@ -1498,7 +1498,7 @@ export function createGame(opts = {}) {
           // no points: everyone who fought it gets its treasure for their collection
           const who = [...new Set(units.map((u) => g.merc ? g.merc.ownerOf(P(u.owner)) : u.owner))];   // a merc's share is its renter's
           for (const id of who) { const q = P(id), n = spend(q, 'diamond') ? 2 : 1; q.treasures += n; q.found[m.kind] = (q.found[m.kind] ?? 0) + n; }
-          if (m.warden) g.wardenWins.push({ T: g.T, teams: [...new Set(who.map((id) => P(id).team))].sort() });
+          if (m.warden) g.wardenWins.push({ T: g.T, who: [...who] });
           ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y, ...(m.warden && { warden: true }) });
           for (const id of who) g.staffBeast?.(id, units.filter((u) => u.owner === id).flatMap((u) => [u.type, u.flag]), !!m.warden, who.some((q) => q !== id && P(q).team === P(id).team));
         } else {
@@ -1619,7 +1619,7 @@ export function createGame(opts = {}) {
     structs: g.structs.map((x) => ({ ...x })),
     haulers: g.haulers.map((h) => ({ ...h, load: { ...h.load } })),
     pirates: g.pirates.map((p) => ({ ...p })), pirateAt: g.pirateAt,
-    wardenWins: g.wardenWins.map((w) => ({ T: w.T, teams: [...w.teams] })),
+    wardenWins: g.wardenWins.map((w) => ({ T: w.T, who: [...w.who] })),
     ...(g.war && { war: g.war.save(), mineBoost: [...g.mineBoost] }),
     ...(rm && { rift: g.rift.save(), gameS: g.gameS }),
     ...(g.merc && { mercs: g.merc.save() }), ...(g.guard && { guard: g.guard.save() }),
@@ -1640,7 +1640,7 @@ export function createGame(opts = {}) {
     if (s.structs) g.structs = s.structs.map((x) => ({ ...x }));
     if (s.haulers) g.haulers = s.haulers.map((h) => ({ ...h, load: { ...h.load } }));
     if (s.pirates) { g.pirates = s.pirates.map((p) => ({ ...p })); g.pirateAt = s.pirateAt; }
-    g.wardenWins = (s.wardenWins ?? []).map((w) => ({ T: w.T, teams: [...w.teams] }));
+    g.wardenWins = (s.wardenWins ?? []).map((w) => ({ T: w.T, who: [...(w.who ?? [])] }));
     if (g.war) { g.war.load(s.war); g.mineBoost = s.mineBoost ? [...s.mineBoost] : [1, 1, 1, 1]; }
     s.players.forEach((p, i) => { g.players[i].comeback = p.comeback ? p.comeback.map((c) => [...c]) : g.players[i].comeback && []; });
     if (rm && s.rift) { g.rift.load(s.rift); g.gameS = s.gameS; }

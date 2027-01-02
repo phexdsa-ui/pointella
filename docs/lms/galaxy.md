@@ -144,7 +144,7 @@ steps 3 and 4 still hold:
   island"): no jump into another team's island, ever, once the exploration
   phase ends (`border()` in `walls.js`; the jump is refused with "That is
   another team's island: meet them in a battle zone"). Leaving is free.
-  While exploring nothing is stopped.
+  While exploring only the Warden line stops anyone.
 - **Looks** (**choice**, from the mock): each island's dust in its team's
   colour and its own way (Mint dust lanes, Rose nebula clumps, Amber a bar,
   Lilac oval fields), its border dots along its outline in the team's colour, the veil across it, the Warden line as rings round its three gates, the rift dots along the core's outline.
@@ -211,8 +211,7 @@ button". So **3D** is the fourth step of the **Grid** key ([picture](../mocks/ga
   three.js the first time someone looks. A ring of dots shows where you are, mint ones where people are. Your island is at the bottom, as on the flat map.
 - **It only looks**: a tap goes closer, first into the region, then to a system; nothing is picked, no card opens, Route and Jump rest. One finger moves,
   two turn, tilt and zoom. Galaxy shows all of it, Home flies to your home.
-- **What your team has not found** is a small grey light there, "Unknown system" from near, without planets, marks or a name; a lane between two of
-  them is not drawn, and another team's own hall is not there at all.
+- **What you have not discovered** is not there, nor is another team's own hall; lanes only run between two systems you know.
 - **It opens like a fight's View** ([battles.md](battles.md), "The freeze on View"): the flat map's pictures go first, its own shows after the third frame,
   and the app is told each step. A phone that cannot is back on the flat map with a line that says so.
 - **Choices**: it starts over the spot the flat map showed and leans back; leaving it, the flat map looks at the same place; the galaxy map opens flat
@@ -230,7 +229,7 @@ map has the [Galaxy designer's](../galaxy-designer.md) two looks ([picture](../m
 **The switch** is in your window's Settings, "Galaxy map" ([hud.md](hud.md#your-own-window)); the map changes at once and the device keeps it
 (`lms.gallook`). It starts with Neon (**choice**, it fits the dot suns inside the systems). The system's card and the map in 3D have the same look.
 
-- Only looks: sectors, borders, marks, names, taps and what is hidden are the same in both. A system nobody of your team has found stays a grey dot.
+- Only looks: sectors, borders, marks, names, taps and what is hidden are the same in both. A system you have not discovered is not drawn.
 - A planet has the surface it has inside its system: the same kind, colour and seed (`system-looks.js`).
 - From afar a star is a point of light; from a few pixels on it is a ball. In "Stars" the points are smaller from afar, or an island would be one light (**choices**).
 - `GALAXY_LOOKS` and `drawReal` in `galaxy-view.js` say what is where; `world-gl.js` draws it on the map's GPU canvas (`{ dots: false }`, its uniform `uNeon`),
@@ -244,7 +243,7 @@ map has the [Galaxy designer's](../galaxy-designer.md) two looks ([picture](../m
 
 Phex, 2026-12-28, on the Galaxy designer's [tactical map](../galaxy-designer.md): "and in game this is the default galaxy map but the grid also can be
 switched off". So the galaxy map is that map: each of the 17 regions a sector with a border of light in its team's colour (a battle zone goes from one
-team's to the other's), its letter, how many systems it has, a dot for each special place your team has found, and a fine border round every system.
+team's to the other's), its letter, how many systems it has, a dot for each special place you know, and a fine border round every system.
 
 - **Grid** beside the galaxy's other buttons takes away one thing a tap: sectors and every system's border ("Grid", as it starts), sectors only
   ("Sectors"), the stars alone as the map was before ("Stars"), then the galaxy in 3D ("3D", below), and round again. The device keeps the flat ones
@@ -263,16 +262,16 @@ team's to the other's), its letter, how many systems it has, a dot for each spec
 - **The system card upright** (Phex, with a picture: "in upright the system frame is messed up"): the system's picture with the little galaxy in its corner,
   the name, number and kind beside it, the numbers over the whole width under both, only as tall as it has to be. With a lot to say the picture gets smaller,
   and on the smallest phones the card scrolls (**choices**).
-- Online the number says how many of them your team has found: "12/80" (**choice**). A prize's dot has its holder's colour.
+- Online the number says how many of them you know: "12/80" (**choice**). A prize's dot has its holder's colour.
 - All that was there stays: walls, lanes, people, "You", the side board. The islands' own border dots and dust are drawn in "Stars" only; the rift
   runs along the core's sector. In the sectors a star is a small light, as in the designer, and grows to its
   size as you come close, so every system's border can be seen (Phex, 2026-12-29: "somewhere the map adjustment from the galaxy designer got lost"). From near no name lies on another one: come closer for the rest (**choices**).
 - **Between the buttons** (Phex, with two pictures of the phone: "i think ingame this needs a bit of a tuning"): the whole galaxy lies in the largest
   free room of the screen (`games/lms/galaxy-room.js`): under no counter, button, text or card, and it moves over softly when a card opens. Upright the card
   stands over the places, only as tall as it has to be. A name that is too long gets smaller (it lost its last
-  letter; choice). The map's keys stand at the lower left, the places and System at the bottom right ([hud.md](hud.md#every-side-has-its-job)). The version, how much your team has found and the
+  letter; choice). The map's keys stand at the lower left, the places and System at the bottom right ([hud.md](hud.md#every-side-has-its-job)). The version, how many systems you know and the
   connection are short lines at the bottom left. `tests/test-lms-hud.html` holds it at eleven sizes.
-- **Calm from afar** (**choices**): a region where your team has found nothing shows its letter without "0/80"; the veils, the gates' rings, empty hall places and the picked system's
+- **Calm from afar** (**choices**): a region where you know nothing shows its letter without "0/80"; the veils, the gates' rings, empty hall places and the picked system's
   name (it is on the card) are drawn from near only.
 - It changes nothing in the rules or on the server. `games/lms/galaxy-tactical.js` draws it, as lines and fills made once (no pictures, no blur, see below);
   a frame takes no longer than the dust did. `galaxy-sectors.js` says what belongs where, for the designer too.
@@ -411,8 +410,8 @@ plan, name)` in `system.js`). Rules 17.
   C (lanes, crystal portals later); the galaxy kept as copies on phones.
 - **Phex** (2026-12-18): "for now the server is in "exploration phase".
   meaning players can teleport anywhere as they like for free". So the
-  server starts with **explore on**: a jump goes to any system and costs
-  nothing. With `EXPLORE=0` (server env) jumps go one lane only and cost
+  server starts with **explore on**: a jump goes to any system you know and costs
+  nothing (since 2027-01-02 the unknown ones have to be discovered, below). With `EXPLORE=0` (server env) jumps go one lane only and cost
   energy: 20 plus 600 per galaxy unit of the lane, 33 to 134 (**choice**).
   Every start message says which, so the page and the server agree.
 - **How you get in**: the page with `?galaxy` and a server joins the galaxy
@@ -470,23 +469,25 @@ plan, name)` in `system.js`). Rules 17.
   home offline meanwhile and go online by yourself when it answers
   (**choice**: what you did offline stays offline). Battles and the Online
   tab keep their messages.
-- **Discovery** (the plan's step 2; Phex's scout plan: "reveals systems for
-  team"; no names by players, Phex: "problematic"). Online, each team knows
-  its home at first. The first of a team to enter a system finds it for the
-  whole team (**choice**: per team, by being there). The Team chat says
-  "Ann found Naxsha" ("You found …" and a hint for yourself). On the map a
-  system not found yet is a grey dot with no name, star or details, brighter
-  when it is one lane from a found one; lanes show only from found systems;
-  a picked one reads "Unknown system · Rim · not found yet: jump there to
-  find it"; the top line says "Your team has found 12 of 400 systems"
-  (**choice**: the looks and the words). In the exploration phase you can
-  jump into the unknown. The server keeps who found what in the galaxy
-  copies on phones. Offline everything shows, as in step 1. The scout ship
-  and scanning planets come with the progression steps.
+- **Your map is your own** (Phex, 2027-01-02: "scanning should be personal. I actually wouldnt even show systems which are not discovered
+  personally. and latet on discover will become to relic hunt"). Before that a system found by one was found for the whole team. Online:
+  - **What you know from the start** (**choice**): your home, your Aerie, your team's Wing hall places and own-hall system (the teleporter and
+    the jump to a hall reach them) and the four fairs (the ferry goes there). Nothing else is on the map: no star, no lane, no grey dot,
+    in every look and in 3D.
+  - **Ways into the dark**: from each system you know, every lane that leads on is drawn half way, fading, with a small ring at its end. A tap
+    on the ring picks it: "Unknown system", no name, no zone, and what it costs (**choice**: the looks and the words).
+  - **Discovering** the next system is the jump there. It takes **4 exploration points** ([profile.md](profile.md)), also while exploring; a
+    system you know is free to jump to, from anywhere. Only along a lane from a system you know: no jump into the void, and none to a friend
+    or an event in a system you do not know (Phex: "3b - no" to free flights there).
+  - The start's first jump, with the ship just repaired, takes no points (**choice**).
+  - The 🏗 page shows a teammate's system you do not know by its number, never its name; so do places in chats and mails.
+  - The server keeps it for each person (`gx.people`: `known`, a list of systems beside the ones from the start), in the galaxy's copies too.
+    A page cannot say what it knows: the server looks it up. Offline everything shows. Old copies' team lists are not taken over.
 - Server env: `GALAXY_SEED` (default 1, 0: no galaxy), `EXPLORE=0`.
 - Messages: VERSION 11.11, RULES_VERSION 11 (discovery: 12.12). New: `galaxy`, `jump` (a cmd),
   `where` (people per system), `galcopy`, `want` with `galaxy`, `found`
-  (a team's new system), and `found` in a galaxy start (the team's list).
+  (a new system of yours, to you alone), `lit` (a beacon, to everyone), and `found`, `opened`, `lit` in a galaxy start (yours). Since rules 51, messages .50, a jump carries
+  `{ fresh, lit }`, set by the server: it takes the points.
 
 ## Zones in play (step 3a)
 
@@ -532,10 +533,10 @@ need help from those who are inside already".
 
 - Three walls, outermost first: the **ion veil** (rim to gate side), the
   **Warden line** (outer to inner) and the **gravity rift** (inner to core).
-  A wall stops only the way **in**; out is always free. It opens **per
-  team**, and once open it stays open for every teammate, newcomers too.
+  A wall stops only the way **in**; out is always free. The veil and the
+  rift open **per team**, and once open they stay open for every teammate, newcomers too. The Warden line opens **per person** (below).
 - Phex (card, 2026-12-19): **"Walls off while exploring"**. While the server
-  is in the exploration phase (`EXPLORE`, on for now) nothing is stopped;
+  is in the exploration phase (`EXPLORE`, on for now) only the Warden line stops you;
   the walls show on the map and their openings can already be made. With
   `EXPLORE=0` a jump through a wall your team hasn't opened is refused with
   "The ion veil is shut for your team: build a veil anchor in a gate system
@@ -552,9 +553,11 @@ need help from those who are inside already".
   team. On the build ring it shows only in a veil gate (sky disc, ⚑ icon).
 - **The Warden**: each Warden gate has one, a watcher six times as tough as
   the zone's (**choice**: the plan's guardian boss, no model of its own yet).
-  Beaten, it opens the Warden line for every team that fought it and comes
-  back after 3 days (the plan's pace). The win is kept in the game
-  (`g.wardenWins`) and the server opens the wall from it.
+  Phex, 2027-01-02: "a player also must not be able to pass without having defeated one". So beaten, it opens the Warden line, at every
+  gate and for good, for **each player whose fleets fought it** (**choice**: fighting along counts, not only the last shot), not for
+  teammates who were not there. It stands in the exploration phase too. It comes back after **a day** (Phex: "yes"; before, 3 days). The win is
+  kept in the game (`g.wardenWins`: `{ T, who }`), the server writes it to those people (`gx.people`: `warden`).
+  A Wing hall place out in the wilds is reached by everyone; the way on from there is behind the walls (**choice**).
 - **The rift** opens at a repaired ancient gate at a landing (step 4a,
   below). A landing sits on the rift's outer bank (**choice**): you reach it
   without crossing the rift, and the rift stops the way on into the core.
@@ -589,7 +592,7 @@ Phex said "yes core" on 2026-12-19.
 |---|---|---|---|
 | Ancient gate | 400 ore, 60 crystal, 30 antimatter, 300 energy | 6 h | opens the gravity rift for your team |
 | Ancient forge | 300 ore, 40 crystal, 20 antimatter | 2 h | 0.05 antimatter a second to the team bank |
-| Ancient beacon | 200 ore, 50 crystal, 200 energy | 1 h | your team finds every system of the core |
+| Ancient beacon | 200 ore, 50 crystal, 200 energy | 1 h | lights the core: discovering its systems takes your team no points |
 | Ancient bastion | 500 ore, 200 ice, 30 crystal | 2 h | guns: 20 a second at monsters and pirates within 1400 |
 
 - The plan had the gate take 3 to 4 days; the system's clock stops while

@@ -20,7 +20,7 @@ export const XP = Object.freeze({
   repaired: 150,     // an ancient ruin
   monster: 120, warden: 400, pirate: 5,
   kill: 1, mothership: 60,   // the battle zones and the core: a Lance (two Darts, half a Ward), a mothership
-  found: 60,         // a system your team did not know (the server says it: g.earn)
+  found: 60,         // a system you discovered (the server says it: g.earn)
 });
 
 const whole = (cost) => Object.values(cost ?? {}).reduce((a, n) => a + n, 0);

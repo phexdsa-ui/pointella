@@ -55,14 +55,14 @@ try {
   await tap($('gk-whole')); await rest(); check('Galaxy shows all of it again', g3.spot.span > z0 * 0.95 && gv.layer === '3d', g3.spot.span.toFixed(2));
   check('the Compass has Home, not Inside', /^Home/.test($('gk-home').textContent.trim())); await tap($('gk-home')); await rest(); check('Home flies to your home, still in 3D', g3.near === gv.home && gv.layer === '3d');
 
-  section('what your team has not found');
+  section('what you have not discovered');
   const S = gal.systems, known = new Set(S.filter((s) => s.id % 2 || s.id === gv.home).map((s) => s.id)); gv.setKnown(known); await tap($('gk-whole')); await rest();
-  { const hid = g3.seen.systems.filter((s) => s.veiled), own = g3.seen.systems.filter((s) => s.gone);
-    check('not found: a grey light, nothing that says what it is', hid.length > 200 && hid.every((s) => !known.has(s.id) && s.star === 'unknown' && !s.special && !s.prize && !s.heart), hid.length);
+  { const hid = g3.seen.systems.filter((s) => s.veiled), own = g3.seen.systems.filter((s) => s.gone && s.own != null && s.own !== g3.seen.systems.find((q) => q.id === gv.home).home);
+    check('not known: not there at all', hid.length > 200 && hid.every((s) => !known.has(s.id) && s.gone), hid.length);
     check('another team\'s own hall is not there at all', own.length === S.filter((s) => s.own != null && s.own !== g3.seen.systems.find((q) => q.id === gv.home).home).length && own.length > 0, own.length);
-    check('no lane between two that are not found', g3.seen.lanes.every(([a, b]) => known.has(a) || known.has(b)) && g3.seen.lanes.length < gal.lanes.length);
+    check('lanes only between two you know', g3.seen.lanes.every(([a, b]) => known.has(a) && known.has(b)) && g3.seen.lanes.length < gal.lanes.length);
     const u = hid.find((s) => s.own == null && Math.hypot(s.x, s.y) > 0.3); g3.go(u.id); await rest(); const s = [...g3.names.children].map((e) => e.textContent), names = hid.map((q) => gv.nameFor(q.id)).filter(Boolean);
-    check('close by one: "Unknown system", no hidden name anywhere', s.includes('Unknown system') && !names.some((n) => s.includes(n)), s.join()); }
+    check('close by where one is: no hidden name anywhere', !names.some((n) => s.includes(n)), s.join()); }
   gv.setKnown(null); await wait(300); check('all found: all there', !g3.seen.systems.some((s) => s.veiled));
 
   section('back to the flat map');

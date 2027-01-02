@@ -48,7 +48,7 @@ export const STRUCT = Object.freeze({
   // takes its time (fix, seconds of the system's clock); they don't count against command (all choices)
   gateway: Object.freeze({ name: txt('Ancient gate'), cost: Object.freeze({ ore: 400, crystal: 60, antimatter: 30, energy: 300 }), hp: 2000, r: 110, ruin: true, fix: 6 * 3600, about: txt('repaired, it opens the gravity rift for your team') }),
   forge: Object.freeze({ name: txt('Ancient forge'), cost: Object.freeze({ ore: 300, crystal: 40, antimatter: 20 }), hp: 1500, r: 95, ruin: true, fix: 2 * 3600, make: 0.05, about: txt('repaired, it makes antimatter for your team') }),
-  beacon: Object.freeze({ name: txt('Ancient beacon'), cost: Object.freeze({ ore: 200, crystal: 50, energy: 200 }), hp: 1200, r: 85, ruin: true, fix: 3600, about: txt('repaired, it shows your team every system of the core') }),
+  beacon: Object.freeze({ name: txt('Ancient beacon'), cost: Object.freeze({ ore: 200, crystal: 50, energy: 200 }), hp: 1200, r: 85, ruin: true, fix: 3600, about: txt('repaired, it lights the core: discovering its systems takes your team no points') }),
   // planets (docs/lms/planets.md; Phex: "when its guards are dead a supression network should be buildable. obviously
   // it shall cost something"): only on a planet or moon whose guard is beaten; the team bank pays (Phex); while it has
   // power the guard stays down and your team holds the planet. Numbers: my choices
