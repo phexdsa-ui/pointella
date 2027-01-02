@@ -73,11 +73,11 @@ export function badgeOf(id, deeds) {
 }
 export const cleanShow = (list, deeds) => (Array.isArray(list) ? [...new Set(list)].filter((id) => BADGE_IDS.includes(id) && badgeOf(id, deeds).level > 0).slice(0, SHOWN) : []);
 
-// Power: one number to compare before a fight (Phex: "a level and a power indicator"). What counts how much is a choice; gear joins it later.
+// Power: one number to compare before a fight (Phex: "a level and a power indicator"). What counts how much is a choice; gear: what is fitted, by its points and its level (staff.js gearPower).
 export const POWER = Object.freeze({ level: 200, built: 60 });
-export function powerOf({ ships = 0, level = 1, built = 0 }) {
-  const a = { ships: Math.floor(ships), level: level * POWER.level, built: built * POWER.built };
-  return { ...a, total: a.ships + a.level + a.built };
+export function powerOf({ ships = 0, level = 1, built = 0, gear = 0 }) {
+  const a = { ships: Math.floor(ships), level: level * POWER.level, built: built * POWER.built, gear: Math.floor(gear) };
+  return { ...a, total: a.ships + a.level + a.built + a.gear };
 }
 
 export function installPoints(g) {

@@ -108,6 +108,7 @@ import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
 import { clock, inLang, language, num, race, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
 import { createFleetBar } from './fleet-bar.js';
+import { gearPower } from './staff.js';
 import { createSkills } from './skills-view.js';
 import { createAsks } from './asks-view.js';
 import { createAim } from './aim.js';
@@ -583,7 +584,7 @@ let builtOnline = 0, builtAsked = -1e9;
 function builtAsk(wait = 90000) { if (net?.gal && conn?.built && performance.now() - builtAsked > wait) { builtAsked = performance.now(); conn.built(); } }
 function myPower() {
   const p = g.P(ME), ships = p.reserve + p.fleets.reduce((n, f) => n + g.worth(f), 0), here = (g.structs ?? []).filter((s) => s.owner === ME && s.built).length;
-  return powerOf({ ships, level: levelAt(p.xp ?? 0), built: net?.gal ? builtOnline : here });
+  return powerOf({ ships, level: levelAt(p.xp ?? 0), built: net?.gal ? builtOnline : here, gear: gearPower(p) });
 }
 const profile = createProfile({ before: $('hud'), ask: () => builtAsk(5000),
   onWing: () => wingToggle(true), onShow: (ids) => { g.showBadges?.(ME, ids); },

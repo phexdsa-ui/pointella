@@ -40,7 +40,7 @@ import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './mon
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { fxPainter } from './fx-gl.js';
 import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from './monster-fx.js';
-import { WAIT } from './staff.js';
+import { WAIT, hasUnique } from './staff.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
 import { drawFair } from './fair-art.js';
@@ -434,6 +434,23 @@ export function createView(canvas, g, opts = {}) {
       const k = p.docked ? 1 : 1 - p.docking.left / WAIT.dock, n = 48, r = Math.max(20, 96 * P.z), d = Math.max(1, 2.2 * Math.min(1, P.z * 2));
       for (const on of [true, false]) { ctx.fillStyle = on ? alpha(col, p.docked ? 0.6 : 0.95) : alpha(C['ink-muted'], 0.3); ctx.beginPath(); for (let i = 0; i < n; i++) if (i / n < k === on) { const a = -Math.PI / 2 + i / n * Math.PI * 2; dotPath(sx + Math.cos(a) * r, sy + Math.sin(a) * r, d); } ctx.fill(); }
       if (st && own) { const [tx, ty] = S(st.x, st.y), l = Math.hypot(tx - sx, ty - sy), m = Math.min(80, Math.floor((l - r) / 9)); ctx.fillStyle = alpha(col, 0.5); ctx.beginPath(); for (let i = 1; i < m; i++) { const q = (r + (i + (T * (p.docked ? 0.6 : 2)) % 1) * 9) / l; dotPath(sx + (tx - sx) * q, sy + (ty - sy) * q, d * 0.8); } ctx.fill(); }
+    }
+  }
+  // what two of your crew see (staff.js): Farsight the three richest deposits and the best treasure, Mindcrown where enemy fleets are heading
+  function drawSeen() {
+    const p = g.P(me); if (!p?.staff || p.away) return;
+    if (hasUnique(p, 'farsight')) {
+      const best = [...(g.deposits ?? [])].filter((d) => d.amt > 1).sort((a, b) => b.amt - a.amt).slice(0, 3), prize = g.monsters.filter((m) => m.alive).sort((a, b) => (b.warden ? 1e6 : 0) + (MONSTERS[b.kind]?.pts ?? 0) - (a.warden ? 1e6 : 0) - (MONSTERS[a.kind]?.pts ?? 0))[0];
+      for (const [q, r0] of [...best.map((d) => [d, 62]), ...(prize ? [[prize, 150]] : [])]) {
+        const [sx, sy] = S(q.x, q.y), r = Math.max(14, r0 * P.z); if (!onScreen(sx, sy, r + 10)) continue;
+        ctx.fillStyle = alpha(C['mood-amber'], 0.9); ctx.beginPath(); for (let c = 0; c < 4; c++) for (let i = -2; i <= 2; i++) { const a = Math.PI / 4 + c * Math.PI / 2 + i * 0.11 + Math.sin(T * 1.2) * 0.06; dotPath(sx + Math.cos(a) * r, sy + Math.sin(a) * r, i ? 1.3 : 2.2); } ctx.fill();   // four corners round it
+      }
+    }
+    if (hasUnique(p, 'mindcrown')) for (const f of g.fleets) {
+      if (f.state !== 'move' || f.ships <= 0 || !g.hostile(f.owner, me)) continue; const t = g.targetPos(f); if (!t) continue;
+      const [ax, ay] = S(f.x, f.y), [bx, by] = S(t.x, t.y), l = Math.hypot(bx - ax, by - ay); if (l < 20 || (!onScreen(ax, ay, 60) && !onScreen(bx, by, 60))) continue;
+      const n = Math.min(70, Math.floor(l / 12)); ctx.fillStyle = alpha(C['mood-coral'], 0.55); ctx.beginPath(); for (let i = 1; i < n; i++) { const k = (i + (T * 1.5) % 1) / n; dotPath(ax + (bx - ax) * k, ay + (by - ay) * k, 1.3); } ctx.fill();
+      ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + T; dotPath(bx + Math.cos(a) * 12, by + Math.sin(a) * 12, 1.4); } ctx.fill();
     }
   }
   // a teleport on its way (Phex: "needs an appearing animation"): the mothership
@@ -833,7 +850,7 @@ export function createView(canvas, g, opts = {}) {
     drawBattles(); lap?.('battles');
     if (g.guard) drawGuard(ctx, g, { S, z: P.z, t: T, W, H });   // the Aerie Guard's patrols, under the people's ships
     drawMotherships(); lap?.('ms');
-    drawTeleports(); drawDocks();
+    drawTeleports(); drawDocks(); drawSeen();
     if (rift) drawWormholes(ctx, g, { S, z: P.z, t: T, W, H });   // both ends of every jump, for everyone
     lap?.('jumps');
     drawFleets(); lap?.('fleets');

@@ -20,7 +20,7 @@ const C = BRAND.color, TAU = Math.PI * 2;
 export const LEVEL_COL = Object.freeze([C['rim-strong'], C['ink-muted'], C['mood-mint'], C['mood-sky'], C['mood-lilac'], C['mood-amber']]);   // the ranks' colours (choice)
 const ROLE = { founder: txt('Founder'), steward: txt('Steward'), member: txt('Member') };
 export const TABS = Object.freeze([['gear', 'outfit', txt('Gear')], ['crew', 'people', txt('Crew')], ['badges', 'tester', txt('Badges')], ['power', 'power', txt('Power')], ['points', 'credit', txt('Points')]]);
-const POWER_ROWS = [['ships', 'ships', txt('Your fleets'), txt('Every ship you have')], ['level', 'inside', txt('Ship level'), txt('200 a level')], ['built', 'built', txt('What you built'), txt('60 for each structure that stands')]];
+const POWER_ROWS = [['ships', 'ships', txt('Your fleets'), txt('Every ship you have')], ['level', 'inside', txt('Ship level'), txt('200 a level')], ['built', 'built', txt('What you built'), txt('60 for each structure that stands')], ['gear', 'outfit', txt('Your gear'), txt('What is fitted, by its points and levels')]];
 
 export function badgeCanvas(id, deeds, size, doc = document) {
   const cv = doc.createElement('canvas'), b = badgeOf(id, deeds), c = LEVEL_COL[b.level], k = 2 * size / 100; cv.className = 'pf-bdg'; cv.width = size * 2; cv.height = Math.round(size * 2.24); cv.style.width = `${size}px`; cv.style.height = `${size * 1.12}px`;

@@ -738,6 +738,7 @@ export function createGame(opts = {}) {
     if (bonusList !== g.bonuses || bonusLen !== g.bonuses.length) { bonusMap.clear(); for (const b of g.bonuses) bonusMap.set(b.id, b); bonusList = g.bonuses; bonusLen = g.bonuses.length; }
     return bonusMap.get(id);
   };
+  g.targetPos = targetPos;   // where a flying fleet is heading (view.js: Mindcrown)
   function targetPos(f) {
     const o = f.order;
     if (!o) return null;

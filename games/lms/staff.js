@@ -59,7 +59,7 @@ export const UNIQUE = Object.freeze({
   warrior: [skill('laststand', txt('Last stand'), txt('A fleet down to a tenth of its ships hits twice as hard.')), skill('duel', txt('Duel'), txt('Stronger when one fleet fights one fleet.'))],
   captain: [skill('cleanretreat', txt('Clean retreat'), txt('Your fleets retreat without losing ships.')), skill('pincer', txt('Pincer'), txt('Two of your fleets in one fight hit harder.'))],
   raider: [skill('farsight', txt('Farsight'), txt('The richest deposits and treasures are marked for you.')), skill('boarding', txt('Boarding'), txt('A fleet you beat leaves you some ore.'))],
-  'femme-fatale': [skill('lastword', txt('Last Word'), txt('A fleet of yours that falls takes ships with it.')), skill('charm', txt('Charm'), txt('Once a fight, one enemy fleet holds its fire for 5 seconds.'), true)],
+  'femme-fatale': [skill('lastword', txt('Last Word'), txt('A fleet of yours that falls takes ships with it.')), skill('charm', txt('Charm'), txt('Once a fight, one enemy fleet holds its fire for 2 seconds.'), true)],
   'green-man': [skill('failsafe', txt('Failsafe'), txt('Once a day, a fleet about to fall is beamed home.')), skill('straybeam', txt('Stray beam'), txt('One teleport a day costs no energy.'))],
   'punk-man': [skill('loudmouth', txt('Loudmouth'), txt('Monsters turn to the fleet you choose.'), true), skill('encore', txt('Encore'), txt('Speed up twice in a row.'))],
   'punk-woman': [skill('keepaway', txt('Keep Away'), txt('Who attacks your mothership gets hurt.')), skill('plug', txt('Pull the plug'), txt('An enemy fleet you choose loses its effect for 10 seconds.'), true)],
@@ -74,8 +74,8 @@ export const WAIT = Object.freeze({ crew: 24 * 3600, place: 8 * 3600, trees: 7 *
 const DAY = 24 * 3600;
 export const SKILL_WAIT = Object.freeze({ thirdarm: 4 * 3600, loudmouth: 300, plug: 600, failsafe: DAY, straybeam: DAY, diamond: DAY });
 // what each does, all small (choices): torque, honey: a share of the hull, of a full fleet, a second · parts, last, word: a share of the ships ·
-// duel, pincer, keep, moon: times as much · ore: for a Lance beaten · charm, plug: seconds · arm: how many things
-export const DO_SKILL = Object.freeze({ torque: 0.003, parts: 0.2, last: 0.1, duel: 1.1, pincer: 1.05, ore: 0.5, word: 0.1, charm: 5, plug: 10, keep: 1.5, honey: 0.002, honeyR: 700, moon: 1.25, arm: 2 });
+// duel, pincer, keep, moon: times as much · ore: for a Lance beaten · charm, plug: seconds (charm was 5: that decided every fight of one against one, worth 67% more ships; 2 is worth 25%, and next to nothing between more fleets) · arm: how many things
+export const DO_SKILL = Object.freeze({ torque: 0.003, parts: 0.2, last: 0.1, duel: 1.1, pincer: 1.05, ore: 0.5, word: 0.1, charm: 2, plug: 10, keep: 1.5, honey: 0.002, honeyR: 700, moon: 1.25, arm: 2 });
 export const TREES_COST = 400;   // Dot Coins for new trees before the week is over, double for each one more in that week (choice: about what a busy player earns in a week)
 export const CATCH_UP = 0.25;    // XP more for each level behind the ship's level less 2 (Phex's rule; the quarter is a choice)
 export const boostOf = (ship, level) => 1 + CATCH_UP * Math.max(0, ship - 2 - level);
@@ -167,6 +167,8 @@ export function boonsOf(p) {
 const touch = (st) => { memo.delete(st); };
 // one number of them as a factor: 1.03 for +3 %, 0.97 for a wait that is 3 % shorter
 export const factor = (p, key, type = 'all') => { const n = boonsOf(p)?.[type]?.[key] ?? 0; return n ? 1 + (['boostWait', 'comeback', 'build', 'teleport', 'jump', 'epWait', 'mpWait'].includes(key) ? -n : n) / 100 : 1; };
+// what your fitted gear counts in your power: 30 for each of its points, a fifth of that more for each level (choices)
+export const gearPower = (p) => (p?.staff ? Object.values(p.staff.crew[p.staff.cmd].set).flat().reduce((n, id) => n + (id ? PIECES[id].cost * (30 + 6 * (pieceLevel(p.staff.gear[id]) - 1)) : 0), 0) : 0);
 export const hasUnique = (p, id) => !!p?.staff && boonsOf(p).skills.has(id);
 export const restOf = (p, id) => SKILL_WAIT[id] * (uniquesOf(p).some((u) => u.id === id && rankOf(p.staff, u.who) >= 4) ? QUICK : 1);
 // a skill that rests after it worked: may it now, and then it does
