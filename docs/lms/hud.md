@@ -39,8 +39,9 @@ for by its job, the names themselves are choices for Phex to confirm.
 
 | Name | What stands in it | In the code |
 | --- | --- | --- |
-| **Frame** | your picture, name and ship's level, Menu, Full | `#avatar` |
+| **Frame** | your picture, name, power (Chill) and ship's level, Menu, Full | `#avatar` |
 | **Time of day** | your own time, UTC under it ([below](#the-time-of-day)) | `#dayClock` |
+| **Points** | Dot Coins, mission, exploration and team points, one under the other ([profile.md](profile.md)); Chill only | `#pts` |
 | **Counters** | what you have: command, resources | `#gauges` |
 | **Minimap** | the small map, Map and 3D (in Chill, [system-3d.md](system-3d.md)) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
 | **Orders** | Together ([flags.md](flags.md)), Speed, Home, All: for your fleets | `#orders` |
@@ -163,7 +164,7 @@ used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the 
 
 | Tab | What is in it |
 | --- | --- |
-| You | your picture (Photo, Picture, Remove, Share), your name, your ship's level, your Wing (online in Chill), the [Depot](depot.md): everything you own, with how many treasures wait (Chill), the [Crew](crew.md): who wants to talk to you, their stories |
+| You | your picture (Photo, Picture, Remove, Share), your name, your ship's level, your Wing (online in Chill), the [Depot](depot.md): everything you own, with how many treasures wait (Chill), your [Profile](profile.md): badges, power, points (Chill), the [Crew](crew.md): who wants to talk to you, their stories |
 | Ship | the level and how near the next one is; Go inside (Chill) |
 | Outfit | your commander and the ship looks, both in the Hangar |
 | Friends | friends, mail, your number and recovery code, blocked; offline a line says they are for online. A number while something waits |

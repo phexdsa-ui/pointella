@@ -52,6 +52,7 @@ import { RIFT, riftPlayers } from '../../games/lms/rift.js';
 import { fleetOk } from '../../games/lms/fleets.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
 import { wakeSystem, carryOf } from '../../games/lms/travel.js';
+import { COINS } from '../../games/lms/points.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { warOf } from '../../games/lms/fights.js';
 import { shutWhy } from '../../games/lms/walls.js';
@@ -677,7 +678,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (!gx) { say({ t: 'no', name: 'galaxy', why: 'this server has no galaxy' }); return; }
           const p = gx.person(token, m.team), told = gx.turn(token, m.team);
           for (const t of told) tellWing(t);
-          if (enter(wake(p.sys), cleanName(m.name), p.team, p.carry)) gx.seated(token);
+          if (enter(wake(p.sys), cleanName(m.name), p.team, gx.carryIn(token))) gx.seated(token);
         },
         make(m) { let code; do code = newCode(); while (byCode(code)); enter(make(m.size, code, m.mode === 'rift' ? 'rift' : null), cleanName(m.name)); },
         join(m) {
@@ -852,7 +853,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
               const j = analysing.get(token);
               if (!j || j.sys !== match.sys || gx.now() - j.at < j.ms * 0.9) { no('Not yet'); return; }
               if (!nearHall(match.g, p.x, p.y)) { analysing.delete(token); no('You left the heart: it stopped'); return; }
-              const r = match.g.spendTreasure(pid, j.kind); if (!r?.ok) { analysing.delete(token); no(r?.why ?? 'No such treasure'); return; }
+              const r = match.g.spendTreasure(pid, j.kind, COINS[lootOf(j.id).rarity]); if (!r?.ok) { analysing.delete(token); no(r?.why ?? 'No such treasure'); return; }
               analysing.delete(token); takeLoot(col, j.id); tell({ got: j.id });
               // the Wing hears of it (choice: every find, its rarity)
               const id = gx.wings.of(token), L = lootOf(j.id);

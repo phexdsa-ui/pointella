@@ -18,7 +18,7 @@ still says how many treasures you have (choice: no new button on the HUD). `lms.
 - The page only shows. What a thing is for has a place of its own, one key away (choice).
 - A tap picks a thing: large in a card beside the grid, upright under it. The key in the card is always in sight.
 - An empty tab says how to get some. There is no limit to what fits in (choice).
-- No Dot Coins and no keys to the market yet: they come with those ([roadmap.md](roadmap.md)).
+- Opening a treasure brings Dot Coins ([profile.md](profile.md)). No keys to the market yet: they come with it ([roadmap.md](roadmap.md)).
 
 ## A new kind of thing
 

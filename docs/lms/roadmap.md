@@ -24,7 +24,7 @@ release, features. Each step builds on the one before.
 | 0. Then | The release, when the cleanup is done, and a short round of trying it on the phone | |
 | 1. A good start | Languages first, because every later text then comes in all of them; repairing the mothership as the first guided steps | 1, 5 |
 | 2. Fighting together | Flags, your own formation flight, rally leaders. A mock-up comes first ("will need a mock for sure"). Built 2026-12-29: [flags.md](flags.md); earning the badge comes later | 3, 4, 2 |
-| 3. Growing | Level and power, stats and badges with their page, Dot Coins and the action points | 12, 13, 7 |
+| 3. Growing | Level and power, stats and badges with their page, Dot Coins and the action points. First part built 2027-01-02: [profile.md](profile.md). Next: own limits and decay, then crew and gear, then flagships | 12, 13, 7 |
 | 4. Reasons to come back | Progress missions, then daily and weekly ones; the weekday events with leaderboards (they need the flags, points and levels); Battle and Rift Breach as fights inside Chill | 10, 8, 9, 6, [Battle and Rift Breach](#battle-and-rift-breach) |
 | 5. Wings and rivals | Elite perks for Dot Coins, scouting and shields, combat logs | 11, 14, 15 |
 | Alongside | The Pointella studio ([studio.md](../studio.md)), which hardly touches the game; the standalone Battle and Rift Breach apps, which need no levels or Dot Coins | |
