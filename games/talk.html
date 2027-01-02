@@ -288,7 +288,7 @@ function draw(now) {
     c.model.face.set(params);
     engine.draw(world, cam);
   } else {
-    c.tex.view.update(w, h); c.tex.update({ dt }); c.tex.face.set(params);
+    c.tex.view.update(w, h); c.tex.update({ dt: H ? 0 : dt }); /* held for a still picture: the clothes hold too */ c.tex.face.set(params);
     c.tex.highlights.material.uniforms.uScale.value = c.tex.view.focal;
     const v = c.tex.view, T = v.target; camT.position.fromArray(v.position); camT.lookAt(T[0], T[1], T[2]);
     camT.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; camT.aspect = w / h; camT.updateProjectionMatrix();
