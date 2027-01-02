@@ -79,7 +79,7 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 
 Phex, 2027-01-02, on your name lying over the picture: "it seriously needs to go elsewhere or go for good". It went for good: your name is in
 [your own window](#your-own-window), a tap on the picture, and on your [profile](profile.md); others still see it at your mothership. On the
-picture's edge stand only your ship's level and your power ([mock-up](../mocks/lms/power-plate.jpg), B).
+picture's edge stand only your ship's level (top left, clear of Menu; testers have their badge top right) and your power ([mock-up](../mocks/lms/power-plate.jpg), B).
 
 ## The time of day
 

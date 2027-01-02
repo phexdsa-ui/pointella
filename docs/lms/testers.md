@@ -22,7 +22,7 @@ tested by `tests/test-lms-tester.html` and `server/test/lms.test.js`.
   (**choice**: Phex can change the code on the server and old testers lose
   the badge).
 - **Where the badge shows** (**choice**):
-  - on the top left corner of your own frame (`#avBadge`, a HUD part: on the
+  - on the top right corner of your own frame (`#avBadge`, a HUD part: on the
     frame's corner, apart from everything else);
   - before the name in the chat, your own lines and, online, every tester's;
   - online, before the name in the room's "who is in" list.

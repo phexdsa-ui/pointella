@@ -330,11 +330,12 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #cam-me { position: absolute; inset: 0; padding: 0; border-radius: 30px; overflow: hidden; border: 2.5px solid var(--dot); box-shadow: var(--glow-dot); background: var(--night-800); cursor: pointer; }
 #cam-me img, #cam-me canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 #cam-me img:not([src]), #cam-me img[src=""], #cam-me canvas[hidden] { display: none; }   /* the outline hidden: else it lies over the picture */
-/* the tester badge (docs/lms/testers.md) on the frame's top left corner */
-#avBadge { position: absolute; left: -7px; top: -7px; width: 28px; height: 28px; border-radius: 50%; background: rgba(10, 14, 31, .92); pointer-events: none; }
+/* the tester badge (docs/lms/testers.md) on the frame's top right corner */
+#avBadge { position: absolute; right: -7px; top: -7px; width: 28px; height: 28px; border-radius: 50%; background: rgba(10, 14, 31, .92); pointer-events: none; }
 #avBadge[hidden] { display: none; }
-/* your ship's level on the top right corner (ship-level.js): the number in a ring of dots, lit as far as the next level is near */
-#avLevel { position: absolute; right: -9px; top: -7px; width: 34px; height: 34px; border-radius: 50%; background: rgba(10, 14, 31, .92); pointer-events: none; display: grid; place-items: center; font-style: normal; }
+/* your ship's level on the top left corner, clear of Menu (Phex: "the level would look better in the top left corner?"), never in a
+   camera's strip: there it ends with the frame (ship-level.js): the number in a ring of dots, lit as far as the next level is near */
+#avLevel { position: absolute; left: calc(-1 * min(7px, max(8px - var(--in-l), 0px))); top: -5px; width: 34px; height: 34px; border-radius: 50%; background: rgba(10, 14, 31, .92); pointer-events: none; display: grid; place-items: center; font-style: normal; }
 #avLevel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #avLevel b { position: relative; font: 400 13px/1 var(--font-display); color: var(--ink); }
 #avLevel[hidden] { display: none; }
