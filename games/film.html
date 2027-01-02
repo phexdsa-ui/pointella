@@ -45,6 +45,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; -webki
 // ?film=opening|pirates|battle|newyear|concert   ?in=lms: over the game (games/lms/story-door.js): it asks before it loads anything, and leaves by itself at the end
 // &start=play: the game's start, it loads and plays at once, with Skip; &start=ask: it asks first. Both have the switch "Play at every start"
 // ?in=films: in the Films page (games/films.html), the same with start=play; start=hold: it loads, then waits for __cut.jump / pause / dance (the studio)
+// &at=<s>: it begins at that second (Max detail switched while it played, games/films.html)
 // ?from=dance: it begins where the viewer dances (a film with a `play` shot)
 // ?px=<n> pixels fixed   ?still=1 loads at once and waits: window.__cut.paint(t, dt) draws any second (recording, tests)   ?mute=1 no sound   ?fps=1 how fast it runs   ?play=1 without a tap   ?light=1 the lighter people a phone gets (light=0: not)   ?cores=<n> how many processor cores the cloth gets beside the page's own (0: none)   ?warm=0 without drawing each scene once before the start (tests)
 import { BEAT, FILMS } from '../src/story/shots.js';
@@ -157,7 +158,9 @@ function loose() { strike?.end(); stopRound(); if (G) { G = S.game = null; story
 S.jump = (t) => { if (!S.ready) return; loose(); look.reset(); S.ended = false; S.t = Math.max(0, Math.min(cut.secs - 0.04, t)); if (S.playing) hear(); else S.paint(S.t, 0.016); };
 S.pause = (on) => pause(on);
 S.dance = () => { const own = S.ready && cut.shots.find((s) => s.play); if (!own) return; S.jump(own.from + 0.4); (ears ??= mute ? null : new AudioContext())?.resume(); pause(false); take(); };
-function begin() { strike.end(); stopRound(); $('card').hidden = true; look.reset(); G = S.game = null; story.party?.takeOver(false); $('turn').textContent = 'Your turn'; S.ended = false; S.playing = true; S.t = dance ? cut.shots.find((s) => s.play).from + 0.4 : 0; hear(); stage.start(); if (start) showKeys(8000); }
+// where it goes on after a switch, once; the dance has no end, so never further than its start
+let came = Math.max(0, +q.get('at') || 0); function first() { const own = cut.shots.find((s) => s.play), at = Math.min(came, own ? own.from + 0.4 : cut.secs - 1); came = 0; return at; }
+function begin() { strike.end(); stopRound(); $('card').hidden = true; look.reset(); G = S.game = null; story.party?.takeOver(false); $('turn').textContent = 'Your turn'; S.ended = false; S.playing = true; S.t = dance ? cut.shots.find((s) => s.play).from + 0.4 : first(); hear(); stage.start(); if (start) showKeys(8000); }
 function pause(on) { if (!S.ready || S.ended || S.playing === !on) return; S.playing = !on; $('pause').textContent = on ? '▶' : '❚❚'; $('pause').ariaLabel = on ? 'Play' : 'Pause'; if (on) { sound?.pause(); if (going) ears.suspend(); stage.stop(); $('keys').classList.add('on'); keysAt = 0; } else { hear(); stage.start(); showKeys(); } }
 // the end, or skipped: over the game the frame goes away, on its own page the card comes back
 function leave() {
@@ -179,6 +182,10 @@ fullKey($('full'), 'on'); try { if (inside && parent.document.documentElement.cl
 if (q.get('in') === 'lms' && name === 'opening') { // the switch, on the card and beside the keys
   const door = createStoryDoor(), all = [...document.querySelectorAll('.always')], show = () => all.forEach((b) => { b.ariaChecked = String(door.always); b.lastChild.classList.toggle('on', door.always); });
   for (const b of all) { b.hidden = false; b.onclick = (e) => { e.stopPropagation(); door.setAlways(!door.always); show(); if (S.playing) showKeys(); }; } show();
+}
+
+if (q.get('in') === 'films' && start === 'play' && FILM.lightMb) { // Max detail, on the card while it loads and beside the keys: who starts a film straight away never sees the shelf's switch (Phex: "i miss at the films the high res button")
+  for (const b of document.querySelectorAll('.always')) { b.hidden = false; b.classList.add('detail'); b.firstChild.textContent = LIGHT ? `Max detail · ${FILM.mb} MB` : 'Max detail'; b.ariaChecked = String(!LIGHT); b.lastChild.classList.toggle('on', !LIGHT); b.onclick = (e) => { e.stopPropagation(); parent.postMessage({ film: 'light', on: !LIGHT, at: S.ready ? S.t : came }, '*'); }; }
 }
 
 for (let i = 0; i < STEPS; i++) $('steps').append(document.createElement('i'));

@@ -5,7 +5,7 @@ import WebKit
 /// the way back to the app's own page: an iPad has no back key.
 final class GameView: PageView, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, UIGestureRecognizerDelegate {
     private let pack: OpenPack, store: PackStore
-    private var watch: Timer?, looks = 0, ended = Date.distantPast
+    private var watch: Timer?, looks = 0, waits = 0, ended = Date.distantPast
     private let way = UIButton(configuration: .filled())
     private var hide: DispatchWorkItem?
     /// The page does not start, said in words; the app's own page shows it.
@@ -108,7 +108,7 @@ final class GameView: PageView, WKScriptMessageHandler, WKScriptMessageHandlerWi
     var wayShown: Bool { !way.isHidden }
     func goHome() { presentingViewController?.dismiss(animated: true) }
 
-    override func load() { super.load(); looks = 0; startWatch() }
+    override func load() { super.load(); looks = 0; waits = 0; startWatch() }
     override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); UIApplication.shared.isIdleTimerDisabled = true }
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
@@ -123,10 +123,12 @@ final class GameView: PageView, WKScriptMessageHandler, WKScriptMessageHandlerWi
     }
     private func look() {
         guard UIApplication.shared.applicationState == .active else { return }
-        looks += 1
-        web.evaluateJavaScript("window.__started === true") { [weak self] yes, _ in
+        waits += 1
+        if waits >= PageView.slowSeconds { watch?.invalidate(); giveUp(); return }
+        web.evaluateJavaScript(PageView.far) { [weak self] at, _ in
             guard let self, self.watch?.isValid == true else { return }
-            if yes as? Bool == true {
+            if at as? String == "there" { self.looks += 1 }
+            if at as? String == "runs" {
                 self.watch?.invalidate()
                 Task { await self.store.started(self.pack.id, self.pack.build) }
             } else if self.looks >= GameView.startSeconds { self.watch?.invalidate(); self.giveUp() }

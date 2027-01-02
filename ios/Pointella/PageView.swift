@@ -36,6 +36,12 @@ class PageView: UIViewController, WKUIDelegate, WKNavigationDelegate {
         view = web
     }
     override func viewDidLoad() { super.viewDidLoad(); load() }
+    /// How far a page is, for the two that watch it: 'runs' (it said so), 'there' (loaded, and silent), or not there yet. A busy iPad can need long
+    /// to open any page: that is not the page's fault, so its time to start counts from 'there'.
+    static let far = "window.__started === true ? 'runs' : location.protocol === 'pointella:' && document.readyState === 'complete' ? 'there' : ''"
+    /// A page that never gets there is given up after so long.
+    static let slowSeconds = 120
+
     func load() { web.load(URLRequest(url: URL(string: "\(Served.scheme)://\(host)/\(page)")!)) }
 
     /// A page of the web, over this one: the game stays open behind it. Only https.

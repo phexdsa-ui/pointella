@@ -4,7 +4,7 @@
 <script src="../test-errors.js"></script>
 <title>Pointella: the iPad app's page</title>
 <!--
-  The iPad app's own page (docs/ipad-app.md, games/ipad.html) with a made-up app behind it and simulated touches: what the list shows,
+  The start page of the iPad app and of Pointella Launcher on Android (docs/ipad-app.md, docs/launcher.md, games/ipad.html) with a made-up app behind it and simulated touches: what the list shows,
   choosing, tabs, get, play, update and remove, what it says when something goes wrong, a newer app, six screen sizes. The app's side (signature, unpacking, big files, the game on the
   screen) is Swift: ios/PointellaTests, run in an iPad simulator by .github/workflows/ios.yml.
 -->
@@ -123,6 +123,18 @@ try {
       check(`${w} x ${h}, ${key}: nothing overlaps or sticks out, every key is big enough for a thumb`, !bad.length, bad.join(', '));
     }
   }
+
+  section('on Android: Pointella Launcher');
+  frame.style.width = frame.style.height = ''; frame.src = 'about:blank'; localStorage.removeItem('pointella.ipad'); await until(() => !W().__ipad, 3000); frame.src = '../games/ipad.html'; await until(() => W().__ipad, 15000); calls.length = 0;
+  Object.assign(S, { build: 50, core: 50 }); P('lms').build = 0; P('lms').newer = 0; Object.assign(P('dice'), { build: 7, bytes: 2e6 }); let no = null;
+  W().Core = { ask(n, json) { const m = JSON.parse(json); calls.push([m.do, m.id, m.item].filter(Boolean).join(' ')); setTimeout(() => { if (!W().coreAnswer) return; if (no && m.do === 'get') { W().coreAnswer(n, null, no); no = null; } else { if (m.do === 'get') P(m.id).build = 900; W().coreAnswer(n, m.do === 'open' || m.do === 'update' ? true : copy(), null); } }, 20); } };
+  await W().__ipad.start(); check('the same page, asked through window.Core', row() === 'lms,dice/a,dice/b,later' && calls.join() === 'state,check' && W().__started === true, calls.join());
+  check('the way back is the phone\'s own', seen(el('hint')) && !/swipe/.test(el('hint').textContent), el('hint').textContent);
+  no = 'There is no internet right now.'; await tap(el('main'), { win: W() }); check('no internet: it says so', await until(() => said() === 'There is no internet right now.', 3000), said());
+  await tap(el('main'), { win: W() }); check('a tap gets a game', calls.at(-1) === 'get lms' && await until(() => words() === 'Play,Remove', 3000), words()); await tap(el('main'), { win: W() }); check('a tap plays it', calls.at(-1) === 'open lms');
+  await tap(tile('dice/b'), { win: W() }); check('the size on this phone', said() === '2 MB on this phone', said()); await tap(el('main'), { win: W() }); check('one of a pack\'s things is opened', calls.at(-1) === 'open dice b', calls.at(-1));
+  S.core = 51; W().coreSays({ refresh: true }); await until(() => seen(el('core')), 3000); await tap(el('coreGet'), { win: W() }); check('a newer launcher: one tap updates it here', calls.at(-1) === 'update' && !/AltStore/.test(el('core').textContent), el('core').textContent);
+  W().diceUpdating({ stage: 'download', pct: 30 }); check('how far it is', /30%/.test(el('coreSaid').textContent) && el('coreGet').disabled); W().diceUpdating({ stage: 'fail', text: 'cancelled' }); check('cancelled: it says so, and can be tried again', /cancelled/.test(el('coreSaid').textContent) && !el('coreGet').disabled);
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
 } catch (e) { check('the checks ran to the end', false, e.stack); }
 frame.src = 'about:blank'; restore(); t.done();

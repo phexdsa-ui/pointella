@@ -27,6 +27,7 @@ reserved there and in this repository's history.
 | The dice apps' icons (Pointella Dice, Pointella Tower) and their generators | `android/dice/src/*/res/mipmap-*/ic_launcher*.png`, `android/tools/dice-icon.py`, `android/tools/tower-icon/`, `media/icons/` |
 | The battle simulator's app icon (Pointella Battle) and its generator | `android/sim/src/main/res/mipmap-*/ic_launcher*.png`, `android/tools/sim-icon.py` |
 | The mini-games' app icons (Pointella Brawl, Pointella Racer, Relic Dealer), Pointella Assets' and their generator | `android/games/src/*/res/mipmap-*/ic_launcher*.png`, `android/store/src/main/res/mipmap-*/ic_launcher*.png`, `thumbs/assets.jpg`, `android/tools/game-icons.py` |
+| Pointella Launcher's icon and its generator | `android/launcher/src/main/res/mipmap-*/ic_launcher*.png`, `thumbs/launcher.jpg`, `android/tools/game-icons.py` |
 | The iPad app's icon | `ios/Pointella/Assets.xcassets/AppIcon.appiconset/icon.png` |
 | The start page thumbnails | `thumbs/` |
 | The Discord server's picture and the pictures and clips of its news | `server/discord/icon.png`, `server/discord/posts/` |
