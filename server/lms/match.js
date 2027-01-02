@@ -711,6 +711,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       // into match m; null: no room for a new one
       function enter(m, name, team = null, carry = null) {
         if (!m) { say({ t: 'full' }); return false; }
+        if (carry && m.sys !== null) carry = { ...carry, scanned: gx.scansOf(token, m.sys) };   // what they scanned here before
         if (!m.join(token, send, name, team, carry)) { say({ t: 'no', name: 'join', why: 'that match is full' }); return false; }
         match = m; waiting.delete(send);
         if (m.sys !== null) { discover(m, token); setFar(m, token); }
@@ -756,6 +757,10 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
             if (m.name === 'giveWing' && !gx?.wings.of(token)) { say({ t: 'no', name: 'giveWing', why: 'You are in no Wing' }); return; }
             const r = match.command(token, m.name, m.args);
             if (m.name === 'giveWing' && r?.ok) for (const t of gx.wings.give(token, r.n) ?? []) tellWing(t);   // the Wing bank (wings.md step 3b)
+            if (m.name === 'scan' && r?.ok && match.sys !== null) {
+              gx.scan(token, match.sys, m.args[0]);
+              if (r.find.kind === 'junk') { const col = gx.looksOf(token); takeLoot(col, `junk-${r.find.key}`); say({ t: 'looks', looks: col }); }   // junk lies with the looks
+            }
             if (m.name === 'repair' && r?.took && match.sys !== null) tookOver(match, m.args[0], token);
             if (m.name === 'build' && r?.ok && match.sys !== null) { gx.builder(match.sys, r.id, token); gx.wings.points(token, 'built'); }   // the 🏗 page's Mine across systems
             return;

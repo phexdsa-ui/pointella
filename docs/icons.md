@@ -138,6 +138,7 @@ On the map in Last Man Standing ([lms/flags.md](lms/flags.md)); Defend is blue (
 | `build` | Build | amber, steel, ink | 🛠 | 🛠 emoji |
 | `map` | Show on map | dot, ink, sky | camera on a structure |  |
 | `repair` | Repair | steel, mint |  |  |
+| `scan` | Scan | peri, sky, ink | scan a planet or a moon ([lms/planets.md](lms/planets.md)) |  |
 | `defend` | Defend | dot, mint | send idle fleets |  |
 | `upgrade` | Upgrade | amber, coral, ink |  |  |
 | `takedown` | Take down | bad, steel, amber |  |  |

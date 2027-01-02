@@ -8,7 +8,8 @@
 //                                                              onShare(x, y): its coordinates tapped (docs/lms/coordinates.md)
 //   pc.open(k) / pc.close() / pc.isOpen / pc.k / pc.tick()     tick: a few times a second while open
 //   bodyAt(g, x, y, slack)                                     the planet or moon at a map spot (or -1)
-//   drawSelected(ctx, g, k, S, z, t)                           the ring of dots round body k
+//   drawSelected(ctx, g, k, S, z, t, swept)                    the ring of dots round body k; swept: seconds since a scan of it began
+//   onFind(e): what your scan found (scan.js, event 'scanned')
 //   cardOf(g, k, me)                                           what the card shows (for tests)
 import { BRAND } from '../../ui/brand.js';
 import { MONSTERS, TEAMS } from './rules.js';
@@ -17,6 +18,8 @@ import { dotIcons, ti } from '../../ui/icons.js';
 import { res } from './words.js';
 import { xyText } from './places.js';
 import { clock, esc, t as txt, translate } from '../../ui/text.js';
+import { SCAN } from './scan.js';
+import { JUNK } from './treasure.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 // the body colours of the map (looks), for the card's orb
@@ -53,10 +56,17 @@ export function cardOf(g, k, me) {
     const cost = !s ? STRUCT[kind].cost : s.built && !s.up ? upCost(kind, s.lv ?? 1) : null;
     return { kind, id: s?.id ?? null, built: !!s?.built, lv: s?.lv ?? (s ? 1 : 0), up: s?.up ?? null, wait: !!s && (!s.built || !!s.up), top: !!s && (s.lv ?? 1) >= levels(kind), cost, short: cost ? Object.entries(cost).filter(([r, n]) => (bank?.[r] ?? 0) < n).map(([r]) => r) : [] };
   }) : [];
-  return { k, name: o.name, kind: o.kind, look: o.look, guard, deps, home, net, held: net?.built ? net.team : null, mine: net?.team === team, canNet, short, ups };
+  const p = g.P(me), scan = p?.scanned && !p.away ? { done: p.scanned.includes(k), cost: SCAN.ep, have: Math.floor(p.pts.ep) } : null;
+  return { scan, k, name: o.name, kind: o.kind, look: o.look, guard, deps, home, net, held: net?.built ? net.team : null, mine: net?.team === team, canNet, short, ups };
 }
 
-export function drawSelected(ctx, g, k, S, z, t) {
+// what a scan found, for the card and a screen reader
+export const findText = (f) => (f.kind === 'treasure' ? txt('a treasure') : f.kind === 'junk' ? JUNK[`junk-${f.key}`]?.name ?? '' : f.kind === 'chart' ? txt('an old star chart: {n} exploration points', { n: f.n }) : `${f.n} ${txt(f.kind)}`);
+const findHtml = (f) => (f.kind === 'treasure' ? `${ti('treasure')}<b>${esc(txt('a treasure'))}</b>` : f.kind === 'junk' ? `${ti('junk')}<b>${esc(findText(f))}</b>` : f.kind === 'chart' ? `${ti('ep')}<b>+${f.n} · ${esc(txt('an old star chart'))}</b>` : res(f.kind, `+${f.n}`));
+
+// swept: seconds since a scan of it began, or null: a ring of light runs over it
+const SWEEP = 1.6;
+export function drawSelected(ctx, g, k, S, z, t, swept = null) {
   const o = g.sys?.bodies[k]; if (!o) return;
   const p = g.sys.at(k), [x, y] = S(p.x, p.y), r = Math.max(14, o.r * z) + 12, n = 28;
   ctx.save(); ctx.fillStyle = C.dot; ctx.shadowColor = C.dot; ctx.shadowBlur = 8;
@@ -64,25 +74,37 @@ export function drawSelected(ctx, g, k, S, z, t) {
     const a = i / n * TAU + t * 0.6, big = i % 7 === 0;
     ctx.globalAlpha = big ? 1 : 0.55; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, big ? 3 : 1.8, 0, TAU); ctx.fill();
   }
+  if (swept !== null && swept < SWEEP) {
+    const f = swept / SWEEP, R = Math.max(14, o.r * z), h = Math.cos(f * Math.PI) * R, w = Math.sqrt(Math.max(0, R * R - h * h)); ctx.fillStyle = C['mood-sky']; ctx.shadowColor = C['mood-sky'];
+    for (let i = 0; i <= 16; i++) { const u = i / 8 - 1; for (let q = 0; q < 3; q++) { ctx.globalAlpha = (1 - q * 0.33) * 0.95; ctx.beginPath(); ctx.arc(x + u * w, y - h + Math.sign(0.5 - f) * -q * R * 0.09 + Math.sqrt(1 - u * u) * R * 0.12, Math.max(1.3, R * 0.035), 0, TAU); ctx.fill(); } }
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; ctx.globalAlpha = (1 - f) * 0.8; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * (1 + f), y + Math.sin(a) * r * (1 + f), 1.8, 0, TAU); ctx.fill(); }
+  }
   ctx.restore();
 }
 
-export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false }), onClose = () => {}, onShare = () => {}, doc = document }) {
+export function createPlanetCard({ before, game, me, onFind = () => {}, onAct = () => ({ ok: false }), onClose = () => {}, onShare = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'planet'; el.className = 'pt-panel'; el.hidden = true;
   el.innerHTML = `<div class="pc-top"><i class="pc-orb"></i><b class="pc-name"></b><button class="at pc-at" title="Put where it is now in the chat"></button><span class="pc-kind"></span><button class="pt-key pc-close" data-ic="close" title="Close" aria-label="Close"></button></div>
     <div class="pc-guard"></div>
     <div class="pc-held"></div>
     <div class="pc-deps"></div>
     <div class="pc-ups"></div>
-    <div class="pc-keys"><button class="pt-key main pc-act" data-act="fight" data-ic="attack" title="Fight the guard: your fleets at home go" aria-label="Fight the guard"><span></span></button><button class="pt-key pc-act" data-act="mine" data-ic="dig" title="Mine here: your fleets at home go" aria-label="Mine"><span></span></button><button class="pt-key main pc-act" data-act="network" data-ic="build" title="Build a suppression network: the team bank pays; its convoy must land before the guard wakes" aria-label="Build network"><span></span></button></div>`;
+    <div class="pc-find" role="status" hidden></div>
+    <div class="pc-keys"><button class="pt-key pc-act pc-scan" data-act="scan" data-ic="scan"><span></span></button><button class="pt-key main pc-act" data-act="fight" data-ic="attack" title="Fight the guard: your fleets at home go" aria-label="Fight the guard"><span></span></button><button class="pt-key pc-act" data-act="mine" data-ic="dig" title="Mine here: your fleets at home go" aria-label="Mine"><span></span></button><button class="pt-key main pc-act" data-act="network" data-ic="build" title="Build a suppression network: the team bank pays; its convoy must land before the guard wakes" aria-label="Build network"><span></span></button></div>`;
   translate(el);
   before.parentNode.insertBefore(el, before);
   dotIcons(el);
   const $ = (s) => el.querySelector(s), g = () => game(), ME = () => me();
   const put = (n, html) => { if (n.dataset.html !== html) { n.dataset.html = html; n.innerHTML = html; dotIcons(n); } };
-  let k = -1;
+  let k = -1, on = null, seen = new WeakSet();   // the game its finds are of, the events looked at
+  const finds = new Map();   // what your scans found here, as long as you are here
+  function read() {
+    const q = g(), fresh = q === on; if (!fresh) { on = q; finds.clear(); seen = new WeakSet(); }
+    for (const e of q.events) if (e.type === 'scanned' && !seen.has(e)) { seen.add(e); if (fresh && e.pid === ME()) { finds.set(e.k, e.find); onFind(e); } }
+  }
 
   function fill() {
+    read();
     const c = cardOf(g(), k, ME()); if (!c) { api.close(); return; }
     $('.pc-orb').style.setProperty('--c', LOOK[c.look] ?? C.dot);
     $('.pc-name').textContent = c.name;
@@ -100,7 +122,9 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
     const UPI = { rig: 'dig', dock: 'logistics', grid: 'defend' };
     put($('.pc-ups'), c.ups.map((u) => `<button class="pt-key pc-up${u.wait ? ' busy' : ''}" data-kind="${u.kind}" data-ic="${UPI[u.kind]}" ${u.wait || u.top || u.short.length ? 'disabled' : ''} title="${esc(STRUCT[u.kind].name)}: ${esc(STRUCT[u.kind].about)}${u.short.length ? txt(' (the team bank needs more {list})', { list: u.short.map((x) => txt(x)).join(', ') }) : ''}" aria-label="${esc(STRUCT[u.kind].name)}"><b>${u.lv ? `${u.lv}/3` : '+'}</b><span>${u.wait ? ti('wait') : u.cost ? Object.entries(u.cost).slice(0, 2).map(([r, n]) => res(r, n)).join('') : ti('ok')}</span></button>`).join(''));
     $('.pc-ups').hidden = !c.ups.length;
-    const [fight, mine, netk] = el.querySelectorAll('.pc-act');
+    const scan = $('.pc-scan'), sc = c.scan; scan.hidden = !sc || sc.done; if (sc) { put(scan.querySelector('span'), `${ti('ep')}${sc.cost}`); scan.disabled = sc.have < sc.cost; scan.title = scan.disabled ? txt('Scanning takes {n} exploration points, you have {have}. One more comes every hour', { n: sc.cost, have: sc.have }) : txt('Scan it: once, and it always brings something'); scan.setAttribute('aria-label', scan.title); }
+    const f = finds.get(k); $('.pc-find').hidden = !f && !sc?.done; put($('.pc-find'), f ? `<span title="${esc(txt('Your scan found {what}', { what: findText(f) }))}">${ti('ok')}${findHtml(f)}</span>` : `<span class="old" title="${txt('You have scanned it already')}">${ti('ep')}${ti('ok')}</span>`);
+    const [fight, mine, netk] = el.querySelectorAll('.pc-act:not(.pc-scan)');
     netk.hidden = !c.canNet;
     put(netk.querySelector('span'), Object.entries(STRUCT.network.cost).slice(0, 2).map(([r, n]) => res(r, n)).join(''));
     netk.disabled = c.short.length > 0; netk.title = c.short.length ? txt('Build network: the team bank needs more {list}', { list: c.short.map((x) => txt(x)).join(', ') }) : txt('Build a suppression network: the team bank pays; its convoy must land before the guard wakes');
@@ -115,6 +139,7 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
     get k() { return k; },
     open(n) { k = n; el.hidden = false; doc.body.dataset.planet = ''; fill(); },
     close() { k = -1; el.hidden = true; delete doc.body.dataset.planet; },
+    read,   // each frame: events do not stay
     tick() { if (!el.hidden) fill(); },
     el,
   };

@@ -42,7 +42,8 @@ import { buildGalaxy, ZONES } from './galaxy.js';
 import { createGalaxyView, LAYERS } from './galaxy-view.js';
 import { createFps, gpuName } from '../../ui/fps.js';
 import { createBuiltView } from './built-view.js';
-import { createPlanetCard } from './planet-card.js';
+import { createPlanetCard, findText } from './planet-card.js';
+import { cleanScans } from './scan.js';
 import { createWingView } from './wing-view.js';
 import { createMercView } from './merc-view.js';
 import { rosterOf } from './mercs.js';
@@ -212,7 +213,7 @@ function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {})
   g = createGame({ seed, setup, teamSize: size, mode: gm, players, ...more });
   bots = createBots(g);
   if (g.phase === 'setup' || gm === 'chill') wearFleets();
-  if (gm === 'chill') { g.P(ME).xp = ship?.own() ?? 0; ownPoints(g.P(ME)); }   // without a server the phone keeps your level, points and badges
+  if (gm === 'chill') { g.P(ME).xp = ship?.own() ?? 0; ownPoints(g.P(ME)); g.P(ME).scanned = cleanScans(ownScans()[more.galaxy?.here]); }   // without a server the phone keeps your level, points and badges
   showGame();
 }
 // everything on the page that belongs to one game, for the game g
@@ -375,7 +376,18 @@ const builtView = createBuiltView({ before: $('hud'), nameFor: (sys) => (galView
   onLook(x, y) { builtToggle(false); view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
 // the planet card: Fight the guard and Mine send your fleets at home (rules commands, like a send)
 let planetT = 0;
-planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, onClose: () => { view.planet = -1; }, onShare: (x, y) => sharePlace({ sys: hereSys(), x, y }), onAct(act, k, kind) {
+// without a server this phone keeps what you scanned in each system, and the junk a scan brings (online the server does)
+const SCANS_KEY = 'lms.scans', ownScans = () => { try { return JSON.parse(localStorage.getItem(SCANS_KEY)) ?? {}; } catch { return {}; } };
+function onFind(e) {
+  hint(txt('Your scan found {what}', { what: findText(e.find) }), 3000); if (net) return;
+  if (e.find.kind === 'junk') { takeLoot(looks, `junk-${e.find.key}`); looksSaved(); }
+  if (galHere >= 0) try { localStorage.setItem(SCANS_KEY, JSON.stringify({ ...ownScans(), [galHere]: g.P(ME).scanned })); } catch { /* only until the game closes */ }
+}
+planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, onClose: () => { view.planet = -1; }, onShare: (x, y) => sharePlace({ sys: hereSys(), x, y }), onFind, onAct(act, k, kind) {
+  if (act === 'scan') {   // scan.js: once for each, for exploration points
+    const r = g.scan(ME, k); if (r.ok) view.swept = { k, at: performance.now() }; else hint(inLang(r.why), 3000);
+    return r;
+  }
   if (act === 'up') {   // a planet upgrade (planets.md): build it, or raise it a level; the team bank pays (Phex)
     const s = g.structs.find((q) => q.kind === kind && q.on === k), q = g.sys.at(k), name = STRUCT[kind].name;
     const r = s ? g.upgrade(ME, s.id) : g.build(ME, kind, q.x, q.y);
@@ -866,7 +878,7 @@ function loop(now) {
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   if (now > shipAt) { shipAt = now + 500; shipShow(); }
-  chat.read();   // before view.frame, which empties the events
+  planetCard?.read(); chat.read();   // before view.frame, which empties the events
   arenaHost.tick(dt); standHost.tick(); marketHost.tick(dt); raceHost.tick(dt); view.race = raceHost.live; if (galView?.isOpen) galView.setRace(raceHost.live);
   music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
   repair.frame(now);   // the start, repairing your ship (repair-view.js)
@@ -1466,7 +1478,7 @@ function makeGalaxy() {
     // server is in "exploration phase". meaning players can teleport anywhere as they like for free")
     if (net?.gal) { const fresh = !net.found?.has(s.id), r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 4000); return; } closeGal(); hint(fresh ? txt('Into the dark…') : txt('Jumping to {place}…', { place: numbered(s) }), 3000); return; }
     const me = g.P(ME); let bring = null; if (broken(me)) { const r = g.jump(ME, s.id); if (!r.ok) { hint(inLang(r.why), 3000); return; } bring = r.carry; }   // the start's jump: what is yours comes along, offline too
-    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); if (bring) g.seat(ME, me.name, bring); running = true; updateTop(); updateSkills();
+    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); if (bring) g.seat(ME, me.name, { ...bring, scanned: ownScans()[galHere] }); running = true; updateTop(); updateSkills();
     hint(`${numbered(s)}: ${s.heart ? txt('the middle of the galaxy') : s.fair != null ? fairAbout(s) : s.aerie != null ? txt('{name}\'s Aerie, the Merc dock', { name: TEAMS[s.aerie]?.name ?? txt('a team') }) : s.zone === 'core' ? txt('in the core') : s.zone === 'inner' ? txt('a battle zone') : s.zone === 'wild' ? txt('{name}\'s wilds', { name: TEAMS[s.arm]?.name ?? txt('a team') }) : txt('{name} island', { name: TEAMS[s.arm]?.name ?? '?' })}`); arrived(); };
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {

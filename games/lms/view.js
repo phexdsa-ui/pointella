@@ -280,7 +280,7 @@ export function createView(canvas, g, opts = {}) {
   function drawMap() {
     // chill: the star system under everything (stars.js): orbits, belt dust, sun, planets, comet
     if (g.sys) drawSystem(ctx, g, { S, z: P.z, T: g.T, t: T, W, H });
-    if (g.sys && view.planet >= 0) drawSelected(ctx, g, view.planet, S, P.z, T);
+    if (g.sys && view.planet >= 0) drawSelected(ctx, g, view.planet, S, P.z, T, view.swept?.k === view.planet ? (performance.now() - view.swept.at) / 1000 : null);
     lap?.('system');
     if (rift) { drawRift(ctx, g, { S, z: P.z, t: T, W, H }); lap?.('rift'); }   // the band, the rift, anchors, HQs
     else dottedCircle(0, 0, R, C['rim-strong'], { step: 9, size: 1.6, spin: T * 0.01 });

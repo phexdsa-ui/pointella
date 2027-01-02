@@ -6,6 +6,7 @@
 //   levelNews(xp)    { level, xp, from, next, k }   next: the points of the level after (null at the top), k: 0..1 of the way there
 //   NEED[n]          the points level n needs
 import { STRUCT, LEVEL } from './build.js';
+import { SCAN } from './scan.js';
 
 export const MAX_LEVEL = 15, XP_MAX = 1e7;
 // A busy hour brings about 1,000 points (tests/test-lms-ship-level.html plays one). Phex, 2027-01-02, on a week to level 15: "that game
@@ -20,6 +21,7 @@ export const XP = Object.freeze({
   repaired: 150,     // an ancient ruin
   monster: 120, warden: 400, pirate: 5,
   kill: 1, mothership: 60,   // the battle zones and the core: a Lance (two Darts, half a Ward), a mothership
+  scanned: SCAN.xp,   // a planet or moon scanned
   found: 60,         // a system you discovered (the server says it: g.earn)
 });
 
@@ -33,6 +35,7 @@ export function xpOf(e) {
     case 'mending': return e.helps ? [[e.pid, Math.max(1, Math.round(whole(e.cost) * XP.helped))]] : [];   // somebody else's (own-things.md)
     case 'monsterDown': return (e.who ?? []).map((pid) => [pid, e.warden ? XP.warden : XP.monster]);   // everyone who fought it
     case 'pirateDown': return [[e.pid, XP.pirate]];
+    case 'scanned': return [[e.pid, XP.scanned]];
     case 'kill': return [[e.pid, (e.worth ?? e.ships) * XP.kill]];
     case 'msDown': return [[e.by, XP.mothership]];
     case 'shipFlies': return [[e.pid, e.pts]];   // the start is done: enough for level 2 (repair.js)

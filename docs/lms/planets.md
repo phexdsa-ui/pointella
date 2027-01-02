@@ -43,6 +43,19 @@ Built (`games/lms/planet-card.js`, hooked in `aim.js` `tapMap`; test
 - The card may lie over the HUD, like the open chat (`OVER` in `hud.js`).
 - With your team holding it, the card has a row of three upgrade keys (step 3).
 
+## Scanning (built, rules version 52)
+
+Phex, 2027-01-02: "scanning should be personal". `games/lms/scan.js`, the card's **Scan** key; tests `server/test/scan.test.js`,
+`tests/test-lms-planet.html`.
+
+- Any planet or moon, **once for each and each player**, for **2 exploration points** ([profile.md](profile.md)). It needs no fleet and no
+  beaten guard. The sun, a comet and the belts have no Scan.
+- It always brings something (shares are **choices**): half the time 80 of a resource that lies there, else 15 crystal (15%), a piece of junk
+  for Ivan (15%), an old star chart worth 4 exploration points (10%), or a treasure (10%). And 30 points for your ship's level.
+- A line of light runs over the planet; the card and the hint say what it was. Scanned, the card shows a tick in place of the key.
+- The find comes from the game's own chance, so server and phones agree. The server keeps what you scanned (`gx.people`: `scans`, a list for
+  each system), also in the galaxy's copies; without a server the phone does (`lms.scans`).
+
 ## Suppression network (built: step 2, rules version 25)
 
 Built (`network` in `STRUCT`, `games/lms/build.js`; the card's **Build network**

@@ -19,6 +19,7 @@
 //   gx.take(copy, awake)       a phone's copy: the newer records win, awake systems keep theirs
 //   gx.at                      when the galaxy last changed (ms); 0: knows nothing yet
 //   gx.find(token, sys)        discovery: this person's first visit to a system, true when it is new (people: known, a list of ids)
+//   gx.scan(token, sys, k) / scansOf(token, sys)   the planets and moons they scanned (people: scans, a list for each system; games/lms/scan.js)
 //   gx.foundOf(token)          the systems they know, their home first (travel.js startsOf, then known)
 //   gx.jumpOf(token, to)       what a jump there is for them: {} known, { fresh, lit } a discovery, null: no lane from what they know
 //   gx.light(team)             a repaired beacon lights the core for that team: no points to discover there; true when it is new
@@ -44,6 +45,7 @@
 import { TAKES, buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
 import { STRUCT, DECAY, kOf, decayOf, decayList, lastsFor, worn } from '../../games/lms/build.js';
+import { cleanScans } from '../../games/lms/scan.js';
 import { carryOf, cleanCarry, nextTo, startsOf, systemRecord } from '../../games/lms/travel.js';
 import { passPoints } from '../../games/lms/points.js';
 import { passStaff } from '../../games/lms/staff.js';
@@ -59,6 +61,7 @@ export const MAX_AWAKE = 24;     // systems awake at once (choice: each runs its
 export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() } = {}) {   // now: the Wings' clock (tests)
   const gal = buildGalaxy(seed);
   const records = new Map();   // system id -> { at, ...systemRecord }
+  const scansIn = (o) => { const all = o && typeof o === 'object' ? Object.entries(o).map(([i, list]) => [i, cleanScans(list)]).filter(([i, list]) => /^\d+$/.test(i) && gal.systems[i] && list.length) : []; return all.length ? { scans: Object.fromEntries(all) } : {}; };   // from a copy
   const people = new Map();    // token -> { team, sys, carry, known: [system ids], warden: true }   known, warden: only once there is something
   const lit = new Set();       // the teams whose beacon lights the core
   const prizes = new Map(), war = TEAMS.map(() => 0);   // sys -> the team that holds it; each team's war score (step 4b)
@@ -93,6 +96,8 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       (p.known ??= []).push(sys); at = Date.now();
       return true;
     },
+    scan(token, sys, k) { const p = people.get(token); if (!p) return; ((p.scans ??= {})[sys] ??= []).push(k); at = Date.now(); },
+    scansOf: (token, sys) => people.get(token)?.scans?.[sys] ?? [],
     knows(token, sys) { const p = people.get(token); return !!p && (!!p.known?.includes(sys) || startsOf(gal, p.team).includes(sys)); },
     foundOf(token) { const p = people.get(token); return p ? [...new Set([...startsOf(gal, p.team), ...(p.known ?? [])])] : []; },
     jumpOf(token, to) {
@@ -278,7 +283,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
         const p = e[1] ?? {};
         if (!TEAMS.some((t) => t.id === p.team) || !gal.systems[p.sys]) continue;
         people.set(e[0], { team: p.team, sys: p.sys, carry: cleanCarry(p.carry), ...(typeof p.out === 'number' && p.out > 0 && { out: Math.min(p.out, now()) }),
-          ...(Array.isArray(p.known) && p.known.length && { known: [...new Set(p.known.filter((i) => Number.isInteger(i) && gal.systems[i]))] }), ...(p.warden === true && { warden: true }) });
+          ...(Array.isArray(p.known) && p.known.length && { known: [...new Set(p.known.filter((i) => Number.isInteger(i) && gal.systems[i]))] }), ...(p.warden === true && { warden: true }), ...scansIn(p.scans) });
       }
       if (Array.isArray(c.lit)) for (const t of c.lit) if (isTeam(t)) lit.add(t);
       if (Array.isArray(c.opened)) c.opened.forEach((list, team) => { if (opened[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && WALL_IDS.includes(e[0]) && e[0] !== 'warden' && !opened[team].has(e[0])) opened[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });

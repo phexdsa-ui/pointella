@@ -54,6 +54,7 @@ import { seeded } from '../../src/core/rng.js';
 import { installMarks } from './marks.js';
 import { installRally } from './rally.js';
 import { installForms, FORM } from './formation.js';
+import { installScan, cleanScans } from './scan.js';
 import { t as txt } from '../../ui/text.js';
 
 const WHY = Object.freeze({ attack: txt('not while under attack'), rocks: txt('too close to rocks'), ms: txt('too close to another mothership') });   // why no teleport; compared below
@@ -100,7 +101,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 51;   // 51: discovery costs exploration points, a Warden is back after a day and opens the line for who fought it; 50: flagships with levels, ranks and a way of their own (flagships.js); 49: a command crew, its trees, gear and skills, three months to level 15 (staff.js, fittings.js, levels.js); 48: things of your own to build, three drills a deposit, decay (build.js); 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 52;   // 52: planets and moons can be scanned (scan.js); 51: discovery costs exploration points, a Warden is back after a day and opens the line for who fought it; 50: flagships with levels, ranks and a way of their own (flagships.js); 49: a command crew, its trees, gear and skills, three months to level 15 (staff.js, fittings.js, levels.js); 48: things of your own to build, three drills a deposit, decay (build.js); 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -415,7 +416,7 @@ export function createGame(opts = {}) {
   g.rift = rm ? createRift(g, rm, { ev, TYPES, RULES, dockAll: (p) => dockAll(p) }) : null;
   function addPlayer(p, i, at) {
     const pl = {
-      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0, fix: null, ...(chill && { pts: freshPoints(), deeds: {}, show: [], staff: freshStaff(), docked: false, docking: null }),
+      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {}, xp: 0, fix: null, ...(chill && { scanned: [], pts: freshPoints(), deeds: {}, show: [], staff: freshStaff(), docked: false, docking: null }),
       x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
@@ -544,7 +545,7 @@ export function createGame(opts = {}) {
     if (!chill || !p) return no(txt('not a chill seat'));
     p.away = false; p.merc = null; p.together = false; p.leader = false; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
-    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.pts = { ...(carry?.pts ?? freshPoints()) }; p.deeds = { ...carry?.deeds }; p.show = [...(carry?.show ?? [])]; p.staff = structuredClone(carry?.staff ?? freshStaff()); p.docked = false; p.docking = null; p.far = 0; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.pts = { ...(carry?.pts ?? freshPoints()) }; p.deeds = { ...carry?.deeds }; p.show = [...(carry?.show ?? [])]; p.scanned = cleanScans(carry?.scanned); p.staff = structuredClone(carry?.staff ?? freshStaff()); p.docked = false; p.docking = null; p.far = 0; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
     g.eco?.reset(p);   // a fresh bank
     p.comeback = [];
@@ -1653,7 +1654,7 @@ export function createGame(opts = {}) {
 
   // the galaxy (opts.galaxy = { gal, here, explore }, travel.js): this chill game is one of its systems, g.jump leaves it
   g.hullMax = RULES.hull;
-  if (chill) { installPoints(g); installStaff(g, { ev, yes, no }); }
+  if (chill) { installPoints(g); installStaff(g, { ev, yes, no }); installScan(g, { ev }); }
   if (chill && opts.galaxy) installJump(g, opts.galaxy.gal, opts.galaxy.here, !!opts.galaxy.explore);
   g.guard = chill && galSys ? createGuard(g, { system: galSys, R, ev }) : null;   // where a safe system has patrols
   // mercs: the brain gets the rules' own commands, before the server or a phone wraps them (sync.js)
