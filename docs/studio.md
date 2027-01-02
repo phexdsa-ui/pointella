@@ -133,7 +133,8 @@ The [Character designer](designer.md) with the same nine tools. The world has wh
 
 - With nothing in hand the values are the person's: suit, glow, how far the arms hang off, and in a move the moment. A piece's are in centimetres and degrees.
 - **Check all** plays every move; what goes through the body stands in the checks. A tap on one shows it in that move. Claude is told them too.
-- `node tools/studio/check-character.mjs <file>` tells Claude what can't be worn or set, `--brief <who>` what one can wear.
+- **Their story** in the bar opens the [story](designer.md#the-story) beside them. What is missing in it stands in the checks; lines Claude changed are marked, to keep or not. Jade's is only in the Character designer itself.
+- `node tools/studio/check-character.mjs <file>` tells Claude what can't be worn or set and what the story lacks, `--brief <who>` what one can wear, `--tale <who>` the story and its rules.
 
 ## A face in it
 
