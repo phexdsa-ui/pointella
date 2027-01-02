@@ -109,6 +109,7 @@ import { createMusic, musicButton } from '../../src/audio/music.js';
 import { clock, inLang, language, num, race, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
 import { createFleetBar } from './fleet-bar.js';
 import { gearPower } from './staff.js';
+import { createPartNews } from './staff-hints.js';
 import { createSkills } from './skills-view.js';
 import { createAsks } from './asks-view.js';
 import { createAim } from './aim.js';
@@ -601,10 +602,13 @@ function pointsShow(on) {
   pointsView.show(here && room && !watchView.isOn && $('taleCard')?.hidden !== false ? p.pts : null); $('avPower').hidden = !here; $('avatar').classList.toggle('pow', here);
   if (!p?.pts) return; keepPoints(p); builtAsk(); if (here) { const t = num(myPower().total); if ($('avPower').lastElementChild.textContent !== t) $('avPower').lastElementChild.textContent = t; }
 }
+const partNews = createPartNews({ say: (text) => hint(text, 8000) });   // Future tells of each part of the command crew when it opens
 function shipShow() {
   const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on;
   pointsShow(on);
-  const n = on ? ship.seen(g.P(ME).xp ?? 0, !!net) : ship.news(!!net); insideDoor.tell(n); return n;
+  const n = on ? ship.seen(g.P(ME).xp ?? 0, !!net) : ship.news(!!net); insideDoor.tell(n);
+  partNews.tick(on ? g.P(ME) : null, performance.now(), broken(g.P(ME)) || !!mode || profile.isOpen || !!galView?.isOpen || fightPage.isOpen || $('hint').classList.contains('on') || $('taleCard')?.hidden === false || $('repairCard')?.hidden === false || q.has('test') && !q.has('parts'));
+  return n;
 }
 // Station and Inside are one key (Phex: "the inside could be simply a toggle when the mothership is focused and centered"):
 // while your mothership is in the middle of the screen, and not tiny, it opens the rooms; else it takes you there

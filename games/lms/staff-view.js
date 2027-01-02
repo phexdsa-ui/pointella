@@ -20,7 +20,7 @@ import { num, t as txt, tn as txn } from '../../ui/text.js';
 export const GIVE_ICON = Object.freeze({ dmg: 'damage', hp: 'health', speed: 'boost', hold: 'store', hunt: 'monster', siege: 'breaker', guns: 'attack', hull: 'health', mend: 'repair', boostWait: 'time', boostFor: 'boost', cmd: 'command', refill: 'docked', newShips: 'ships', comeback: 'home', bring: 'ore', log: 'logistics', build: 'build', energy: 'energy', teleport: 'teleport', jump: 'jump', dig: 'dig', epWait: 'ep', mpWait: 'mp' });
 export const SKILL_ICON = Object.freeze({ torque: 'torque', parts: 'repair', laststand: 'danger', duel: 'attack', cleanretreat: 'retreat', pincer: 'form', farsight: 'farsight', boarding: 'ore', lastword: 'lastword', charm: 'face', failsafe: 'failsafe', straybeam: 'teleport', loudmouth: 'amp', encore: 'boost', keepaway: 'spikes', plug: 'nope', thirdarm: 'krakenarms', honey: 'barrel', mindcrown: 'mindcrown', calm: 'dig', moon: 'tothemoon', diamond: 'crystal' });
 const TREE_COL = { war: 'mood-rose', work: 'mood-amber', travel: 'mood-sky' }, pic = (place) => `url("${new URL(`./fit-pics/${place}.webp`, import.meta.url).href}")`, face = (who) => `url("${portraitOf(who)}")`;
-const tenth = (n) => String(Math.round(Math.abs(n) * 10) / 10);
+const tenth = (n) => num(Math.round(Math.abs(n) * 10) / 10);
 export const boonText = (key, n) => { const G = GIVES[key], minus = (n < 0) !== !!G.less && n !== 0; return `${minus ? '−' : '+'}${G.whole ? Math.abs(n) : `${tenth(n)}%`} ${G.name}`; };
 
 export function createStaffView({ kit, state, ask, talk = () => {}, docks = () => null, redraw = () => {}, up = () => false }) {
@@ -44,14 +44,14 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
     box.append(head);
     if (!q) box.append(note(txt('The highest rank')));
     else if (!q.open) box.append(note(txt('{rank} from level {n}', { rank: RANKS[q.rank - 1].name, n: q.at })));
-    else { box.append(note(`${RANKS[q.rank - 1].name}: ${q.text}`)); if (q.deed === 'talk') box.append(wordKey('chat', 'Talk', 'They tell you something', () => { talk(key); send({ do: 'talk', who: key }); }, 'sf-talk')); else if (q.of > 1) box.append(bar(q.n / q.of), note(txt('{n} of {next}', { n: num(q.n), next: num(q.of) }))); }
+    else { box.append(note(`${RANKS[q.rank - 1].name}: ${q.text}`)); if (q.deed === 'talk') box.append(wordKey('chat', txt('Talk'), txt('They tell you something'), () => { talk(key); send({ do: 'talk', who: key }); }, 'sf-talk')); else if (q.of > 1) box.append(bar(q.n / q.of), note(txt('{n} of {next}', { n: num(q.n), next: num(q.of) }))); }
     return box;
   }
   // a change that needs the dock and its wait: what stands in the way, or the key itself
   function change(p, wait, word, ic, run) {
     const at = docks(), box = $n('sf-act');
-    if (p.docking) box.append(note(txt('Docking: {n} s', { n: Math.ceil(p.docking.left) })), wordKey('close', 'Stop', 'Do not dock', () => send({ do: 'undock' })));
-    else if (!p.docked) box.append(note(at ? txt('Dock at a station to change this') : txt('No station of your team here')), ...(at ? [wordKey('docked', 'Dock', 'It takes a minute', () => send({ do: 'dock', sid: at.sid }), 'main sf-dock')] : []));
+    if (p.docking) box.append(note(txt('Docking: {n} s', { n: Math.ceil(p.docking.left) })), wordKey('close', txt('Stop'), txt('Do not dock'), () => send({ do: 'undock' })));
+    else if (!p.docked) box.append(note(at ? txt('Dock at a station to change this') : txt('No station of your team here')), ...(at ? [wordKey('docked', txt('Dock'), txt('It takes a minute'), () => send({ do: 'dock', sid: at.sid }), 'main sf-dock')] : []));
     else if (wait > 0) box.append(note(txt('Possible again in {h} h', { h: Math.ceil(wait / 3600) })));
     else box.append(wordKey(ic, word, word, run, 'main sf-go'));
     return box;
@@ -81,10 +81,10 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
     }
     const q = PIECES[chosen], why = mayFit(p, chosen), next = set.map((id, i) => (i === spot ? chosen : id)), left = all - costOf(next.filter(Boolean)), xp = p.staff.gear[chosen] ?? 0, lv = pieceLevel(xp);
     let act = null, more;
-    if (chosen === now) { more = lv < GEAR_TOP ? txt('Level {n}, it grows while you use it: {k}%', { n: lv, k: Math.floor((xp - GEAR_NEED[lv]) / (GEAR_NEED[lv + 1] - GEAR_NEED[lv]) * 100) }) : txt('Level {n}, fully grown', { n: lv }); act = change(p, p.staff.wait.places[place], 'Take out', 'takeout', () => send({ do: 'fit', place, set: set.map((id, i) => (i === spot ? null : id)) })); }
+    if (chosen === now) { more = lv < GEAR_TOP ? txt('Level {n}, it grows while you use it: {k}%', { n: lv, k: Math.floor((xp - GEAR_NEED[lv]) / (GEAR_NEED[lv + 1] - GEAR_NEED[lv]) * 100) }) : txt('Level {n}, fully grown', { n: lv }); act = change(p, p.staff.wait.places[place], txt('Take out'), 'takeout', () => send({ do: 'fit', place, set: set.map((id, i) => (i === spot ? null : id)) })); }
     else if (why) more = q.cost === 3 && !p.staff.found[chosen] ? txt('Beat a Warden or open rare treasures to find it') : why;
     else if (left < 0) more = txn(-left, '{n} more point needed', '{n} more points needed');
-    else { more = now ? txt('Takes the place of {name}', { name: PIECES[now].name }) : txt('Uses {n} of your points', { n: q.cost }); const run = () => send({ do: 'fit', place, set: next }, () => { piece = null; }); act = now ? change(p, p.staff.wait.places[place], 'Fit', 'ok', run) : $n('sf-act', wordKey('ok', 'Fit', 'Fit it', run, 'main sf-go')); }
+    else { more = now ? txt('Takes the place of {name}', { name: PIECES[now].name }) : txt('Uses {n} of your points', { n: q.cost }); const run = () => send({ do: 'fit', place, set: next }, () => { piece = null; }); act = now ? change(p, p.staff.wait.places[place], txt('Fit'), 'ok', run) : $n('sf-act', wordKey('ok', txt('Fit'), txt('Fit it'), run, 'main sf-go')); }
     return [$n('sf-fit', show, list), det(q.name, more, act)];
   }
 
@@ -115,7 +115,7 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
       const role = roleOf(p, w), c = p.staff.crew[w], lv = c ? crewLevel(p, w) : 0, q = goalNews(p), b = but(`sf-pp ${role}`, go(() => { who = w; page = role === 'cmd' || (role === 'free' && seat === null) ? 'trees' : 'seat'; pickSkill = d.seats.find((s) => s?.who === w)?.skill ?? null; }), photo(w, 'ph'), c ? tag('i', 'lv', String(lv)) : icon('lock'), tag('b', '', nameOf(w)), c ? bar(levelK(c.xp, lv)) : q?.who === w ? bar(q.n / q.of) : null, tag('small', '', ROLE[role]));
       b.dataset.who = w; if (c) { paint(b, lit(w)); if (toPick(p, w)) b.classList.add('new'); } grid.append(b);
     }
-    const foot = draft ? det(txt('A new crew'), txt('Commander and seats change together, then not for 24 hours'), $n('sf-act', wordKey('undo', 'Undo', 'Leave it as it was', go(() => { draft = null; }), 'sf-undo'), change(p, p.staff.wait.crew, 'Change', 'ok', () => send({ do: 'crew', cmd: draft.cmd, seats: draft.seats }, () => { draft = null; }))))
+    const foot = draft ? det(txt('A new crew'), txt('Commander and seats change together, then not for 24 hours'), $n('sf-act', wordKey('undo', txt('Undo'), txt('Leave it as it was'), go(() => { draft = null; }), 'sf-undo'), change(p, p.staff.wait.crew, txt('Change'), 'ok', () => send({ do: 'crew', cmd: draft.cmd, seats: draft.seats }, () => { draft = null; }))))
       : note(seat !== null ? txt('Who takes this seat?') : txt('The commander brings the points. Each of the others brings a skill only they have.'));
     return [$n('sf-roll', bridge, grid), foot];
   }
@@ -125,12 +125,12 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
     const c = p.staff.crew[who], name = nameOf(who), role = roleOf(p, who);
     if (!c) {
       const M = MISSIONS[who], q = goalNews(p), on = q?.who === who || who === 'mechanic', k = q?.who === who ? q : null;
-      return [$n('sf-two', ...UNIQUE[who].map((u) => skillCard(u, false, null))), det(txt('{name} can command after a mission', { name }), k ? `${M.text}: ${txt('{n} of {next}', { n: num(k.n), next: num(k.of) })}` : M.text, on ? null : $n('sf-act', wordKey('play', 'Begin', 'One mission at a time', () => send({ do: 'mission', who }), 'main sf-go')))];
+      return [$n('sf-two', ...UNIQUE[who].map((u) => skillCard(u, false, null))), det(txt('{name} can command after a mission', { name }), k ? `${M.text}: ${txt('{n} of {next}', { n: num(k.n), next: num(k.of) })}` : M.text, on ? null : $n('sf-act', wordKey('play', txt('Begin'), txt('One mission at a time'), () => send({ do: 'mission', who }), 'main sf-go')))];
     }
     const sw = up() ? switcher() : null;
     if (page === 'seat') {
       const r = rankOf(p.staff, who), pick = pickSkill ?? 0, at = want(p).seats.find((s) => s?.who === who), cards = UNIQUE[who].map((u, i) => skillCard(u, pick === i, go(() => { pickSkill = i; }), r >= SEAT_AT[i] ? '' : txt('Works from the rank {rank}', { rank: RANKS[SEAT_AT[i] - 1].name })));
-      const u = UNIQUE[who][pick], act = at && at.skill === pick ? $n('sf-act', wordKey('away', 'Leave the seat', 'The seat is free then', () => leave(p, who), 'sf-leave')) : role === 'cmd' ? null : $n('sf-act', wordKey('ok', at ? 'Choose' : 'Take a seat', 'Sit on the bridge', () => sit(p, who, pick), 'main sf-go'));
+      const u = UNIQUE[who][pick], act = at && at.skill === pick ? $n('sf-act', wordKey('away', txt('Leave the seat'), txt('The seat is free then'), () => leave(p, who), 'sf-leave')) : role === 'cmd' ? null : $n('sf-act', wordKey('ok', at ? txt('Choose') : txt('Take a seat'), txt('Sit on the bridge'), () => sit(p, who, pick), 'main sf-go'));
       return [...(sw ? [sw] : []), $n('sf-two', cards[0], tag('span', 'or', txt('or')), cards[1]), det(u.name, role === 'cmd' ? txt('{name} is your commander', { name }) : u.tap ? txt('You tap it when you need it') : txt('It works by itself'), act)];
     }
     const lv = crewLevel(p, who), wrap = $n('sf-trees'), list = up() ? [tree] : TREE_IDS;
@@ -140,7 +140,7 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
     UNIQUE[who].forEach((u, i) => { if (i) last.append(tag('span', 'or', txt('or'))); const b = but(`sf-un${c.uniq === i ? ' got' : ''}${sel?.uniq === i ? ' on' : ''}${c.uniq !== null && c.uniq !== i ? ' no' : ''}`, go(() => { sel = { uniq: i }; }), icon(SKILL_ICON[u.id]), tag('b', '', u.name)); b.dataset.skill = u.id; last.append(b); });
     return [...(sw ? [sw] : []), wrap, last, pickBar(p, c, lv)];
   }
-  function switcher() { const sw = $n('sf-sw'); for (const [id, ic, word] of [['trees', 'command', 'As commander'], ['seat', 'inside', 'In a seat']]) { const b = wordKey(ic, word, word, go(() => { page = id; sel = null; }), page === id ? 'on' : ''); b.dataset.page = id; b.setAttribute('aria-pressed', String(page === id)); sw.append(b); } return sw; }   // upright over the page, else in the left column
+  function switcher() { const sw = $n('sf-sw'); for (const [id, ic, word] of [['trees', 'command', txt('As commander')], ['seat', 'inside', txt('In a seat')]]) { const b = wordKey(ic, word, word, go(() => { page = id; sel = null; }), page === id ? 'on' : ''); b.dataset.page = id; b.setAttribute('aria-pressed', String(page === id)); sw.append(b); } return sw; }   // upright over the page, else in the left column
   const skillCard = (u, on, fn, shut = '') => { const b = but(`sf-sk${on ? ' on' : ''}${shut ? ' shut' : ''}`, fn ?? (() => {}), $n('d', icon(SKILL_ICON[u.id])), tag('b', '', u.name), tag('small', '', u.about), shut ? tag('small', 'why', shut) : null); b.dataset.skill = u.id; if (fn) b.setAttribute('aria-pressed', String(on)); return b; };
   function oneTree(c, k, lv) {
     const T = TREES[k], walk = c.trees[k], box = $n('sf-tree'); box.dataset.tree = k; box.style.setProperty('--w', `var(--${TREE_COL[k]})`);
@@ -154,21 +154,21 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
   }
   function pickBar(p, c, lv) {
     if (sel?.uniq != null) {
-      const u = UNIQUE[who][sel.uniq]; return det(u.name, c.uniq === sel.uniq ? u.about : c.uniq !== null ? txt('You picked the other one') : lv < UNIQ_AT ? `${u.about} ${txt('Opens at crew level {n}', { n: UNIQ_AT })}` : u.about, c.uniq === null && lv >= UNIQ_AT ? $n('sf-act', wordKey('ok', 'Pick', 'One of the two', () => send({ do: 'uniq', who, n: sel.uniq }), 'main sf-go')) : null);
+      const u = UNIQUE[who][sel.uniq]; return det(u.name, c.uniq === sel.uniq ? u.about : c.uniq !== null ? txt('You picked the other one') : lv < UNIQ_AT ? `${u.about} ${txt('Opens at crew level {n}', { n: UNIQ_AT })}` : u.about, c.uniq === null && lv >= UNIQ_AT ? $n('sf-act', wordKey('ok', txt('Pick'), txt('One of the two'), () => send({ do: 'uniq', who, n: sel.uniq }), 'main sf-go')) : null);
     }
     if (sel) {
       const T = TREES[sel.tree], walk = c.trees[sel.tree], pl = T.skills[sel.line * 3 + sel.s], title = txt('{place}, {n} points', { place: PLACES[pl].name, n: POINTS[sel.line] });
       const why = walk[sel.line] === sel.s ? txt('Picked') : sel.line < walk.length ? txt('You went another way') : lv < T.at[sel.line] ? txt('Opens at crew level {n}', { n: T.at[sel.line] }) : sel.line > walk.length ? txt('Pick the line above first') : !opens(walk.at(-1) ?? null, sel.s) ? txt('No way from the skill above') : '';
-      return det(title, why || txt('To spend on gear for this place'), why ? null : $n('sf-act', wordKey('ok', 'Pick', 'It stays until you begin new trees', () => send({ do: 'pick', who, tree: sel.tree, skill: sel.s }, () => { sel = null; }), 'main sf-go')));
+      return det(title, why || txt('To spend on gear for this place'), why ? null : $n('sf-act', wordKey('ok', txt('Pick'), txt('It stays until you begin new trees'), () => send({ do: 'pick', who, tree: sel.tree, skill: sel.s }, () => { sel = null; }), 'main sf-go')));
     }
-    const any = c.uniq !== null || TREE_IDS.some((k) => c.trees[k].length), cost = redoCost(p.staff), word = sure ? 'Sure?' : 'New trees';
+    const any = c.uniq !== null || TREE_IDS.some((k) => c.trees[k].length), cost = redoCost(p.staff), word = sure ? txt('Sure?') : txt('New trees');
     return det(txt('Pick a way down'), any ? (cost ? txt('New trees cost {n} Dot Coins this week', { n: num(cost) }) : txt('New trees: one free in a week, for your whole crew')) : txt('From an outer skill you reach two of the next line, from the middle one all three'), any ? change(p, 0, word, 'reset', () => { if (!sure) { sure = true; redraw(); } else { sure = false; send({ do: 'redo', who }); } }) : null);
   }
 
   // ---------- the left column ----------
   function side(tab) {
     const p = state(); if (!p?.staff) return null;
-    const back = (fn) => kit.key('back', 'Back', go(fn), 'sf-back');
+    const back = (fn) => kit.key('back', txt('Back'), go(fn), 'sf-back');
     if (tab === 'gear' && place) {
       const all = myPoints(p)[place] ?? 0, spent = costOf(mySet(p, place).filter(Boolean)), img = tag('span', 'pf-pic'), does = $n('sf-does'), B = boonsOf(p), fight = new Set(mySet(p, place).filter(Boolean).flatMap((id) => boonOf(id, p.staff.gear[id]).map(([k]) => k))); img.style.backgroundImage = pic(place);
       for (const k of fight) { const n = (SHIPS.includes(place) ? B[place] : B.all)[k] ?? 0; does.append($n('r', tag('small', n < 0 ? 'bad' : '', boonText(k, n)))); } if (!fight.size) does.append(note(txt('Nothing fitted yet')));
@@ -179,7 +179,7 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
       if (c) {
         const ship = shipLevel(p), more = !NEED[lv + 1] ? txt('The highest level') : lv >= ship ? txt('At the top until your ship is level {n}', { n: ship + 1 }) : txt('{n} to go', { n: num(NEED[lv + 1] - c.xp) });
         out.push($n('sf-lv', $n('r', tag('small', '', txt('Crew level')), tag('b', '', String(lv))), bar(levelK(c.xp, lv)), tag('small', '', more)), rankBox(p, who));
-        if (role !== 'cmd') out.push(wordKey('command', 'Make commander', 'They bring their own gear', () => lead(p, who), 'sf-lead'));
+        if (role !== 'cmd') out.push(wordKey('command', txt('Make commander'), txt('They bring their own gear'), () => lead(p, who), 'sf-lead'));
       }
       if (c && !up()) out.push(switcher()); return out;
     }
