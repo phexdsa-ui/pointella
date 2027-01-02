@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The update check (a newer build of the app) and the big files' download. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The update bubble's tap installs the newer build over this one (SelfUpdate). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application
+        android:label="Pointella Launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <activity
+            android:name="com.phex.dotface.HomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- A game, a film or a tool (docs/launcher.md). -->
+        <activity
+            android:name="com.phex.dotface.PackActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+
+        <!-- Back from the Google sign-in page in the browser (SignInLink.java, docs/lms/google.md) -->
+        <activity
+            android:name="com.phex.dotface.LinkActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pointella-lms" android:host="signin" />
+            </intent-filter>
+        </activity>
+
+        <!-- Android's answer to an update's install (SelfUpdate): ask, or say why it failed. -->
+        <receiver android:name="com.phex.dotface.SelfUpdate$Done" android:exported="false" />
+    </application>
+</manifest>

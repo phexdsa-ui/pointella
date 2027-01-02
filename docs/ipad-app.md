@@ -26,7 +26,7 @@ Nothing is built twice. *Choice made while building.*
 1. **Signed.** The list's signature is checked with our key before the list is read. Anything else is refused. The key is the Android apps' one
    ([resources.md](resources.md), "The key"); `tests/check-lists.mjs` compares the two.
 2. **All or nothing.** The bundle is unpacked beside the pack in use, and every file is checked by its hash. Only then the pack changes.
-3. **A way back.** A new build whose page does not say `window.__started` in 40 seconds, or in three starts, gives way to the one before and is
+3. **A way back.** A new build whose page does not say `window.__started` within 40 seconds of being loaded, or in three starts, gives way to the one before and is
    not offered again. Once it has started it is trusted.
 
 - **A dropped connection**: the list and the bundle are asked for twice more, after one and three seconds. Without the internet it says so at once.
@@ -65,7 +65,7 @@ whole screen with one big key, the others in a row below, films and tools under 
 - The games ask for `window.Android`, the bridge's name on phones. Here it has `openOutside` (a page of the web over the game, for the Google
   sign-in too), `share`, `close` and `signInLink`. Photos come through the page's own field. Chat is translated by the server only.
 - The tools ask for `window.Tool`: `save` opens the iPad's own "where to", `copy` and `pasted` use what was copied (the iPad asks first).
-- A film starts at once (`films.html?watch=<id>`), and over, the start page is back.
+- A film starts at once (`films.html?watch=<id>`), and over, the start page is back. **Max detail** is a switch in the film ([films.md](films.md)).
 - The floating head is not here: an iPad lets no app draw over others.
 - The app also runs on an iPhone. Nobody asked for that; it costs nothing.
 
@@ -90,7 +90,7 @@ On Linux there is only an unofficial AltServer. It gets the Apple ID's password,
 
 ## Adding a game, a film or a tool
 
-A line in `ios/packs.json`:
+A line in `ios/packs.json`. It shows on the iPad and in [Pointella Launcher](launcher.md) on Android:
 
 - `id`: its address, never changed later. `app` and `release`: its web set's name and release, as in `android/tools/game-apps.mjs`. `page`, and `branch`
   (where its files over 1 MB lie).
@@ -103,7 +103,7 @@ An app's many voices lie beside its set too: the Scene editor and the Lip tool h
 each once for all packs, so a broken download goes on where it was.
 
 `node tests/check-lists.mjs` says what is missing, also when a new film or Android app is not on the list. Its page has to say `window.__started`, or the app takes it for
-broken. The workflow starts each of them in the simulator: by hand, or when the app's own code changed.
+broken. The workflow starts each of them in the simulator: by hand, or when the app's own code changed. A download that failed is tried three times there, a page that does not start is not.
 
 ## Building
 

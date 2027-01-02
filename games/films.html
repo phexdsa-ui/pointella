@@ -55,7 +55,9 @@ const poster = (f) => `${f.fresh && !f.here ? SITE : '../'}thumbs/films/${f.id}.
 const urlOf = (id, how) => `film.html?${new URLSearchParams({ in: 'films', film: id, light: S.light ? '1' : '0', ...how, ...more })}`;
 
 // ---- the shelf: games/films.json, and in the app the site's one too (src/story/film-list.js)
-let now = null, direct = false; const door = createDoor({ id: 'film', title: 'Film', url: () => urlOf(now.film, { start: 'play', ...(now.from ? { from: now.from } : {}) }), said: 'film', onClose: closed });
+let now = null, direct = false; const door = createDoor({ id: 'film', title: 'Film', url: () => urlOf(now.film, { start: 'play', ...(now.from ? { from: now.from } : {}) }), said: 'film', onClose: closed, onSaid: detail });
+// the film's own switch: the same film again with the other characters, from the same second. Replaced, not opened: the back key still ends it
+function detail(m) { if (m.film !== 'light') return; S.light = !!m.on; store(KEEP, { on: S.light }); draw(); door.frame.contentWindow.location.replace(new URL(urlOf(now.film, { start: 'play', ...(now.from ? { from: now.from } : {}), at: (+m.at || 0).toFixed(1) }), location.href)); }
 const words = (f) => S.getting?.id === f.id ? S.getting.text : f.said ?? `${f.fresh ? (f.branch ? 'To try · ' : 'New · ') : ''}${f.from ? 'As long as you like' : clock(f.secs)} · ${size(f)}`, card = (id) => $('shelf').querySelector(`[data-film="${id}"]`);
 function cardOf(f) {
   const b = document.createElement('button'), i = document.createElement('img'), d = document.createElement('div'), t = document.createElement('b'), s = document.createElement('small');

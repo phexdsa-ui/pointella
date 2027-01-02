@@ -62,9 +62,12 @@ final class WebAssets {
      * opens in the phone's browser instead of replacing the page, which
      * left the app with no way back. For shouldOverrideUrlLoading.
      */
-    static boolean openOutside(Context c, WebResourceRequest request) {
+    static boolean openOutside(Context c, WebResourceRequest request) { return openOutside(c, request, HOST); }
+
+    /** The same for a page that lives at another address of ours (a pack in Pointella Launcher). */
+    static boolean openOutside(Context c, WebResourceRequest request, String host) {
         Uri url = request.getUrl();
-        if (HOST.equals(url.getHost())) return false;
+        if (host.equals(url.getHost())) return false;
         String scheme = url.getScheme();
         if (!"http".equals(scheme) && !"https".equals(scheme)) return true; // nothing else is followed
         try {
@@ -97,20 +100,34 @@ final class WebAssets {
         if (path.startsWith("/phone/audio/")) return phoneSong(c, path.substring("/phone/audio/".length()), request);
         if (!path.startsWith("/assets/")) return null;
         path = path.substring("/assets/".length());
+        WebResourceResponse pack = packFile(c, path);
+        if (pack != null) return pack;
+        return serve(path, rangeOf(request), new Files() {
+            @Override public InputStream open(String p) throws IOException { return WebAssets.open(c, p); }
+            @Override public long length(String p) { return WebAssets.length(c, p); }
+        });
+    }
+
+    /** Where a page's files come from: the app itself, or a pack (PackStore.Open). */
+    interface Files {
+        InputStream open(String path) throws IOException;
+        /** The file's size, or -1 when nobody knows it cheaply. */
+        long length(String path);
+    }
+
+    /** The answer for one of our files, with its type and in byte ranges. */
+    static WebResourceResponse serve(String path, String range, Files files) {
         Map<String, String> headers = new HashMap<>();
         headers.put("Accept-Ranges", "bytes");
         headers.put("Cache-Control", "no-cache");
         String mime = mime(path);
-        WebResourceResponse pack = packFile(c, path);
-        if (pack != null) return pack;
-        String range = rangeOf(request);
         try {
             if (range != null && range.startsWith("bytes=")) {
-                long length = length(c, path);
-                if (length >= 0) return partial(c, path, mime, headers, range, length);
+                long length = files.length(path);
+                if (length >= 0) return slice(files.open(path), mime, headers, range, length);
             }
-            InputStream in = open(c, path);
-            long length = length(c, path);
+            InputStream in = files.open(path);
+            long length = files.length(path);
             if (length >= 0) headers.put("Content-Length", String.valueOf(length));
             return new WebResourceResponse(mime, null, 200, "OK", headers, in);
         } catch (IOException e) {
@@ -156,19 +173,18 @@ final class WebAssets {
     /** A bundled library file, open to every page (module scripts load with CORS); null = fetch it from the web. */
     private static WebResourceResponse vendor(Context c, String asset) {
         try {
-            InputStream in = own(c, asset);
-            Map<String, String> headers = new HashMap<>();
-            headers.put("Access-Control-Allow-Origin", "*");
-            headers.put("Cache-Control", "max-age=31536000");
-            return new WebResourceResponse(mime(asset), null, 200, "OK", headers, in);
+            return library(asset, own(c, asset));
         } catch (IOException e) {
             return null;
         }
     }
 
-    private static WebResourceResponse partial(Context c, String path, String mime, Map<String, String> headers,
-                                               String range, long length) throws IOException {
-        return slice(open(c, path), mime, headers, range, length);
+    /** A library file for every page that asks. */
+    static WebResourceResponse library(String path, InputStream in) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("Cache-Control", "max-age=31536000");
+        return new WebResourceResponse(mime(path), null, 200, "OK", headers, in);
     }
 
     /** The asked byte range of a stream of the given length. */
@@ -200,7 +216,7 @@ final class WebAssets {
         return new WebResourceResponse(mime, null, 206, "Partial Content", headers, new Limited(in, to - from + 1));
     }
 
-    private static String rangeOf(WebResourceRequest request) {
+    static String rangeOf(WebResourceRequest request) {
         String range = request.getRequestHeaders().get("Range");
         return range != null ? range : request.getRequestHeaders().get("range");
     }

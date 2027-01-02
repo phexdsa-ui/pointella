@@ -26,6 +26,10 @@
 #sheet .kinds { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; } #sheet .kinds button { flex: 1 0 74px; border: 1.5px solid transparent; border-radius: 16px; background: none; color: var(--ink-muted); font: 500 13px/1 var(--font-text); padding: 4px 4px 7px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; } #sheet .kinds canvas { width: 42px; height: 42px; } #sheet .kinds em { display: none; } #sheet .kinds .on { color: var(--ink); background: var(--night-700); border-color: var(--dot); }
 #flock .tile { width: 78px; height: 84px; border-radius: 16px; font-size: 12px; } #flock canvas { width: 54px; height: 54px; } #flock .tile em { display: none; } #flock .tile b { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #teams { display: flex; justify-content: center; gap: 26px; } #teams div { display: flex; gap: 2px; } #teams button { width: 40px; height: 40px; border: 1.5px solid transparent; border-radius: 50%; background: none; display: grid; place-items: center; padding: 0; cursor: pointer; } #teams i { width: 16px; height: 16px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; } #teams .on { border-color: currentColor; }
+@media (max-width: 430px) { #bar { gap: 6px; } #bar .pt-disc { width: 46px; height: 46px; } #bar .pt-disc.lead { width: 60px; height: 60px; } } @media (max-width: 340px) { #bar { gap: 4px; } #bar .pt-disc { width: 44px; height: 44px; } #bar .pt-disc.lead { width: 56px; height: 56px; } } /* six of them */
+.vw.taleing #sheet { height: 52vh; height: 52dvh; } .vw.taleing #tale { flex: 1; min-height: 0; } #tale .kinds { flex: none; } #chapters { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rim) transparent; display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; } #chapters > * { flex: none; } #chapters p { margin: 0; padding: 2px 14px; font-size: 13px; color: var(--ink-muted); } #toWrite { align-self: center; }
+.chap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; padding: 6px 8px 6px 6px; border: 1.5px solid transparent; border-radius: 20px; background: var(--night-700); } .chap.on { border-color: var(--dot); } .chap button:not(.pt-btn) { border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font: 500 16px/1.25 var(--font-text); min-height: 44px; padding: 2px 8px; } .chap :is(.open, .one) > :is(span, em) { display: block; font: 400 12.5px/1.3 var(--font-text); color: var(--ink-muted); } .chap .pt-btn { height: 44px; padding: 0 16px; font-size: 14px; } .chap .pt-btn[hidden] { display: none; }
+.chap .one { grid-column: 1 / -1; background: rgba(79, 209, 255, .12) !important; border-radius: 14px; padding: 7px 12px !important; } .chap .one > span { font-size: 15px; color: var(--ink); } .chap .one:disabled { opacity: .55; cursor: default; }
 .words { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-muted); } .words span { flex: none; width: 44px; } .words :is(input, textarea) { flex: 1; min-width: 0; box-sizing: border-box; padding: 11px 16px; border: 1.5px solid var(--rim-strong); border-radius: 22px; background: var(--night-900); color: var(--ink); font: 500 16px/1.3 var(--font-text); resize: none; outline: 0; } .words :is(input, textarea):focus-visible { border-color: var(--dot); }
 .vw.ringed :is(#script, #tip) { opacity: .3; } #sheet #fly { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 820px) {
@@ -63,13 +67,14 @@
     <div class="part" data-part="ships"><div id="flock" class="tiles" role="group" aria-label="Ships in the scene"></div><div id="fly" class="vw-sliders"></div><div id="fleets" class="kinds" role="group" aria-label="Fleets"></div><div id="kit" class="tiles" role="group" aria-label="Ships"></div></div>
     <div class="part" data-part="mood"><div id="moods" class="tiles" role="group" aria-label="Moods"></div></div>
     <div class="part" data-part="place"><div id="places" class="tiles" role="group" aria-label="Where the camera points while the line is said"></div><div id="near" class="vw-sliders"></div></div>
+    <div class="part" data-part="tale" id="tale"><div id="tellers" class="kinds" role="group" aria-label="Whose story"></div><div id="chapters"></div></div>
     <div class="part" data-part="menu"><label class="words"><span>Name</span><input id="title" type="text" maxlength="60" autocomplete="off"></label><label class="words"><span>Story</span><textarea id="about" rows="2" maxlength="4000" placeholder="What happens here"></textarea></label><div id="files" class="discs"></div></div>
     <input id="file" type="file" accept=".json,.txt,application/json" hidden>
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The scene editor (docs/story-scene.md). ?mode=flyby|boss|core|story&seed=<n>&tab=script|kind|people|ships|mood|place|menu; tests read
+// The scene editor (docs/story-scene.md). ?mode=flyby|boss|core|story&seed=<n>&tab=script|kind|people|ships|mood|place|tale|menu; tests read
 // window.__editor. ?in=studio: the preview of the studio (games/studio.html), whose toolbars do the work of the keys here: games/studio/scene.js. The scene is played by games/scene.html?edit=1 in a frame; what a scene is and its check: src/story/script.js.
 import * as THREE from 'three';
 import { RIGGED } from '../src/chars/cast/rigged.js';
@@ -78,6 +83,8 @@ import { canDress } from '../src/chars/gear/gear.js';
 import { lightGeometry, readLight } from '../src/ships/light-mesh.js';
 import { makeScene } from '../src/story/scene.js';
 import { LIMITS, MODES, MOODS, PLACES, SHOW, briefFor, changeMode, checkScene, readScene, sceneFile, takeBack, tidyScene } from '../src/story/script.js';
+import { taleOf } from '../src/story/tale.js';
+import { borrow, chapterIn, isNews, linkOf, newsOf, renew } from '../src/story/borrow.js';
 import { write } from '../src/studio/file.js';
 import { moodOf } from '../src/chars/talk.js';
 import { PRESETS } from '../src/plugins/presets.js';
@@ -89,16 +96,16 @@ import { dotIcon, drawIcon } from '../ui/icons.js';
 import { moodFace } from '../ui/mood-face.js';
 import { createPictures, createTools, disc, tile } from '../ui/workshop.js';
 import { dressKeys, lit } from '../ui/viewer.js';
-import { CANT_COPY, copyText, createUndos, onFile, saveText } from '../ui/desk.js';
+import { CANT_COPY, copyText, createUndos, onFile, recall, saveText } from '../ui/desk.js';
 import { toolApp } from './game-app.js';
 import { plug } from './studio/scene.js';
 
-const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), KEEP = 'pointella.scene-editor', TABS = ['script', 'kind', 'people', 'ships', 'mood', 'place', 'menu'];
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), KEEP = 'pointella.scene-editor', TABS = ['script', 'kind', 'people', 'ships', 'mood', 'place', 'tale', 'menu'];
 const BOSSES = MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), CAST = Object.keys(RIGGED), copyOf = (x) => JSON.parse(JSON.stringify(x));
 const FLEET = ['ward', 'lance', 'lance', 'darts', 'darts', 'darts', 'darts', 'darts'].map((w) => Object.keys(SHIPS).find((id) => SHIPS[id].weapon === w)); // a side, as in the generator's page
 const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['thorn', 'Thorn', 'spikes'], ['dusk', 'Dusk', 'wing'], ['orb', 'Orb', 'planet'], ['aexes', 'Aexes', 'axe'], ['reef', 'Reef', 'jelly'], ['regal', 'Regal', 'treasure'], ['relic', 'Relic', 'relic'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']].filter(([s]) => Object.values(SHIPS).some((S) => S.set === s));
 const STUDIO = q.get('in') === 'studio'; let studio = null; // what the studio works with, only in it
-const state = window.__editor = { scene: null, file: null, found: [], tab: 'script', ring: null, sel: 0, side: 'left', ship: null, fleet: SETS[0][0], ready: false, error: null, playing: false, before: null };
+const state = window.__editor = { scene: null, file: null, found: [], tab: 'script', ring: null, sel: 0, side: 'left', teller: 'left', chapter: null, ship: null, fleet: SETS[0][0], ready: false, error: null, playing: false, before: null };
 const player = () => $('view').contentWindow?.__scene, fresh = (mode, seed = 1 + Math.floor(Math.random() * 1e6)) => ({ seed, scene: tidyScene(makeScene({ seed, mode, cast: CAST, ships: Object.keys(SHIPS), bosses: BOSSES, teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET }), { bosses: BOSSES }) });
 
 // ---- small pictures: faces from the portraits, moods as dots, ships by an engine view of their own
@@ -118,13 +125,17 @@ async function shipPic(cv, id) {
   } catch { /* its icon stays */ }
 }
 
+// ---- the characters' stories: as written in the Character designer on this device, else as the game has them
+let tales = new Map(); const talesAnew = () => { tales = new Map(); }, tale = (who) => { if (!tales.has(who)) tales.set(who, taleOf(who, recall('pointella.designer-files', {})[who])); return tales.get(who); }, look = (S) => [...checkScene(S), ...newsOf(S, tale)].sort((a, b) => (b.how === 'wrong') - (a.how === 'wrong'));
+addEventListener('storage', (e) => { if (e.key === 'pointella.designer-files' && state.scene) { talesAnew(); state.found = look(state.scene); showAll(); studio?.tell(); } }); // written on in another tab
+
 // ---- the scene: every change goes through set(), Undo takes it back
 const undos = createUndos(80), snap = () => JSON.stringify({ scene: state.scene, file: state.file, before: state.before });
 function remember(was = snap()) { if (undos.at(-1) !== was) undos.push(was); }
 const head = () => ({ title: state.file.title, story: state.file.story ?? '' }), text = () => write(sceneFile(state.scene, head(), state.file));
 function keep() { try { localStorage.setItem(KEEP, text()); } catch { /* no storage: the page still works */ } }
 function set(scene, how = 'all') { // how: 'all' the scene is staged anew, 'lines' only the talk, 'none' the player has it already
-  state.scene = tidyScene(scene, { bosses: BOSSES }) ?? state.scene; state.sel = Math.max(0, Math.min(state.sel, state.scene.lines.length - 1)); state.found = checkScene(state.scene); if (!studio?.looking) keep(); showAll(); studio?.tell();
+  state.scene = tidyScene(scene, { bosses: BOSSES }) ?? state.scene; state.sel = Math.max(0, Math.min(state.sel, state.scene.lines.length - 1)); state.found = look(state.scene); if (!studio?.looking) keep(); showAll(); studio?.tell();
   if (how === 'all') stageIt(); else if (how === 'lines') { stopPlay(); player()?.setLines?.(copyOf(state.scene.lines)); }
 }
 let staged = 0;
@@ -145,7 +156,7 @@ function row(l, i) {
   m.className = 'mood'; m.setAttribute('aria-label', `Mood: ${PRESETS[mood].label}`); const c = document.createElement('canvas'); moodFace(c, mood); m.append(c); m.onclick = () => { if (studio) return studio.go(`line ${i}`); state.sel = i; setTab('mood'); };
   a.rows = 1; a.value = l.text; a.maxLength = LIMITS.text; a.placeholder = `What ${RIGGED[id].title} says`; a.setAttribute('aria-label', `Line ${i + 1}, ${RIGGED[id].title}`); a.enterKeyHint = 'next';
   let was = null; a.readOnly = !!studio?.looking; a.onfocus = () => { was = snap(); state.sel = i; setRing(null); marks(); if (studio && studio.at !== `line ${i}`) studio.go(`line ${i}`); };
-  a.oninput = () => { grow(a); if (was) { remember(was); was = null; } state.scene.lines[i] = { ...state.scene.lines[i], text: a.value.replace(/[<>\n]/g, ' '), by: 'person' }; state.found = checkScene(state.scene); keep(); stopPlay(); note(em, i); showHead(); studio?.tell(); };
+  a.oninput = () => { grow(a); if (was) { remember(was); was = null; } state.scene.lines[i] = { ...state.scene.lines[i], text: a.value.replace(/[<>\n]/g, ' '), by: 'person' }; state.found = look(state.scene); keep(); stopPlay(); note(em, i); showHead(); studio?.tell(); };
   a.onchange = () => { player()?.setLines?.(copyOf(state.scene.lines)); if (!state.scene.lines[i]?.mood) moodFace(c, moodOf(a.value)); };
   a.onkeydown = (e) => { if (e.isComposing) return; if (studio?.looking) return; if (e.key === 'Enter') { e.preventDefault(); addLine(i); } else if (e.key === 'Backspace' && !a.value && state.scene.lines.length > 1) { e.preventDefault(); dropLine(i); $('script').children[Math.max(0, i - 1)]?.querySelector('textarea').focus(); } };
   mid.append(em, a); r.append(who, mid, m); note(em, i); return r;
@@ -153,7 +164,7 @@ function row(l, i) {
 function note(em, i) { // over the words: who, when, and what the check says of it
   const l = state.scene.lines[i], f = state.found.find((x) => x.at?.line === i), mute = state.found.find((x) => x.at?.lines?.includes(i)), b = document.createElement('b'), out = [b]; b.textContent = RIGGED[state.scene[l.side]].title;
   const add = (t, cls = '') => { const s = document.createElement('span'); s.className = cls; s.textContent = ` · ${t}`; out.push(s); };
-  if (l.at !== undefined) add(`${l.at.toFixed(1)} s`); if (l.by === 'ai') add('AI', 'ai'); if (l.show) add(l.show.what ? `points at: ${PLACES.find((p) => p.id === l.show.what).title}` : 'points at a place'); if (f) add(f.what.replace(/^Line \d+ (is |has )?/, ''), 'bad'); else if (mute) add('no voice yet'); em.replaceChildren(...out);
+  if (l.at !== undefined) add(`${l.at.toFixed(1)} s`); if (l.by === 'ai') add('AI', 'ai'); const k = linkOf(state.scene, l, tale); if (k) add(k.now ? `from ${k.title || `chapter ${k.chapter + 1}`}` : 'no longer in the chapter'); if (l.show) add(l.show.what ? `points at: ${PLACES.find((p) => p.id === l.show.what).title}` : 'points at a place'); if (f) add(f.what.replace(/^Line \d+:? (is |has )?/, '').replace(/^its chapter ".*" has/, ''), 'bad'); else if (mute) add('no voice yet'); em.replaceChildren(...out);
 }
 const marks = () => { for (const r of $('script').children) r.classList.toggle('on', +r.dataset.line === state.sel && (studio?.at === `line ${state.sel}` || !!state.ring || state.tab === 'mood' || state.tab === 'place' || r.contains(document.activeElement))); };
 function fillScript() { const at = $('script').scrollTop; $('script').replaceChildren(...state.scene.lines.map(row)); for (const a of $('script').querySelectorAll('textarea')) grow(a); $('script').scrollTop = at; marks(); }
@@ -171,11 +182,12 @@ const TOOLS = {
   back: ['Not this', 'nope', () => { const i = state.sel; setRing(null); change({ lines: takeBack(state.scene.lines, i, state.before ?? []) }, 'lines'); tip('The line is as it was before'); }],
   play: ['Play here', 'hear', () => { const i = state.sel; setRing(null); playFrom(i); }], mood: ['Mood', 'face', () => setTab('mood')], place: ['Point at', 'target', () => setTab('place')],
   side: ['Other one', 'split', () => { const l = state.scene.lines[state.sel]; change({ lines: lineOf(state.sel, { side: l.side === 'left' ? 'right' : 'left', by: 'person' }) }, 'lines'); setRing('tools'); }],
+  renew: ['New words', 'chat', () => { const i = state.sel; change({ lines: renew(state.scene, [i], tale) }, 'lines'); setRing(null); tip('The words of the chapter as they are now'); }],
   up: ['Earlier', 'raise', () => moveLine(state.sel, -1)], down: ['Later', 'lower', () => moveLine(state.sel, 1)], remove: ['Take out', 'takedown', () => { dropLine(state.sel); tip('The line is out. Undo brings it back'); }],
 };
 const inHand = () => state.scene?.lines[state.sel], span = () => state.scene.story.beats.end; let turned = null;
 const tools = createTools({ box: $('ring'), page: $('page'), ready: () => !!state.scene,
-  list: () => (inHand()?.by === 'ai' ? ['keep', 'back', 'play', 'mood', 'place', 'side', 'remove'] : ['play', 'mood', 'place', 'side', 'up', 'down', 'remove']).map((id) => { const [word, icon, go] = TOOLS[id]; return { word, icon, go, data: { tool: id } }; }),
+  list: () => (!inHand() ? [] : inHand().by === 'ai' ? ['keep', 'back', 'play', 'mood', 'place', 'side', 'remove'] : ['play', 'mood', 'place', isNews(inHand(), linkOf(state.scene, inHand(), tale)) ? 'renew' : 'side', 'up', 'down', 'remove']).map((id) => { const [word, icon, go] = TOOLS[id]; return { word, icon, go, data: { tool: id } }; }),
   title: () => { const l = inHand(); return l ? [l.at === undefined ? `Line ${state.sel + 1}` : 'Comes at', l.at === undefined ? '' : `${l.at.toFixed(1)} s`] : ['', '']; },
   dial: { now: () => { const l = inHand(); return l?.at === undefined ? null : { word: 'When it comes', f: Math.min(1, l.at / span()), zero: 0, say: `${l.at.toFixed(1)} s` }; }, grab: () => { turned = snap(); },
     set: (f) => { state.scene.lines[state.sel] = { ...inHand(), at: Math.round(f * span() * 10) / 10 }; const r = $('script').children[state.sel]; if (r) note(r.querySelector('em'), state.sel); },
@@ -218,22 +230,48 @@ function showSheet() {
   if (state.tab === 'ships') { const is = `${S.mode} ${S.teams} ${S.ships.map((x) => x.ship)}`; if ($('flock').is !== is) { $('flock').is = is; fillFlock(); } if (!$('kit').children.length) fillKit(); } for (const b of $('flock').children) lit(b, +b.dataset.flight === state.ship); for (const b of $('fleets').children) lit(b, b.dataset.fleet === state.fleet); for (const b of $('kit').children) lit(b, b.dataset.ship === f?.ship);
   $('fly').hidden = !f || S.mode !== 'flyby'; $('one').hidden = !f || !own; if (f) for (const i of $('fly').querySelectorAll('input')) i.value = f[i.dataset.fly] ?? 0.5;
   const l = inHand(); for (const b of $('moods').children) lit(b, l && (l.mood ?? moodOf(l.text)) === b.dataset.mood); for (const b of $('places').children) lit(b, !!l && b.dataset.place === (l.show ? l.show.what ?? 'ring' : '')); $('near').hidden = !l?.show; if (l?.show) $('nearer').value = l.show.near;
+  if (state.tab === 'tale') fillTale();
   if (document.activeElement !== $('title')) $('title').value = state.file.title; if (document.activeElement !== $('about')) $('about').value = state.file.story ?? '';
 }
 
-// ---- head, bar, menu
+// ---- the story: the chapters of the two, taken into the script, and which one the scene shows
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+for (const id of ['left', 'right', 'scene']) $('tellers').append(tile('', '', { teller: id }, () => { state.teller = id; state.chapter = null; fillTale(); tip(); }));
+const showing = () => { const s = state.file.shows; return s && tale(s.who)?.chapters[s.chapter] ? s : null; };
+function setShows(n) { remember(); const { shows, ...f } = state.file; state.file = n ? { ...f, shows: n } : f; keep(); fillTale(); showHead(); }
+function useChapter(who, c, ks) { const n = borrow(state.scene, who, c, ks, tale); if (n.error) return tip(n.error, true); change({ lines: n }, 'lines'); $('script').lastElementChild.scrollIntoView({ block: 'nearest' }); tip(`${plural(ks.length, 'line')} at the end of the script. Undo takes ${ks.length === 1 ? 'it' : 'them'} out`); }
+function fillTale() {
+  const S = state.scene, el = (tag, cls, t) => { const e = document.createElement(tag); e.className = cls; if (t !== undefined) e.textContent = t; if (tag === 'button') e.type = 'button'; return e; }, s = showing(), box = $('chapters'), top = box.scrollTop;
+  for (const b of $('tellers').children) { const id = b.dataset.teller; if (id === 'scene') sketch(b.firstChild, 'film'); else face(b.firstChild, S[id]); b.children[1].textContent = id === 'scene' ? 'This scene' : RIGGED[S[id]].title; lit(b, id === state.teller); b.hidden = id === 'right' && S.left === S.right; }
+  if (state.teller === 'scene') {
+    const l = el('label', 'words'), a = el('textarea', ''); a.id = 'plot'; a.rows = 3; a.maxLength = 4000; a.placeholder = 'What happens here'; a.value = state.file.story ?? ''; a.onchange = () => { $('about').value = a.value; $('about').onchange(); }; l.append(el('span', '', 'Story'), a);
+    const all = [...new Set([S.left, S.right])].flatMap((who) => tale(who).chapters.map((c, i) => ({ who, i, c }))), row = el('div', 'tiles'), pick = (word, on, go, data) => { const b = tile('tile', word, data, go); lit(b, on); row.append(b); return b; };
+    sketch(pick('No chapter', !s, () => setShows(null), { shows: '' }).firstChild, 'nope'); for (const { who, i, c } of all) face(pick(`${i + 1} ${c.title || 'No title'}`, s?.who === who && s.chapter === i, () => setShows({ who, chapter: i }), { shows: `${who} ${i}` }).firstChild, who);
+    box.replaceChildren(l, el('p', '', 'This scene shows'), row); return;
+  }
+  const who = S[state.teller], C = tale(who).chapters, out = [];
+  C.forEach((c, i) => {
+    const n = chapterIn(S, who, i, tale), r = el('div', `chap${state.chapter === i ? ' on' : ''}`), head = el('button', 'open'), b = el('button', 'pt-btn'); r.dataset.chapter = i; head.setAttribute('aria-expanded', state.chapter === i); head.onclick = () => { state.chapter = state.chapter === i ? null : i; fillTale(); };
+    head.append(el('b', '', `${i + 1} ${c.title || 'No title'}`), el('span', '', [s?.who === who && s.chapter === i && 'This scene shows it', n.news.length ? `${plural(n.news.length, 'line')} with new words` : n.in && n.in === n.all ? 'All its lines are in' : n.in ? `${n.in} of ${n.all} lines are in` : plural(n.all, 'line')].filter(Boolean).join('. ')));
+    b.textContent = n.news.length ? 'New words' : n.in ? 'Use the rest' : 'Use as lines'; b.hidden = !n.news.length && !n.left.length; b.onclick = () => { if (!n.news.length) return useChapter(who, i, n.left); change({ lines: renew(S, n.news, tale) }, 'lines'); tip('The script has the words of the chapter as they are now'); }; r.append(head, b);
+    if (state.chapter === i) for (const [k, l] of c.lines.entries()) { if (!l.text.trim()) continue; const x = el('button', 'one'), is = n.left.includes(k); x.dataset.one = k; x.disabled = !is; x.append(el('span', '', l.text), el('em', '', is ? 'Tap to use' : 'In the script')); x.onclick = () => useChapter(who, i, [k]); r.append(x); }
+    out.push(r);
+  });
+  const write = el('a', 'pt-key', C.length ? 'Write on it in the Character designer' : 'Write one in the Character designer'); write.id = 'toWrite'; write.href = `designer.html?who=${who}&tab=story`; box.replaceChildren(...(C.length ? out : [el('p', '', `${RIGGED[who].title} has no story yet`)]), write); box.scrollTop = top;
+}
+
+// ---- head, bar, menu
 function showHead() { const S = state.scene; $('name').textContent = state.file.title; const n = state.found.length; $('sum').textContent = `${plural(S.lines.length, 'line')} · ${RIGGED[S.left].title} and ${RIGGED[S.right].title}${n ? ` · ${n} to look at` : ''}`; $('undo').disabled = !undos.length; const home = state.tab === 'script'; $('menu').setAttribute('aria-label', home ? 'Menu' : 'Back'); dotIcon($('menu'), home ? 'menu' : 'back'); }
 function tip(t = null, bad = false) {
   if (studio) return studio.say(t, bad);
   const S = state.scene, f = state.found.find((x) => x.how === 'wrong') ?? state.found[0], ai = S?.lines.filter((l) => l.by === 'ai').length;
-  $('tip').textContent = t ?? (!S ? '' : !state.ready && !state.error ? 'The scene is loading. You can write already' : state.tab === 'kind' ? 'What happens behind them' : state.tab === 'people' ? 'Tap the one to change, then who takes the place' : state.tab === 'ships' ? (state.ship === null ? (S.teams ? 'Tap a ship to put another in its place' : 'Tap a ship below to add it, one above to change it') : `${SHIPS[S.ships[state.ship].ship].title}: tap another below to put it there`) : state.tab === 'mood' ? `Line ${state.sel + 1}: how they say it` : state.tab === 'place' ? (inHand()?.show ? 'Tap the picture where the camera shall point' : `Line ${state.sel + 1}: what the camera points at`) : state.tab === 'menu' ? 'The scene stays on this device until you save it' : ai ? `${plural(ai, 'line')} from an AI: tap a face to keep it or not` : f ? f.what : 'Tap a face for the tools of its line');
+  $('tip').textContent = t ?? (!S ? '' : !state.ready && !state.error ? 'The scene is loading. You can write already' : state.tab === 'kind' ? 'What happens behind them' : state.tab === 'people' ? 'Tap the one to change, then who takes the place' : state.tab === 'ships' ? (state.ship === null ? (S.teams ? 'Tap a ship to put another in its place' : 'Tap a ship below to add it, one above to change it') : `${SHIPS[S.ships[state.ship].ship].title}: tap another below to put it there`) : state.tab === 'mood' ? `Line ${state.sel + 1}: how they say it` : state.tab === 'place' ? (inHand()?.show ? 'Tap the picture where the camera shall point' : `Line ${state.sel + 1}: what the camera points at`) : state.tab === 'tale' ? (state.teller === 'scene' ? 'What happens here, and which chapter it shows' : 'Tap a chapter to see its lines. Use as lines puts them at the end of the script') : state.tab === 'menu' ? 'The scene stays on this device until you save it' : ai ? `${plural(ai, 'line')} from an AI: tap a face to keep it or not` : f ? f.what : 'Tap a face for the tools of its line');
   $('tip').classList.toggle('bad', bad || (!t && state.tab === 'script' && f?.how === 'wrong' && !ai));
 }
 { const d = (id, word, icon, go, lead) => { const b = document.createElement('button'); b.className = `pt-disc${lead ? ' lead' : ''}`; b.id = id; $('bar').append(disc(b, word, icon, go)); };
-  d('toKind', 'Scene', 'planet', () => setTab('kind')); d('toPeople', 'People', 'face', () => setTab('people')); d('add', 'Add a line', 'chat', () => addLine(), true); d('toShips', 'Ships', 'ships', () => setTab('ships')); d('run', 'Play', 'film', () => { if (state.playing) { stopPlay(); tip(); } else playFrom(0); }); }
+  d('toKind', 'Scene', 'planet', () => setTab('kind')); d('toPeople', 'People', 'face', () => setTab('people')); d('add', 'Add a line', 'chat', () => addLine(), true); d('toShips', 'Ships', 'ships', () => setTab('ships')); d('toTale', 'Story', 'chat', () => { talesAnew(); setTab('tale'); }); d('run', 'Play', 'film', () => { if (state.playing) { stopPlay(); tip(); } else playFrom(0); }); }
 function showBar() { $('bar').hidden = state.tab !== 'script'; lit($('run'), state.playing); $('run').querySelector('span').textContent = state.playing ? 'Stop' : 'Play'; $('run').setAttribute('aria-label', state.playing ? 'Stop' : 'Play'); }
-function setTab(tab) { state.tab = tab; setRing(null); if (tab !== 'ships') state.ship = null; const sheet = tab !== 'script'; $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab; showSheet(); showHead(); showBar(); marks(); tip(); if (tab === 'mood' || tab === 'place') $('script').children[state.sel]?.scrollIntoView({ block: 'nearest' }); }
+function setTab(tab) { state.tab = tab; setRing(null); if (tab !== 'ships') state.ship = null; const sheet = tab !== 'script'; $('sheet').hidden = !sheet; $('page').classList.toggle('open', sheet); $('page').classList.toggle('taleing', tab === 'tale'); for (const p of document.querySelectorAll('[data-part]')) p.hidden = p.dataset.part !== tab; showSheet(); showHead(); showBar(); marks(); tip(); if (tab === 'mood' || tab === 'place') $('script').children[state.sel]?.scrollIntoView({ block: 'nearest' }); }
 function showAll() { fillScript(); showSheet(); showHead(); showBar(); tip(); }
 const FILES = {
   save: ['Save', 'save', () => { state.saved = text(); state.file = readScene(state.saved).file; keep(); tip(`${saveText(`${state.file.id}-scene.json`, state.saved)} is in your downloads`); }],
@@ -266,9 +304,9 @@ function listen(doc) { // the picture is a page of its own: a drag there moves t
 }
 const rowAt = (y) => { const all = [...$('script').children]; let k = all.findIndex((r) => y < r.getBoundingClientRect().bottom + 4); return k < 0 ? all.length - 1 : k; }, target = (k) => { [...$('script').children].forEach((r, i) => r.classList.toggle('to', i === k)); };
 if (STUDIO) {
-  $('page').classList.add('studio'); $('marks').hidden = false; const K = { line: null, cast: (c, id) => face(c, id), ship: (c, id) => shipPic(c, id), boss: (c, id) => { c.width = c.height = 184; drawMonster(c.getContext('2d'), id, 92, 92, 34, 1.2); } }; K.line = (c, side) => face(c, state.scene[side]);
+  $('page').classList.add('studio'); $('marks').hidden = false; const K = { line: null, tale: (c, x) => face(c, x),  cast: (c, id) => face(c, id), ship: (c, id) => shipPic(c, id), boss: (c, id) => { c.width = c.height = 184; drawMonster(c.getContext('2d'), id, 92, 92, 34, 1.2); } }; K.line = (c, side) => face(c, state.scene[side]);
   const aim = (id, x, y) => { aim.to = null; const at = document.elementFromPoint(x, y), over = !!at?.closest('#play'), script = !!at?.closest('#script'); target(-1); if (id.startsWith('line')) { if (script && state.scene.lines.length) { aim.to = rowAt(y); target(aim.to); } return over || script; } if (!over) return false; if (id.startsWith('cast')) { const r = $('play').getBoundingClientRect(); aim.to = x < (r.left + r.right) / 2 ? 'left' : 'right'; } return true; };
-  studio = window.studioTool = plug({ state, undos, snap, remember, keep, fresh, head, sceneFile, readScene, takeBack, BOSSES, SETS, CAST, player, playFrom, stopPlay, addLine, putShip, aim, text,
+  studio = window.studioTool = plug({ state, undos, snap, remember, keep, fresh, head, sceneFile, readScene, takeBack, tale, BOSSES, SETS, CAST, player, playFrom, stopPlay, addLine, putShip, aim, text,
     picture(c, id) { const [what, x] = id.split(' '); K[what](c, x); }, set(n, how) { set(n, how === 'mode' ? 'all' : how); }, undo: () => $('undo').onclick(), restart: () => FILES.fresh[2](),
     back(s) { const x = JSON.parse(s), stay = JSON.stringify({ ...x.scene, lines: 0 }) === JSON.stringify({ ...state.scene, lines: 0 }); state.file = x.file; state.before = x.before; set(x.scene, stay ? 'lines' : 'all'); },
     show(i) { $('script').children[i]?.scrollIntoView({ block: 'nearest' }); }, mark() { $('page').dataset.way = studio.way; target(-1); marks(); }, say(i) { if (!state.ready) return; player().voice?.unlock(); player().jump(i); } });
@@ -284,7 +322,7 @@ if (STUDIO) {
 state.text = text; state.take = take; state.undos = undos;
 { let had = null; if (!q.has('seed') && !q.has('mode')) try { had = readScene(localStorage.getItem(KEEP) ?? '', { bosses: BOSSES }); } catch { /* none */ }
   if (had?.scene) { state.scene = had.scene; state.file = had.file; } else { const f = fresh(q.get('mode') ?? 'flyby', q.has('seed') ? +q.get('seed') : 3); state.scene = f.scene; state.file = sceneFile(f.scene, { title: 'New scene', seed: f.seed }); } }
-state.found = checkScene(state.scene); dressKeys(document); showAll(); setTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'script'); document.fonts?.ready.then(() => { for (const a of $('script').querySelectorAll('textarea')) grow(a); });
+state.found = look(state.scene); dressKeys(document); showAll(); setTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'script'); document.fonts?.ready.then(() => { for (const a of $('script').querySelectorAll('textarea')) grow(a); });
 $('view').onload = () => { const P = player(); if (!P?.play) return; P.onTap = (what, e) => { if (studio) return tapped(what, e); if (state.tab === 'place' && what === 'space' && inHand()) { const p = inPlay(e), at = P.placeAt(p.x, p.y); pointTo({ x: at.x, y: at.y }); } else if (what === 'left' || what === 'right') { state.side = what; setTab('people'); } else if (what === 'space') setTab(state.scene.mode === 'flyby' ? 'ships' : 'kind'); }; if (studio) listen($('view').contentDocument); P.onLine = (i) => { if (i < 0) { state.playing = false; showBar(); studio?.tell(); } markNow(i); }; stageIt(); };
 $('view').src = `scene.html?edit=1${['px', 'voice', 'full', 'look'].filter((k) => q.has(k)).map((k) => `&${k}=${q.get(k)}`).join('')}`;
 (state.asApp = () => toolApp())(); // an Android app of its own (docs/game-apps.md)
