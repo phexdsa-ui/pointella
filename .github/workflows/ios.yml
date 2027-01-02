@@ -136,7 +136,8 @@ jobs:
           done
           if [ "$GITHUB_REF" != refs/heads/main ]; then
             TAG="preview-$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-')"
-            [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .target_commitish 2>/dev/null)" = "$GITHUB_SHA" ] && FROM="-from $TAG"
+            OF=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .target_commitish 2>/dev/null) || OF=""
+            case "$([ -z "$OF" ] || gh api "repos/$GITHUB_REPOSITORY/compare/$OF...$GITHUB_SHA" --jq .status)" in ahead|identical) FROM="-from $TAG";; esac   # of this commit or one before it: not each push builds the Android apps
           fi
           echo "packs from: ${FROM:-the releases}"
           xcrun simctl install "$SIM" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/Pointella.app"
