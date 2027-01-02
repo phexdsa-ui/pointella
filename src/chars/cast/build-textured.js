@@ -15,6 +15,7 @@
 //     look   another look of the character (rigged.js looks): its coat and hair are .worn (src/chars/worn.js), and update({ dt, gone, leg, move }) swings them
 //     gentle ms: it is put together in pieces of about so many ms a frame, so the picture that is up keeps moving (slice.js); pieces: { longest, all } is filled in
 //     bust   true: only head and shoulders are looked at, so what hangs from the waist down (`below` in rigged.js) stays away
+//     phone  true: cloth and hair in their phone versions, where its look has them (rigged.js `phone`)
 //     own    { R, files: { texture, rigged }, face: { nose: [x, y] } }: somebody who is not in rigged.js (a film's extras, src/story/concert/musicians.js)
 //     plain  true: its picture stays readable, not packed (bake-paint.mjs reads its pixels)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
@@ -93,8 +94,8 @@ export function highlightMaterial({ skin = false } = {}) {
   });
 }
 
-export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, look = null, gentle = 0, pieces = null, bars = null, bust = false, own = null } = {}) {
-  const R = own?.R ?? lookOf(who, look), f = own?.files ?? filesOf(who, undefined, look); if (bust && f.worn && R.below) f.worn = f.worn.filter((x) => !R.below.some((b) => x.endsWith(`/${b}`)));
+export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, look = null, gentle = 0, pieces = null, bars = null, bust = false, phone = false, own = null } = {}) {
+  const R = own?.R ?? lookOf(who, look), f = own?.files ?? filesOf(who, undefined, look); if (phone && f.phone) f.worn = f.phone; if (bust && f.worn && R.below) f.worn = f.worn.filter((x) => !R.below.some((b) => x.endsWith(`/${b}`)));
   const work = gentle ? createSlices(gentle, pieces) : async (w) => inOne(w);
   await step(0.05, `Downloading ${R.title}…`);
   let got = 0; const files = [loadGlb(small && f.small ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, own ? own.face : steadyFetch(f.face).then((r) => r.json())];
