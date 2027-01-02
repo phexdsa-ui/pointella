@@ -2778,7 +2778,7 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "Quarterfinals": "Quarts de finale",
 "Round of {n}": "Tour à {n}",
 "Starts in {time}": "Début dans {time}",
-"Next one: {time}": "La prochaine : {time}",
+"Next one: {time}, at another hour each week": "La prochaine : {time}, à une autre heure chaque semaine",
 "In the hall: {names}": "Dans la salle : {names}",
 "The hall is open: go in": "La salle est ouverte : entre",
 "You are still in it": "Tu es encore en course",

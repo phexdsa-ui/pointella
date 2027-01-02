@@ -26,7 +26,7 @@ export function createArenaHost({ net, g, me = () => ({}) }) {
   function cupRow() {
     const c = list.cup; if (!board || !c) return; const now = Date.now() + off, left = c.rounds.length ? c.rounds.at(-1).length * 2 : 0, mine = c.you === 'in' || c.you === 'hall';
     const put = (el, s) => { if (el.textContent !== s) el.textContent = s; };
-    put(board.when, c.run ? round(left) : c.open ? txt('Starts in {time}', { time: clock((c.at - now) / 1000) }) : txt('Next one: {time}', { time: startsAt(c.at, now) }));
+    put(board.when, c.run ? round(left) : c.open ? txt('Starts in {time}', { time: clock((c.at - now) / 1000) }) : txt('Next one: {time}, at another hour each week', { time: startsAt(c.at, now) }));
     put(board.state, c.open ? (c.hall.length ? txt('In the hall: {names}', { names: c.hall.join(', ') }) : txt('The hall is open: go in')) : c.run && mine ? txt('You are still in it') : c.won ? txt('Last winner: {name}', { name: ofCup(c.won) }) : txt('Whoever loses is out. The winner\'s name stays here for a week.'));
     put(board.got, c.place && !c.open ? (c.place === 1 ? txt('You won it: {coins} Dot Coins', { coins: c.coins }) : txt('Place {place}: {coins} Dot Coins', { place: c.place, coins: c.coins })) : ''); board.got.hidden = !board.got.textContent;
     board.enter.hidden = !(c.open || (c.run && mine)); board.more.hidden = !c.rounds.length; board.tree.hidden = folded || !c.rounds.length;

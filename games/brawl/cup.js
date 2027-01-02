@@ -16,12 +16,13 @@
 import { WIDE } from './roster.js';
 
 const MIN = 60000, DAY = 86400000, WEEK = 7 * DAY;
-// (choices) Sunday 18:00 UTC; the hall opens half an hour before; seats in the draw; the pause between two rounds in seconds; coins for the place
-export const CUP = Object.freeze({ day: 6, hour: 18, open: 30 * MIN, late: 10 * MIN, least: 4, most: 32, pause: 20, coins: Object.freeze({ 1: 150, 2: 80, 3: 40, 0: 15 }) });
+// Phex on a fixed hour: "we should rotate that time weekly". So the hours (UTC) take turns, week by week: an evening in East Asia, in Europe, in America
+// (choices) Sunday and these three hours; the hall opens half an hour before; seats in the draw; the pause between two rounds in seconds; coins for the place
+export const CUP = Object.freeze({ day: 6, hours: Object.freeze([10, 18, 22]), open: 30 * MIN, late: 10 * MIN, least: 4, most: 32, pause: 20, coins: Object.freeze({ 1: 150, 2: 80, 3: 40, 0: 15 }) });
 const weekOf = (ms) => Math.floor((ms / DAY + 3) / 7);   // from Monday, UTC, as the week's wins have it
-export const cupOf = (week) => week * WEEK - 3 * DAY + CUP.day * DAY + CUP.hour * 60 * MIN;
-export const cupOn = (ms) => { const at = cupOf(weekOf(ms)); return at + 60 * MIN > ms ? at : at + WEEK; };   // the one that is on counts for an hour
-export const nextCup = (ms) => { const at = cupOf(weekOf(ms)); return at > ms ? at : at + WEEK; };
+export const cupOf = (week) => week * WEEK - 3 * DAY + CUP.day * DAY + CUP.hours[week % CUP.hours.length] * 60 * MIN;
+export const cupOn = (ms) => { const w = weekOf(ms), at = cupOf(w); return at + 60 * MIN > ms ? at : cupOf(w + 1); };   // the one that is on counts for an hour
+export const nextCup = (ms) => { const w = weekOf(ms), at = cupOf(w); return at > ms ? at : cupOf(w + 1); };
 // how many are left in a round of so many fights: 2 is the final. The place of who goes out there: 2, 3 (both of the semifinals), 5, 9, 17
 export const placeIn = (left) => left / 2 + 1;
 const coinsFor = (place) => CUP.coins[place] ?? CUP.coins[0];

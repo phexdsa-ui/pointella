@@ -235,7 +235,8 @@ Not there yet: a rematch key, calling a friend to a fight.
 
 A tournament at the Arena every Sunday (Phex: "tournament"), the Brawl cup of Sunday's festival. Everything here is a choice made while building, for Phex to confirm.
 
-- **When**: Sunday 18:00 UTC (19:00 in Vienna, 20:00 in summer), one a week. It stands among everybody's events; who says yes there gets a mail half an hour before, and nobody gets a dot for not answering.
+- **When**: one a week, on Sunday. Phex: "we should rotate that time weekly". Three hours take turns (`CUP.hours`): 10:00, 18:00 and 22:00 UTC (11:00, 19:00 and 23:00 in
+  Vienna, an hour later in summer), so East Asia, Europe and America each get an afternoon or evening. The board shows the next one in your own time. It stands among everybody's events; who says yes there gets a mail half an hour before, and nobody gets a dot for not answering.
 - **Going in**: the hall opens half an hour before. The key on the Arena's board opens Brawl: pick a fighter and the computer fights you until the draw. There is no
   signing up days ahead, so only who is there is drawn. Leaving takes you out again; a lost line puts you back in when it returns.
 - **The draw**: by chance, at most 32. The computer (Hard and Normal in turns, each a fighter of the roster) fills up to 4, 8, 16 or 32, so nobody is through without a

@@ -54,7 +54,7 @@ try {
   L.g.jump(L.ME, gx.gal.aeries[team]); await at(gx.gal.aeries[team]); L.g.jump(L.ME, hub); check('at the Arena', await at(hub));
   await until(() => vis(disc) && disc.dataset.icon === 'punch', 3000); await tap(disc); await wait(300);
   const row = (id) => q(`#fairBoard .wg-row[data-game="${id}"]`), says = (id) => row(id)?.textContent ?? '', enter = () => row('cup').querySelector('.fr-play'), more = () => row('cup').querySelector('.ar-more');
-  check('the next one on the board, not open yet', await until(() => /Next one: .*\d\d:\d\d/.test(says('cup')), 4000) && /Whoever loses is out/.test(says('cup')) && !vis(enter()) && !vis(more()), says('cup'));
+  check('the next one on the board, not open yet', await until(() => /Next one: .*\d\d:\d\d, at another hour each week/.test(says('cup')), 4000) && /Whoever loses is out/.test(says('cup')) && !vis(enter()) && !vis(more()), says('cup'));
   const neat = (name) => { const keys = qa('#fairBoard .pt-key').filter(vis).map((b) => b.getBoundingClientRect()), pane = q('#fairBoard .wg-pane'); check(`${name}: keys big enough, none over another, nothing wider than the board`, keys.length > 5 && pane.scrollWidth <= pane.clientWidth + 1 && keys.every((a, i) => a.height >= 36 && a.right <= w.innerWidth && keys.every((b, k) => k <= i || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)), keys.length); };
 
   section('the hall');

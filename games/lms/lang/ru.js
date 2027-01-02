@@ -2778,7 +2778,7 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Quarterfinals": "Четвертьфиналы",
 "Round of {n}": "Раунд {n} бойцов",
 "Starts in {time}": "Начало через {time}",
-"Next one: {time}": "Следующий: {time}",
+"Next one: {time}, at another hour each week": "Следующий: {time}, каждую неделю в другое время",
 "In the hall: {names}": "В зале: {names}",
 "The hall is open: go in": "Зал открыт: заходи",
 "You are still in it": "Ты ещё в игре",

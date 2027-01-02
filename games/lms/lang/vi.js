@@ -2778,7 +2778,7 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Quarterfinals": "Tứ kết",
 "Round of {n}": "Vòng {n} người",
 "Starts in {time}": "Bắt đầu sau {time}",
-"Next one: {time}": "Lần tới: {time}",
+"Next one: {time}, at another hour each week": "Lần tới: {time}, mỗi tuần một giờ khác",
 "In the hall: {names}": "Trong sảnh: {names}",
 "The hall is open: go in": "Sảnh đã mở: vào đi",
 "You are still in it": "Bạn vẫn còn trong giải",

@@ -2778,7 +2778,7 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Quarterfinals": "준준결승",
 "Round of {n}": "{n}강",
 "Starts in {time}": "{time} 후 시작",
-"Next one: {time}": "다음 대회: {time}",
+"Next one: {time}, at another hour each week": "다음 대회: {time}, 매주 시간이 바뀝니다",
 "In the hall: {names}": "대기실: {names}",
 "The hall is open: go in": "대기실이 열렸습니다. 들어오세요",
 "You are still in it": "아직 대회에 남아 있습니다",

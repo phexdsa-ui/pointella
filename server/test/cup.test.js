@@ -9,7 +9,7 @@ import { openDisk } from '../lms/disk.js';
 import { createLobby } from '../lms/match.js';
 import { VERSION } from '../../games/lms/sync.js';
 
-const copy = (m) => JSON.parse(JSON.stringify(m)), SUNDAY = Date.UTC(2027, 0, 3, 18), MIN = 60000;
+const copy = (m) => JSON.parse(JSON.stringify(m)), SUNDAY = Date.UTC(2027, 0, 3, 18), MIN = 60000, NEXT = Date.UTC(2027, 0, 10, 22);
 function hall(names, { kept = null, away = [] } = {}) {
   const w = { now: SUNDAY - 20 * MIN, fights: [], paid: {}, kept: null, no: new Set() };
   w.make = (k) => createCup({ now: () => w.now, rand: () => 0.4, kept: k, keep: (x) => { w.kept = copy(x); }, here: (id) => !away.includes(id), pay: (id, n) => !w.no.has(id) && !!(w.paid[id] = (w.paid[id] ?? 0) + n), fight: (crew, cup, done) => w.fights.push({ crew, cup, done, left: cup.left }) });
@@ -17,9 +17,10 @@ function hall(names, { kept = null, away = [] } = {}) {
   w.start = () => { w.now = SUNDAY + 100; w.cup.step(); }; w.on = (s) => { w.now += s * 1000; w.cup.step(); };
   w.win = (pick) => { for (const f of w.fights.splice(0)) { const i = pick(f.crew); f.done(i, i === 0 ? [2, 1] : [0, 2]); } }; return w;
 }
-test('every Sunday at 18:00 UTC', () => {
-  assert.equal(new Date(SUNDAY).getUTCDay(), 0); assert.equal(nextCup(SUNDAY - 1), SUNDAY); assert.equal(nextCup(SUNDAY), SUNDAY + 7 * 86400000); assert.equal(nextCup(SUNDAY + 5 * 86400000), SUNDAY + 7 * 86400000);
-  assert.equal(cupOn(SUNDAY + 30 * MIN), SUNDAY); assert.equal(cupOn(SUNDAY + 61 * MIN), SUNDAY + 7 * 86400000); assert.equal(cupOf(Math.floor((SUNDAY / 86400000 + 3) / 7)), SUNDAY);
+test('every Sunday, at another hour each week', () => {
+  assert.equal(new Date(SUNDAY).getUTCDay(), 0); assert.equal(nextCup(SUNDAY - 1), SUNDAY); assert.equal(nextCup(SUNDAY), NEXT); assert.equal(nextCup(SUNDAY + 5 * 86400000), NEXT);
+  assert.equal(cupOn(SUNDAY + 30 * MIN), SUNDAY); assert.equal(cupOn(SUNDAY + 61 * MIN), NEXT); assert.equal(cupOf(Math.floor((SUNDAY / 86400000 + 3) / 7)), SUNDAY);
+  const at = []; for (let t = SUNDAY - 1, i = 0; i < 6; i++) { t = nextCup(t); at.push(new Date(t)); } assert.deepEqual(at.map((d) => d.getUTCHours()), [18, 22, 10, 18, 22, 10]); assert.ok(at.every((d) => d.getUTCDay() === 0)); assert.deepEqual(at.map((d) => d.getUTCDate()), [3, 10, 17, 24, 31, 7]);
 });
 test('the hall opens half an hour before; only known fighters; who leaves or is not there is not drawn', () => {
   const w = hall([]); w.now = SUNDAY - 31 * MIN; assert.equal(w.cup.enter('a', { name: 'A', who: 'captain' }), false); w.now = SUNDAY - 29 * MIN; assert.equal(w.cup.enter('a', { name: 'A', who: 'constructor' }), false);
@@ -39,7 +40,7 @@ test('rounds to the winner, a pause between them, places and coins once', () => 
   assert.ok(w.cup.enter('a', { name: 'A', who: 'doge' }), 'another fighter for the next round'); w.win(best); w.on(21); assert.equal(w.fights[0].left, 2); assert.equal(w.fights[0].crew.find((c) => c.id === 'a').who, 'doge'); w.win(best); w.on(6);
   const v = w.cup.view('a'); assert.equal(v.won.name, 'A'); assert.equal(v.run, false); assert.equal(v.you, 'out'); assert.equal(v.place, 1); assert.equal(v.rounds.length, 3); assert.equal(w.paid.a, CUP.coins[1]); assert.deepEqual(Object.keys(w.paid).sort(), ['a', 'b', 'c', 'd', 'e']);
   assert.equal(w.cup.places.filter((p) => p.place === 2).length <= 1, true); assert.ok(w.cup.places.every((p) => 'abcde'.includes(p.id)));
-  w.on(600); assert.equal(w.fights.length, 0, 'one a week'); assert.equal(w.paid.a, CUP.coins[1]); w.now += 7 * 86400000 - 40 * MIN; assert.ok(w.cup.view('a').open || w.cup.view('a').at > w.now); assert.equal(w.cup.view('b').won.name, 'A', 'the name stays up for the week');
+  w.on(600); assert.equal(w.fights.length, 0, 'one a week'); assert.equal(w.paid.a, CUP.coins[1]); w.now = NEXT - 29 * MIN; assert.ok(w.cup.view('a').open); assert.equal(w.cup.view('a').at, NEXT); assert.equal(w.cup.view('b').won.name, 'A', 'the name stays up for the week');
 });
 test('coins wait for who is not in the galaxy, over a restart too', () => {
   const w = hall(['a']); w.no.add('a'); w.start(); w.win((crew) => crew.findIndex((c) => c.id !== 'a')); w.on(6); assert.equal(w.paid.a, undefined); w.no.clear(); w.cup = w.make(w.kept); w.on(6); assert.equal(w.paid.a, CUP.coins[3]); w.on(6); assert.equal(w.paid.a, CUP.coins[3]);

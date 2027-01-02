@@ -2778,7 +2778,7 @@ window.POINTELLA_WORDS = { id: 'de', words: {
 "Quarterfinals": "Viertelfinale",
 "Round of {n}": "Runde der letzten {n}",
 "Starts in {time}": "Beginnt in {time}",
-"Next one: {time}": "Der nächste: {time}",
+"Next one: {time}, at another hour each week": "Der nächste: {time}, jede Woche zu einer anderen Zeit",
 "In the hall: {names}": "In der Halle: {names}",
 "The hall is open: go in": "Die Halle ist offen: geh hinein",
 "You are still in it": "Du bist noch dabei",
