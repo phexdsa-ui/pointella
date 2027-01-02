@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: Rift Breach to watch</title>
+<!--
+  Rift Breach to watch at the Stadium (docs/lms/fairs.md; server/lms/stand.js, games/lms/stand-host.js, watch-view.js), with touches in a real
+  galaxy (the server's own code on a made-up socket): the board, a match of two people seen 30 seconds late, the camera that follows the fights,
+  moving and zooming it yourself, the minimap, nothing over anything else on two sizes, the house's match and its end.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; margin-right: 420px; }
+  iframe.t { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, drag, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+for (const k of ['lms.token.standlive.test', 'lms.galaxy.standlive.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.standlive.test');
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+class FakeSocket {
+  constructor(url) { this.url = url; this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10)); this.onopen?.(); }, 10); }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+// two people in a Breach that runs for three minutes already
+for (const name of ['Ann', 'Bob']) { const c = lobby.connect(() => {}); c.message(JSON.stringify({ t: 'hello', v: VERSION, token: null })); c.message(JSON.stringify({ t: 'quick', name, size: 5, mode: 'rift' })); }
+const M = lobby.matches[0]; M.g.begin(); for (let i = 0; i < 1800; i++) lobby.step(0.1);
+let last = performance.now(), fr = null;
+const clock = setInterval(() => { const at = performance.now(); lobby.step((at - last) / 1000); last = at; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+try {
+  section('the board');
+  fr = document.createElement('iframe'); fr.className = 't'; fr.src = '../games/lms.html?test&galaxy&film=0&server=ws://standlive.test/lms'; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.galView, 20000);
+  const w = fr.contentWindow, d = fr.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), L = w.__lms, H = L.standHost, V = L.watchView;
+  w.WebSocket = FakeSocket; w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(w);
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000), `sys ${L.net?.sys}`);
+  const gx = lobby.galaxy, token = w.localStorage.getItem('lms.token.standlive.test'), team = gx.person(token).team, hub = gx.gal.fairs[3][0], at = (sys) => until(() => L.net.sys === sys && L.running, 15000), disc = $('cam-aerie');
+  if (L.galView.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  L.g.jump(L.ME, gx.gal.aeries[team]); await at(gx.gal.aeries[team]); L.g.jump(L.ME, hub); check('at the Stadium', await at(hub)); await until(() => vis(disc) && disc.dataset.icon === 'die', 3000); await tap(disc); await wait(300);
+  const row = (id) => q(`#fairBoard .wg-row[data-game="${id}"]`), says = (id) => row(id)?.textContent ?? '';
+  check('the match is on the board: who, the score, the time left', await until(() => /Ann/.test(says('breach')) && /Bob/.test(says('breach')) && /\d+ : \d+ · \d+ min left/.test(says('breach')), 5000), says('breach'));
+  check('it says how late you see it; the house match and the dice are there', /30 seconds late/.test(says('stand')) && vis(row('house')) && vis(row('dice')));
+  { const keys = [...d.querySelectorAll('#fairBoard .pt-key')].filter(vis).map((b) => b.getBoundingClientRect()); check('its keys are big enough, on the screen, none over another', keys.length > 5 && keys.every((a, i) => a.height >= 36 && a.left >= 0 && a.right <= w.innerWidth && keys.every((b, k) => k <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top))); }
+
+  section('looking on');
+  const moved = (f) => { const c = V.view.cam, was = { ...c }; return async () => { await f(); return Math.hypot(c.x - was.x, c.y - was.y) * c.z; }; };
+  await tap(row('breach').querySelector('.st-see')); check('a tap shows it, the board is away', await until(() => V.isOn && vis($('watch')), 8000) && !L.fairView.isOpen); const W = L.net.watched;
+  check('it is the past: what happens now is not in it', W.stand && M.n - W.rep.target > 300, `${M.n - W.rep.target} ticks`); const n0 = W.rep.n; check('it plays, the same as the server\'s', await until(() => W.rep.n > n0 + 20, 8000) && !W.rep.wrong, `${n0} ${W.rep.n}`);
+  check('the bar: anchors of both teams, the clock, 30 s late', /^\d+\d+:\d\d\d+$/.test(q('#watch .wv-score').textContent) && q('#watch .wv-late').textContent === '30 s late' && q('#watch .wv-score').textContent.startsWith(String(W.g.rift.count(0))), q('#watch .wv-score').textContent);
+  check('you are nobody in it', V.me === -1 && W.g.players.every((p) => p.id !== V.me) && !M.seats.has(token) && L.net.sys === hub);
+  check('the minimap is the band, and its own', L.miniGame === W.g && $('minimap').clientWidth > $('minimap').clientHeight * 2);
+  const over = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  const clear = (name) => { const bar = q('#watch .wv-bar').getBoundingClientRect(), bad = [...d.querySelectorAll('#avatar, #minimap, #hud button, #hud .pt-disc, #hud .pt-panel, #chatLine')].filter((e) => vis(e) && e.getBoundingClientRect().width > 0 && over(bar, e.getBoundingClientRect())).map((e) => e.id || e.className), inside = [...q('#watch .wv-bar').children].filter(vis).map((e) => e.getBoundingClientRect());
+    check(`${name}: the bar lies over nothing, all of it is in it and on the screen`, !bad.length && bar.left >= 0 && bar.right <= w.innerWidth && inside.every((r, i) => r.right <= bar.right && inside.every((s, k) => k <= i || !over(r, s))), bad.join()); };
+  clear('upright'); Object.assign(fr.style, { width: '780px', height: '360px' }); await wait(600); clear('on its side'); Object.assign(fr.style, { width: '', height: '' }); await wait(600);
+
+  section('the camera');
+  const fk = q('#watch .wv-follow'), map = q('#watch .wv-map'); check('it follows the fights by itself', V.follows && fk.classList.contains('on'));
+  V.look(8000, 900); await tap(fk); check('it goes to a fight, when there is one', await until(() => V.goal && Math.hypot(V.view.cam.x - V.goal.x, V.view.cam.y - V.goal.y) < 400 && (V.goal.id == null ? !W.g.battles.length : W.g.battles.some((b) => b.id === V.goal.id)), 20000), JSON.stringify([V.goal, V.view.cam, W.g.battles.length]));
+  const go = moved(() => drag(map, { x: 250, y: 500 }, { x: 150, y: 420 })); const far = await go(); check('a drag moves it and it is yours now', far > 60 && !V.follows && !fk.classList.contains('on'), far.toFixed(0)); { const x = V.view.cam.x; await wait(500); check('it stays there', V.view.cam.x === x); }
+  const z = V.view.cam.z, touch = (type, id, x, y) => map.dispatchEvent(new w.PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+  touch('pointerdown', 11, 150, 400); touch('pointerdown', 12, 250, 400); touch('pointermove', 12, 350, 400); touch('pointerup', 11, 150, 400); touch('pointerup', 12, 350, 400); check('two fingers apart: nearer', Math.abs(V.view.cam.z / z - 2) < 0.1, `${z} ${V.view.cam.z}`);
+  const own = { ...L.view.cam }, mr = $('minimap').getBoundingClientRect(); await tap($('minimap'), { at: { x: mr.left + mr.width / 2, y: mr.top + mr.height / 2 } }); check('a tap on the minimap looks there, and your own map stays where it was', Math.hypot(V.view.cam.x, V.view.cam.y) < 500 && L.view.cam.x === own.x, JSON.stringify(V.view.cam));
+  await tap(fk); check('the key with the swords: it follows again', V.follows); await tap(q('#watch .wv-close')); check('closed: back on the board, nothing more is sent', await until(() => !V.isOn && L.fairView.isOpen && M.stand.count === 0, 4000));
+
+  section('the house match');
+  await tap(row('house').querySelector('.st-see')); check('computer teams play, as it happens', await until(() => V.isOn && L.net.watched.match !== M.id, 8000) && !vis(q('#watch .wv-late')) && vis(q('#watch .wv-live'))); const h = lobby.matches.find((m) => m.house); check('the server has it, with nobody in it', h && h.stand.count === 1 && !h.seats.size);
+  await until(() => L.net.watched.rep.n > 20, 8000); for (const g of [h.g, L.net.watched.g]) { g.rift.st.anchors[0].own = 0; g.gameS = Math.ceil(h.g.T) + 2; } check('at the end it says who wins', await until(() => /Mint wins/.test(q('#watch .wv-score').textContent), 12000), q('#watch .wv-score').textContent);
+  for (let i = 0; i < 620; i++) lobby.step(0.1); check('the stand closes: back on the board', await until(() => !V.isOn && L.fairView.isOpen, 5000));
+  await tap(q('#fairBoard .fr-home')); await at(gx.gal.aeries[team]); check('away from the Stadium nothing more is sent', await until(() => !H.list.list.length && !H.list.house, 3000));
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); } finally { clearInterval(clock); fr?.remove(); restore(); t.done(); }
+</script>

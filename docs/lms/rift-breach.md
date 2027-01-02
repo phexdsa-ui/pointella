@@ -50,6 +50,8 @@ wormholes and counters, an HQ breach).
 
 ![Rift Breach models](../mocks/lms/rift-breach-models.jpg)
 
+**To watch**: the Stadium in Chill shows running matches, 30 seconds late ([fairs.md](fairs.md#rift-breach-to-watch)).
+
 ## What Phex asked for
 
 - **Phex** (2026-12-19): "i want another mode planned named "rift breach".

@@ -9,7 +9,7 @@ more". Phex picked "One attraction each" and said "go" to the plan's other sugge
 | **Arena** | Mint, Rose | [Brawl](../brawl.md) | Bärchen | The Glove, The Bell, The Trophy |
 | **Racing** | Rose, Amber | [Gate Racer](../gate-racer.md) | Nyx | The Rim (blue), Whale Road (turquoise), The Maw (red) |
 | **Market** | Amber, Lilac | [Relic dealer](../relic.md) | Ivan | The Lucky Coin, The Crate, Rubber Duck |
-| **Stadium** | Lilac, Mint | [the dice table](../dice-table.md) | Vesper | The Big Die, Disco Ball, The Doughnut |
+| **Stadium** | Lilac, Mint | [Rift Breach](rift-breach.md) to watch, [the dice table](../dice-table.md) | Vesper | The Big Die, Disco Ball, The Doughnut |
 
 Phex saw the names, hosts and looks in pictures on 2026-12-31: "fine". All of it is one list, `FAIRS` in
 `games/lms/fairs.js`.
@@ -84,11 +84,30 @@ Brawl against people ([brawl.md](../brawl.md#online) has the fight itself). Step
 - You can only fight and watch at the Arena; the ferry goes there. The phone hears who waits and fights only while it is in that fair.
 - Nobody in the rest of the galaxy is told that somebody waits.
 
+## Rift Breach to watch
+
+Phex: "maybe we can even host rift there to watch", and "go" to it as the plan's last step. The 30 seconds were in the plan; the rest are choices.
+
+- **The Stadium's board** (`games/lms/stand-host.js`): up to four running matches with who plays, anchors and minutes left, a key to watch each, then the
+  house match. A match stands on it from half a minute after its start to its end, while somebody plays in it or looks on. A room with a code never does: who plays by a code plays among friends.
+- **Everything is 30 seconds old** (`LATE_S` in `server/lms/stand.js`), the numbers on the board too (they change every 15 seconds), so nobody can tell a
+  player where the enemy is. The bar says so.
+- **The house match**: two computer teams of five, so there is always something to see. It begins when the first one looks on, is one for all who come, is
+  shown as it happens, and is gone a minute after the last one left. Nobody can play in it.
+- **The view** is the [Watch of the Built page](built.md) over your map: you stay at the Stadium. The bar has the anchors of both teams, the clock and, at the
+  end, the winner. The camera goes where most ships fight until you move it; the key with the swords lets it follow again. The minimap is the band; a
+  tap looks there. ✕, or the end of the match, leads back to the board. Two fingers zoom, here and in every watched system.
+- **Who looks on is nobody**: no seat, no team, no commands. At most 40 in one match (`LOOKERS`).
+
+How it works: every 15 seconds the server keeps what a match was (`KEY_S`) and its ticks since. A phone gets the newest of these that is old enough, then the
+ticks as they become old enough, and plays them as a player's phone does. Nothing of it is in the match's own state. Messages: `stand` in
+`server/lms/match.js` and `net.js`. With no server (Chill offline) only the dice table is there.
+
 ## Later
 
 In the plan's order: the market
-(needs Dot Coins, [roadmap.md](roadmap.md)), a tournament at the Arena, Rift Breach to watch ("maybe we can even host rift there to watch").
+(needs Dot Coins, [roadmap.md](roadmap.md)), a tournament at the Arena.
 
 Tests: `tests/test-lms-fairs.html` (touches, a real galaxy on a made-up socket), `server/test/fairs.test.js` (where they lie, the ferry, the
 takeover of an older galaxy), `tests/test-lms-race.html` and
-`server/test/race.test.js` (the race for real), `tests/test-lms-arena.html` and `server/test/brawl.test.js` (the Arena online).
+`server/test/race.test.js` (the race for real), `tests/test-lms-arena.html` and `server/test/brawl.test.js` (the Arena online), `tests/test-lms-stand.html` and `server/test/stand.test.js` (Rift Breach to watch).

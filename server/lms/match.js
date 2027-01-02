@@ -60,6 +60,7 @@ import { createCourse } from '../../games/race/course.js';
 import { createArena } from '../../games/brawl/net.js';
 import { FAIRS } from '../../games/lms/fairs.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
+import { createStand } from './stand.js';
 import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
 import { cleanTales, mergeTales, contactToday, dayOf } from '../../games/lms/tales.js';
@@ -102,7 +103,7 @@ const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b)
 // galaxy: { gx, sys, rec }: system sys of the galaxy, woken from its record rec (null: as its seed makes it)
 // idOf(token): the public id others get with a seat and a chat line (people.js); mutes(token, from): token does not want from's lines; heard(text): somebody said that (translate.js)
 // tester(token): that phone showed the tester code (docs/lms/testers.md): its badge goes with its seat's news and chat lines
-export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null, tester = () => false, leads = () => false, idOf = () => null, mutes = () => false, heard = () => {} }) {
+export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null, house = false, tester = () => false, leads = () => false, idOf = () => null, mutes = () => false, heard = () => {} }) {
   const chill = mode === 'chill' || !!galaxy;
   if (galaxy) mode = 'chill';
   const rift = mode === 'rift';
@@ -131,7 +132,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const all = (m) => { const text = JSON.stringify(m); for (const s of seats.values()) s.send?.(text); };
   function flush() {
     if (!log.length && sent === n) return;
-    all({ t: 'tick', n, c: log, ...(check && { h: check }) });
+    all({ t: 'tick', n, c: log, ...(check && { h: check }) }); m.stand?.tick({ n, c: log, h: check });
     if (watchers.size) { const text = JSON.stringify({ t: 'wtick', match: m.id, n, c: log, ...(check && { h: check }) }); for (const w of watchers) w(text); }
     log = []; check = null; sent = n;
   }
@@ -178,7 +179,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
     // Watch: the game as it is now, then its ticks as 'wtick'; a watched system stays awake (choice)
     watch(send) { flush(); watchers.add(send); send(JSON.stringify({ t: 'watch', match: m.id, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore }) })); },
     unwatch(send) { watchers.delete(send); },
-    get watched() { return watchers.size; },
+    get watched() { return watchers.size; }, house, seed,
     people: () => [...seats.values()].filter((s) => s.send).length,
     // A seat for this token: its own if it has one, else a bot's. False: none left.
     // No name: keep the one the seat has. team (the galaxy): on that team; carry: the bank brought along.
@@ -284,7 +285,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
         if (chill) { if (s.gone >= CHILL_DROP_S) m.leave(token); continue; }
         if (s.gone >= DROP_S) { g.P(s.pid).bot = true; seatNews(s.pid); }
       }
-      empty = m.people() || watchers.size ? 0 : empty + dt;
+      empty = m.people() || watchers.size || m.stand?.count ? 0 : empty + dt;
       if (g.over) after += dt;
       if (g.phase === 'setup' && left !== null) { left = Math.max(0, left - dt); if (!left) g.begin(); }
       if (g.phase === 'play' && !g.over) {
@@ -296,9 +297,10 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
           if (!g.over) bots?.step(TICK);
         }
       }
-      flush();
+      flush(); m.stand?.step(dt, flush);
     },
   };
+  m.stand = rift ? createStand({ match: m, ...(house && { late: 0 }) }) : null;   // the Stadium's (stand.js)
   return m;
 }
 
@@ -371,12 +373,23 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.seatsUsed()), 0);   // a finished one costs nothing; the chill world what it grew to
   const list = () => JSON.stringify({ t: 'lobby', chill: matches.find((m) => m.chill && m.sys === null)?.people() ?? 0, ...(gx && { galaxy: galaxyPeople(), teams: galaxyTeams() }), matches: matches.filter((m) => !m.code && !m.chill && m.open && m.people())
     .map((m) => ({ id: m.id, size: m.size, ...(m.mode === 'rift' && { mode: 'rift' }), people: m.people(), min: m.g.phase === 'setup' ? null : Math.floor(m.g.T / 60) })) });
-  function make(size, code = null, mode = null) {
+  function make(size, code = null, mode = null, house = false) {
     size = mode === 'rift' ? riftSizeOf(size) : mapFor(Number.isFinite(size) ? size : undefined).teamSize;
     if (used() + size * (mode === 'rift' ? 2 : 4) > maxSeats) return null;
-    const m = createMatch({ size, seed: seed(), code, mode, ...who, grow: () => used() + 1 <= maxSeats });
+    const m = createMatch({ size, seed: seed(), code, mode, house, ...who, grow: () => used() + 1 <= maxSeats });
     matches.push(m);
     return m;
+  }
+  // ---------- the Stadium (stand.js, docs/lms/fairs.md) ----------
+  const STAND_S = 2, HOUSE = RIFT.sizes[0], stadium = FAIRS.findIndex((f) => f.id === 'stadium');   // (choices) the board's news this often; the house's match is a small one
+  const lounge = new Map(); let standIn = 0;   // say -> what it heard last: who looks at the Stadium's board
+  const house = () => matches.find((m) => m.house && !m.g.over) ?? null;
+  // no rooms: who plays by a code plays among friends (choice)
+  const standing = () => matches.filter((m) => m.stand && !m.house && !m.code && !m.done && m.stand.about && !m.stand.about.over && (m.people() || m.stand.count));
+  const line = (m) => ({ id: m.id, size: m.size, seen: m.stand.count, ...m.stand.about, names: [0, 1].map((t) => [...m.seats.values()].filter((s) => s.send && m.g.P(s.pid).team === t).map((s) => m.g.P(s.pid).name).slice(0, 5)) });
+  function tellStand(only = null) {
+    const h = house(), text = JSON.stringify({ t: 'stand', list: standing().map(line), house: h?.stand.about ? { size: h.size, seen: h.stand.count, ...h.stand.about } : null });
+    for (const [say, had] of lounge) if ((!only || say === only) && had !== text) { lounge.set(say, text); say(JSON.parse(text)); }
   }
   // ---------- the galaxy ----------
   const systems = () => matches.filter((m) => m.sys !== null && !m.done);
@@ -542,7 +555,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
 
   // one still filling, else a running one, else a new one
   function quick(size, mode = null) {
-    const open = matches.filter((m) => !m.code && !m.chill && m.size === size && (m.mode === 'rift') === (mode === 'rift') && m.open);
+    const open = matches.filter((m) => !m.code && !m.chill && !m.house && m.size === size && (m.mode === 'rift') === (mode === 'rift') && m.open);
     return open.find((m) => m.g.phase === 'setup') ?? open[0] ?? make(size, null, mode);
   }
   const copyText = (m, bye) => JSON.stringify({ t: 'copy', match: m.id, data: seal(m.copy()), ...(bye && { bye }) });
@@ -588,6 +601,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       copyIn -= dt;
       if (seal && copyIn <= 0) { copyIn = COPY_S; for (const m of matches) if (!m.g.over && m.people()) m.send(copyText(m), COPY_PHONES); sendGalaxy(false); }
       for (const m of matches) if (m.sys !== null && !m.done) { openings(m); wars(m); }
+      if (lounge.size && (standIn -= dt) <= 0) { standIn = STAND_S; tellStand(); }
+      for (const m of matches) if (m.done) m.stand?.end();
       if (gx) for (const m of matches) if (!m.done && (m.sys !== null || m.mode === 'rift')) trophies(m);
       if (gx) tellWar(dt);
       for (const m of matches) if (m.done && m.sys !== null) gx.sleep(m);   // asleep: its record stays
@@ -666,7 +681,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         },
         make(m) { let code; do code = newCode(); while (byCode(code)); enter(make(m.size, code, m.mode === 'rift' ? 'rift' : null), cleanName(m.name)); },
         join(m) {
-          const to = typeof m.code === 'string' ? byCode(m.code.toUpperCase()) : matches.find((x) => x.id === m.id && !x.code && !x.chill && !x.g.over);
+          const to = typeof m.code === 'string' ? byCode(m.code.toUpperCase()) : matches.find((x) => x.id === m.id && !x.code && !x.chill && !x.house && !x.g.over);
           if (to) enter(to, cleanName(m.name)); else say({ t: 'no', name: 'join', why: m.code ? 'no room with that code' : 'that match is over' });
         },
       };
@@ -727,6 +742,18 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           watching = w; w.watch(send);
         },
         unwatch() { watching?.unwatch(send); watching = null; },
+        // the Stadium: look (the matches one can see), unlook, watch one of them, or the house's
+        stand(m) {
+          if (!gx || match.sys === null) return;
+          if (m.do === 'unlook') { lounge.delete(say); return; }
+          if (m.do !== 'look' && m.do !== 'watch') return;
+          if (gx.gal.systems[match.sys].fair !== stadium) { say({ t: 'no', name: 'stand', why: 'The matches are at the Stadium' }); return; }
+          if (m.do === 'look') { lounge.set(say, ''); tellStand(say); return; }
+          let to = m.id === 'house' ? house() : standing().find((x) => x.id === m.id);
+          if (m.id === 'house' && !to && (to = make(HOUSE, null, 'rift', true))) { to.g.begin(); to.step(0); }   // it plays while somebody looks on
+          watching?.unwatch(send); watching = null;
+          if (to?.stand.watch(send)) watching = to.stand; else if (to || m.id === 'house') say({ t: 'no', name: 'stand', why: 'The stand is full: try again in a minute' }); else say({ t: 'no', name: 'stand', why: 'That match is over' });
+        },
         // the race for everybody: look (who flies hears more often), join and leave its next start, at: where your ship is
         race(m) {
           if (!meet || match.sys === null) return;
@@ -784,7 +811,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const p = match.g.P(match.seats.get(token)?.pid), s = gx.gal.systems[match.sys];
           if (!p || s?.aerie !== p.team) { say({ t: 'no', name: 'event', why: 'The event board is in your Aerie' }); return; }
           const mode = m.mode === 'rift' ? 'rift' : null, name = p.name;
-          let to = typeof m.id === 'string' ? matches.find((x) => x.id === m.id && !x.code && !x.chill && x.open && !x.g.over) ?? null : null;
+          let to = typeof m.id === 'string' ? matches.find((x) => x.id === m.id && !x.code && !x.chill && !x.house && x.open && !x.g.over) ?? null : null;
           if (!to) to = mode ? quick(riftSizeOf(m.size), 'rift') : quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize);
           const mine = gx.wings.of(token); let team = null;
           if (mine != null && to) for (const t of gx.wings.members(mine)) { const st = to.seats.get(t); if (st && t !== token) { team = to.g.P(st.pid).team; break; } }
@@ -843,7 +870,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         key: () => match.key(token),
         team: (m) => match.team(token, m.team),
         name(m) { const n = cleanName(m.name); match.rename(token, n); if (n) people?.touch(token, n); },
-        leave() { watching?.unwatch(send); watching = null; match.leave(token); look(); },
+        leave() { lounge.delete(say); watching?.unwatch(send); watching = null; match.leave(token); look(); },
         // after the end: a room meets again under its code, a quick match is the next one
         again() {
           if (!match.g.over) return;
@@ -1030,7 +1057,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const can = match ? inside : outside;
           if (Object.hasOwn(can, m.t)) can[m.t](m);
         },
-        close() { if (brawling && socks.get(token) === say) arena.unlook(token); if (racing && socks.get(token) === say) { meet.unlook(token); meet.leave(token); } if (ends.get(token) === end) ends.delete(token); if (homers.get(token) === sendHome) homers.delete(token); if (socks.get(token) === say) socks.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
+        close() { lounge.delete(say); if (brawling && socks.get(token) === say) arena.unlook(token); if (racing && socks.get(token) === say) { meet.unlook(token); meet.leave(token); } if (ends.get(token) === end) ends.delete(token); if (homers.get(token) === sendHome) homers.delete(token); if (socks.get(token) === say) socks.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
       };
     },
   };
