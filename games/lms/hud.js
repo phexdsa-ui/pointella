@@ -171,9 +171,9 @@ export function createHud(doc = document) {
     const pts = $('pts'), tight = low() && !up, most = foot - pitch - 14 - clock;
     let under = clock + 12;
     if (!pts.hidden) {
-      const size = tight ? [24, 1] : [30, 5], tall = 4 * size[0] + 3 * size[1], two = tall > most;
-      cls(pts, { two }); css(pts, { '--pr': `${size[0]}px`, '--pg': `${size[1]}px` });
-      under = (box(pts)?.bottom ?? clock) + 8;
+      const size = tight ? [24, 1] : [30, 5], tall = 4 * size[0] + 3 * size[1], two = tall > most, side = two && 2 * size[0] + size[1] + 12 > most;   // not even two rows: one row beside the clock
+      cls(pts, { two: two && !side, side }); css(pts, { '--pr': `${size[0]}px`, '--pg': `${size[1]}px`, '--pl': `${Math.max(10, Math.ceil(insets(doc).left + 16 - $('avatar').getBoundingClientRect().left))}px` });   // clear of the Overview's tab at the edge
+      under = side ? clock + 12 : (box(pts)?.bottom ?? clock) + 8;
     }
     const room = Math.floor((foot - under - 50 - s) / pitch) + 1;
     const rows = !up && low() && n < 4 ? 1 : Math.max(1, Math.min(n || 1, low() ? 2 : 9, room));
@@ -181,7 +181,7 @@ export function createHud(doc = document) {
     // the Overview's tab: on the edge right over what you do, as tall as the gap to your frame lets it (overview.js);
     // on a very low screen it reaches up at the edge, beside the points
     const gap0 = under - 10, gap1 = (box(at)?.top ?? foot - rows * pitch) - 10, h = Math.max(30, Math.min(54, gap1 - gap0));
-    css($('ovTab'), { top: gap1 - h, height: h });
+    css($('ovTab'), { top: Math.max(clock + 2, gap1 - h), height: h });
     // your team's asks for help: under your frame, beside the column or over the rows
     const asks = $('asks'), beside = rows > 2; css(asks, { 'margin-top': 0, 'margin-left': beside ? s + 14 : 14, 'flex-direction': beside ? 'column' : 'row' });   // over the rows there is one line's room
     const t = under - asks.getBoundingClientRect().top, floor = beside ? laneTop - 8 : foot - rows * pitch;
