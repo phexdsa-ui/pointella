@@ -1,5 +1,6 @@
 // What a tap on the map means: where a teleport goes, the target under the finger, the ring with what you can do there, sending fleets.
 // A part of the game's page (ui.js): ui is what the page shares with its parts (ui.g the game, ui.ME you, ui.view the map, ...).
+import { levelAt } from './levels.js';
 import { guardName } from './guard.js';
 import { fairSpot } from './fair-art.js';
 import { guardUnder } from './guard-view.js';
@@ -172,7 +173,7 @@ export function createAim(ui) {
     if (!ui.mode && shielded) { ui.closeRing(); ui.openBrk(shielded); return; }
     // someone's commander under their name: a tap on the picture shows them large (docs/gear.md); not while fleets are being sent somewhere
     const seen = !ui.mode && ui.view.faces.find((f) => Math.hypot(f.x - sx, f.y - sy) < 20);
-    if (seen) { const cmd = ui.net?.cmds?.get(seen.pid), p = ui.g.P(seen.pid); if (cmd) { ui.closeRing(); ui.card.open({ name: p.name, cmd, color: teamColor(p.team), who: seen.pid === ui.ME ? null : ui.net.whos.get(seen.pid) }); return; } }
+    if (seen) { const cmd = ui.net?.cmds?.get(seen.pid), p = ui.g.P(seen.pid); if (cmd) { ui.closeRing(); ui.card.open({ name: p.name, cmd, color: teamColor(p.team), who: seen.pid === ui.ME ? null : ui.net.whos.get(seen.pid), did: p.pts ? { level: levelAt(p.xp), deeds: p.deeds, show: p.show } : null }); return; } }
     ui.closeBrk();
     if (ui.mode === 'help') {
       const mine = Math.hypot(w.x - ui.g.P(ui.ME).x, w.y - ui.g.P(ui.ME).y) < Math.max(140, 30 / ui.view.cam.z);

@@ -42,6 +42,7 @@ import { TAKES, buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
 import { STRUCT, kOf } from '../../games/lms/build.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
+import { passPoints } from '../../games/lms/points.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
 import { WAR } from '../../games/lms/war.js';
 import { createWings, createIds } from './wings.js';
@@ -150,9 +151,11 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       ids.rekey(was, token); wings.rekey(was, token);
       at = Date.now();
     },
-    moved(token, sys, carry) { const p = people.get(token); if (p) { p.sys = sys; p.carry = carry; at = Date.now(); } },
+    moved(token, sys, carry) { const p = people.get(token); if (p) { p.sys = sys; p.carry = carry; p.out = now(); at = Date.now(); } },
     seated(token) { const p = people.get(token); if (p) p.carry = null; },
-    out(token, pl, T = 0, g = null) { const p = people.get(token); if (p && !pl.away) { p.carry = carryOf(pl, T, g); at = Date.now(); } },
+    out(token, pl, T = 0, g = null) { const p = people.get(token); if (p && !pl.away) { p.carry = carryOf(pl, T, g); p.out = now(); at = Date.now(); } },
+    // what somebody brings along when they come back: their points went on coming while they were away (points.js)
+    carryIn(token) { const p = people.get(token); if (!p?.carry) return null; if (p.carry.pts && p.out) passPoints(p.carry.pts, Math.max(0, now() - p.out) / 1000); p.out = now(); return p.carry; },
     sleep(m) {
       for (const [token, s] of m.seats) gx.out(token, m.g.P(s.pid), m.g.T, m.g);
       records.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
@@ -210,7 +213,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       for (const m of matches) {
         if (m.sys == null || m.g.over) continue;
         rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
-        for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl, m.g.T, m.g); }
+        for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) { p.carry = carryOf(pl, m.g.T, m.g); p.out = now(); } }
       }
       return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war], wings: wings.copy(), looks: [...looks], commanders: [...commanders], ids: ids.copy() };
     },
@@ -227,7 +230,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
         if (!Array.isArray(e) || typeof e[0] !== 'string' || !/^[0-9a-f]{32}$/.test(e[0]) || people.has(e[0])) continue;
         const p = e[1] ?? {};
         if (!TEAMS.some((t) => t.id === p.team) || !gal.systems[p.sys]) continue;
-        people.set(e[0], { team: p.team, sys: p.sys, carry: cleanCarry(p.carry) });
+        people.set(e[0], { team: p.team, sys: p.sys, carry: cleanCarry(p.carry), ...(typeof p.out === 'number' && p.out > 0 && { out: Math.min(p.out, now()) }) });
       }
       if (Array.isArray(c.found)) c.found.forEach((list, team) => { if (found[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && gal.systems[e[0]] && !found[team].has(e[0])) found[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });
       if (Array.isArray(c.opened)) c.opened.forEach((list, team) => { if (opened[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && WALL_IDS.includes(e[0]) && !opened[team].has(e[0])) opened[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });

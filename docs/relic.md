@@ -36,7 +36,7 @@ A day is five different customers, Doge and four of eight others, and five diffe
 to Legend of the trade, and a place on the board (kept on the phone, `games/kit.js`). Simulated with the first eight things: a perfect day is about
 11,000, a good one 8,600, blind guessing 3,700.
 
-**Doge is the first customer of every day** (Phex: "can i have a humanoid doge face dog who is the first customer in
+**Doge is the first customer of every day**, except in [Last Man Standing's Market](lms/market.md) (Phex: "can i have a humanoid doge face dog who is the first customer in
 relic game?", "He is a gamer and big investor"): `FIRST` in `words.js`; the other four are drawn from the eight others.
 He speaks doge and doubts each thing in his own words (`doubts`, read by `doubtOf`; without them a customer says the
 thing's own `doubt`). Choices made while building: he falls for Secret (an insider tip) and sees through Professor (no big
@@ -124,9 +124,10 @@ Jade is not among the customers: he is in dots and has no textured face to read.
 
 ## Later, not asked for yet
 
-Prizes that count somewhere else (the market, a later step of the [fairs](lms/fairs.md)), customers who come back angry.
+Customers who come back angry.
 
-It is at the Market in Last Man Standing. `?in=lms` gives the page a close key that leads back there.
+It is at the Market in Last Man Standing. `?in=lms` gives the page a close key that leads back there; with `&net=1` Ivan
+sells the junk out of your treasures there, for Dot Coins ([lms/market.md](lms/market.md)).
 
 Tests: `tests/test-relic.html`; `tests/test-relic-workshop.html` for the workshop; `tests/test-relic-view.html` for the engine (lost graphics memory, a slow phone).
 

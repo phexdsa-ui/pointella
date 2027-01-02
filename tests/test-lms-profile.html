@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: points, badges and your profile</title>
+<!--
+  Dot Coins, mission, exploration and team points, badges and power (games/lms/points.js, docs/lms/profile.md): how they come back, what
+  counts, that they travel with you and no phone can give itself any. Then the page, with touches: the column under the clock, power in
+  your frame, the profile with its Wing banner and three tabs, badges for others to see, every size in two languages.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, keepStorage } from './test-touch.js';
+import { createGame, defaultPlayers } from '../games/lms/rules.js';
+import { BACK, BADGES, BADGE_IDS, COINS, freshPoints, passPoints, cleanPoints, cleanDeeds, cleanShow, deedsOf, badgeOf, powerOf } from '../games/lms/points.js';
+import { RARITY } from '../games/lms/treasure.js';
+import { carryOf, cleanCarry } from '../games/lms/travel.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { cleanArgs, COMMANDS } from '../games/lms/sync.js';
+import { TABS } from '../games/lms/profile.js';
+import { SHAPES } from '../ui/icons.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const chill = (more = {}) => { const g = createGame({ seed: 3, teamSize: 25, mode: 'chill', players: defaultPlayers(25).map((p) => ({ ...p, bot: false, away: true })), ...more }); g.seat(0, 'Ann'); return g; };
+let fr = null;
+async function open(query) {
+  fr?.remove(); fr = document.createElement('iframe'); fr.src = `../games/lms.html?test${query}`; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.g, 20000); const w = fr.contentWindow;
+  w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test')); safeCapture(w);
+  return { w, d: fr.contentDocument, L: w.__lms };
+}
+const shown = (el) => !!el && el.getClientRects().length > 0;
+try {
+  section('points come back');
+  const q = freshPoints(); check('24 to begin with, no coins', q.mp === 24 && q.ep === 24 && q.coins === 0 && q.tp === 0);
+  passPoints(q, 3599); check('59:59 later: none yet', q.mp === 24); passPoints(q, 1); check('an hour: one of each', q.mp === 25 && q.ep === 25 && q.mpIn === 3600);
+  passPoints(q, 3600 * 2.5); check('two and a half hours at once: two, half way to the next', q.mp === 27 && q.mpIn === 1800, `${q.mp} ${q.mpIn}`);
+  passPoints(q, 3600 * 500); check('never more than 48', q.mp === BACK.full && q.ep === 48 && q.mpIn === 3600); q.mp = 47; passPoints(q, 1800); check('one used: the clock starts anew', q.mp === 47 && q.mpIn === 1800);
+  q.ep = 60; passPoints(q, 7200); check('more by a gift stay', q.ep === 60);
+
+  section('in the game');
+  const g = chill(), p = g.P(0); for (let i = 0; i < 40; i++) g.step(0.05); check('the clock runs while you play', p.pts.mpIn < 3599 && p.pts.mpIn > 3597, p.pts.mpIn); check('an empty seat waits', g.P(1).pts.mpIn === 3600);
+  const f = p.fleets[0]; f.cargo = 40; f.cargoKind = 'ore'; g.eco.unload(p, f); check('ore brought home counts for the Miner', p.deeds.miner === 40); g.earn(0, 'found'); check('a system found for the Pathfinder', p.deeds.pathfinder === 1);
+  check('coins given and taken', g.grant(0, 'coins', 50).ok && g.grant(0, 'coins', -20).n === 30 && p.pts.coins === 30); check('never more taken than there are', !g.grant(0, 'coins', -31).ok && p.pts.coins === 30);
+  check('nothing for an empty seat or an unknown kind', !g.grant(1, 'coins', 5).ok && !g.grant(0, 'gold', 5).ok && !g.grant(0, 'coins', NaN).ok);
+  check('a phone can\'t give itself any', COMMANDS.includes('grant') && cleanArgs(g, 'grant', ['coins', 99]) === null);
+  check('…nor show what it likes', cleanArgs(g, 'showBadges', [['miner', 'nope']]) === null && cleanArgs(g, 'showBadges', [['miner', 'ace', 'hunter', 'giants']]) === null && !!cleanArgs(g, 'showBadges', [['miner']]));
+  p.deeds.miner = 1200; g.showBadges(0, ['miner', 'ace']); check('only badges you have are shown', p.show.join() === 'miner');
+  const h = chill(); h.load(JSON.parse(JSON.stringify(g.save()))); check('a save keeps it all', JSON.stringify(h.save()) === JSON.stringify(g.save()) && h.P(0).pts.coins === 30); h.P(0).pts.coins = 1; check('…as a copy of its own', p.pts.coins === 30);
+  const c = cleanCarry(JSON.parse(JSON.stringify(carryOf(p)))); g.unseat(0); g.seat(0, 'Ann', c); check('it goes with you to another system', p.pts.coins === 30 && p.deeds.miner === 1200 && p.show.join() === 'miner');
+  g.unseat(0); g.seat(0, 'Bob'); check('the next one on the seat begins anew', p.pts.coins === 0 && !p.deeds.miner && !p.show.length);
+  check('a bank from before all this', cleanCarry({ ore: 5 }).pts.mp === 24 && !cleanCarry({ ore: 5 }).show.length); const odd = cleanPoints({ coins: -5, mp: '9', ep: 3.7, mpIn: 1e9 }); check('nonsense is cleaned', odd.coins === 0 && odd.mp === 0 && odd.ep === 3 && odd.mpIn === 3600 && JSON.stringify(cleanDeeds({ miner: 4, x: 9, ace: -1 })) === '{"miner":4}');
+  const gal = buildGalaxy(1), j = chill({ galaxy: { gal, here: gal.homes[0], explore: true } }); j.P(0).found = { kraken: 1 }; j.P(0).treasures = 1;
+  check('a treasure opened: its coins, and it counts', j.spendTreasure(0, 'kraken', 60).ok && j.P(0).pts.coins === 60 && j.P(0).deeds.finder === 1); check('a jump counts, and is in what you bring', j.jump(0, gal.near[gal.homes[0]][0]).carry?.deeds.traveller === 1);
+  check('coins for every kind of find', Object.keys(RARITY).every((r) => Number.isInteger(COINS[r])));
+  const b = createGame({ seed: 3, teamSize: 4 }); check('a battle has none of it', !b.P(0).pts && !b.grant && !b.P(0).deeds);
+
+  section('badges and power');
+  const one = (e) => deedsOf(e).map((x) => x.join(':')).join(); check('a monster: everyone who fought it', one({ type: 'monsterDown', who: [1, 4] }) === '1:hunter:1,4:hunter:1'); check('a rally only with somebody along', one({ type: 'rallyStart', by: 2, players: 1 }) === '' && one({ type: 'rallyStart', by: 2, players: 3 }) === '2:leader:1');
+  check('each has an icon and steps that grow', BADGE_IDS.every((id) => SHAPES[BADGES[id].icon] && BADGES[id].steps.every((n, i, S) => !i || n > S[i - 1])));
+  const S = BADGES.miner.steps, m = badgeOf('miner', { miner: (S[0] + S[1]) / 2 }); check('level 1, half way to 2', m.level === 1 && m.k === 0.5 && m.next === S[1]); check('at the top there is no next', badgeOf('miner', { miner: S.at(-1) }).next === null && badgeOf('miner', {}).level === 0);
+  check('power adds up', powerOf({ ships: 200.7, level: 3, built: 2 }).total === 200 + 600 + 120); check('shown: no doubles, three at most', cleanShow(['miner', 'miner'], { miner: 5000 }).length === 1);
+
+  section('the page');
+  localStorage.removeItem('lms.points');
+  const { w, d, L } = await open('&chill&seed=4'), me = L.g.P(L.ME), P = L.profile, $ = (s) => d.querySelector(s), $$ = (s) => [...d.querySelectorAll(s)];
+  await until(() => L.g.mode === 'chill' && L.g.T > 0.3, 10000); if (L.galView?.isOpen) { $('#cam-galaxy').click(); await wait(200); }
+  Object.assign(me.pts, { coins: 1240, mp: 31, ep: 12, tp: 860 }); me.xp = 3100; me.deeds = { hunter: 80, ace: 60, miner: 61000, builder: 20 }; me.show = [];
+  await until(() => /31/.test($('#pts').textContent), 3000); check('the four of them under the clock', $$('#pts .pv').map((x) => x.textContent).join() === '1240,31/48,12/48,860', $('#pts').textContent);
+  { const r = $$('#pts .pv').map((x) => x.getBoundingClientRect()), c = $('#dayClock').getBoundingClientRect(); check('going down, one under the other', r.every((x, i) => (i ? x.top >= r[i - 1].bottom && Math.abs(x.left - r[0].left) < 1 : x.top >= c.bottom))); }
+  const ships = Math.floor(me.reserve + me.fleets.reduce((n, x) => n + L.g.worth(x), 0)), num = (s) => Number(s.replace(/\D/g, '')); check('your power in your frame', num($('#avPower').textContent) >= 1600 + ships - 50 && shown($('#avPower')), $('#avPower').textContent);
+  { const a = $('#cam-me').getBoundingClientRect(), q = $('#avPower').getBoundingClientRect(); check('…inside it', q.top > a.top && q.bottom < a.bottom); }
+  { const el = $('#avName'), was = me.name; me.name = 'Phex aka Demonstrator of Dots'; w.dispatchEvent(new w.Event('resize')); await wait(700); const r = el.getBoundingClientRect(), q = $('#avPower').getBoundingClientRect(); check('a long name ends above it', r.bottom - parseFloat(w.getComputedStyle(el).borderBottomWidth) <= q.top + 1 && w.getComputedStyle(el).paddingBottom === '0px', `${r.bottom} ${q.top}`);
+    fr.style.width = '752px'; fr.style.height = '302px'; await wait(900); const a = L.hudAudit(d); check('very low, long name: one row beside the clock, nothing overlaps', $('#pts').classList.contains('side') && !a.overlap.length && !a.small.length, `${$('#pts').className} ${a.overlap} ${a.small}`); me.name = was; fr.style.width = '412px'; fr.style.height = '800px'; await wait(900); }
+  await tap($('#pts')); check('a tap tells what they are for', P.isOpen && P.tab === 'points' && $$('#profile .pf-row').length === 4); check('…and when the next comes', /\+1 in 5\d:\d\d/.test($('#profile [data-k="mp"]').textContent) && !/\+1/.test($('#profile [data-k="coins"]').textContent), $('#profile [data-k="mp"]').textContent);
+  { const was = $('#profile [data-k="mp"]').textContent; await wait(2300); check('the count goes on', $('#profile [data-k="mp"]').textContent !== was); }
+  await tap($('#profile [data-tab="power"]')); { const n = $$('#profile .pf-row .n').map((x) => num(x.textContent)); check('power: its parts add up', n.length === 4 && n[0] + n[1] + n[2] === n[3] && n[1] === 1600, n.join()); }
+  await tap($('#profile .pf-close')); check('✕ closes it', !P.isOpen);
+  await tap($('#cam-me')); check('a card in your own window', /Level 8/.test($('#meProfile').textContent) && shown($('#meProfile'))); await tap($('#meProfile')); P.show('badges'); check('it opens the profile, the window is shut', P.isOpen && !L.ownWin.isOpen);
+  check('no Wing: no banner', !$('#profile .pf-wing')); check('every badge is there, the best one picked', $$('#profile .pf-bd').length === BADGE_IDS.length && P.picked === 'hunter' && /80 of 200/.test($('#profile .pf-det').textContent), $('#profile .pf-det').textContent);
+  await tap($('#profile .pf-det .pt-key')); check('Show: others see it', me.show.join() === 'hunter' && $$('#profile .pf-sh canvas').length === 1 && /Shown/.test($('#profile .pf-det').textContent)); await tap($('#profile .pf-bd[data-id="giants"]')); check('one you don\'t have can\'t be shown', !$('#profile .pf-det .pt-key') && /0 of 1/.test($('#profile .pf-det').textContent));
+  for (const id of ['miner', 'builder']) { await tap($(`#profile .pf-bd[data-id="${id}"]`)); await tap($('#profile .pf-det .pt-key')); } await tap($('#profile .pf-bd[data-id="ace"]')); check('three are enough', me.show.length === 3 && $('#profile .pf-det .pt-key').disabled);
+  await tap($('#profile .pf-bd[data-id="miner"]')); await tap($('#profile .pf-det .pt-key')); check('one taken away again', me.show.join() === 'hunter,builder');
+  const wing = { id: 1, name: 'Night Owls', tag: 'DOTS', team: 0, role: 'steward', crest: { a: 'sky', b: 'amber', shape: 'hex', seed: 77 }, level: 3, n: 12, members: [] };
+  L.wingView.take({ mine: wing, list: [] }); P.refresh(); { const b = $('#profile .pf-wing'), r = b?.getBoundingClientRect(); check('your Wing\'s banner: crest and name, large', !!b?.querySelector('.crest') && /Night Owls/.test(b.textContent) && /Steward/.test(b.textContent) && parseFloat(w.getComputedStyle(b.querySelector('b')).fontSize) >= 18 && r.width > 200); }
+  await tap($('#profile .pf-wing')); check('a tap on it: the Wing page', L.wingView.isOpen && !P.isOpen); L.wingView.close();
+  await until(() => JSON.parse(localStorage.getItem('lms.points') ?? '{}').show?.length === 2, 8000); check('without a server this phone keeps them', JSON.parse(localStorage.getItem('lms.points')).pts.coins === 1240);
+  me.fix = 0; await wait(700); check('while the ship is broken they are not there yet', $('#pts').hidden && $('#avPower').hidden); me.fix = null; await until(() => !$('#pts').hidden, 2000);
+
+  section('every size');
+  const over = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  async function sizes(L, d, w, lang) {
+    for (const [X, Y] of [[360, 640], [412, 915], [640, 360], [752, 302], [844, 390], [768, 1024], [1280, 720]]) {
+      fr.style.width = `${X}px`; fr.style.height = `${Y}px`; await until(() => w.innerWidth === X && w.innerHeight === Y, 3000); await wait(150); const bad = [];
+      for (const [id] of TABS) { L.profile.open(id); await wait(60); const R = (q) => [...d.querySelectorAll(`#profile ${q}`)].filter(shown).map((e) => e.getBoundingClientRect()), box = R('.pf-in')[0], you = R('.pf-me')[0], c = R('.pf-c')[0], ban = R('.pf-wing')[0], det = R('.pf-det')[0], bgs = R('.pf-bgs')[0];
+        if (box.left < 0 || box.top < 0 || box.right > X || box.bottom > Y) bad.push(`${id} off the screen`); if (over(you, c)) bad.push(`${id} you on the tab`); if (c.height < 120) bad.push(`${id} tab ${c.height | 0} high`); if (ban.bottom > you.bottom) bad.push(`${id} banner cut`);
+        if (det && (det.bottom > box.bottom || over(det, bgs) || bgs.height < 60)) bad.push(`${id} card ${bgs.height | 0}`);
+        const keys = [...R('.pt-tab'), ...R('.pf-close')]; keys.forEach((a, i) => { if (a.height < 36 || a.width < 36) bad.push(`${id} key ${i}`); keys.slice(i + 1).forEach((b) => { if (over(a, b)) bad.push(`${id} keys overlap`); }); });
+        for (const b of d.querySelectorAll('#profile .pf-bd, #profile .pt-tab, #profile .pf-row, #profile .pf-det, #profile .pf-wing, #profile .pf-cell')) if (shown(b) && b.scrollWidth > b.clientWidth + 1) bad.push(`${id} text cut: ${b.textContent}`); }
+      check(`${lang} ${X}×${Y}: on the screen, nothing on another, nothing cut`, !bad.length, bad.slice(0, 5).join('; ')); }
+    L.profile.close();
+  }
+  await sizes(L, d, w, 'English');
+  { const x = await open('&chill&seed=4&lang=ru'); await until(() => x.L.g.mode === 'chill' && x.L.g.T > 0.3, 10000); check('…and brings them back', x.L.g.P(x.L.ME).pts.coins === 1240 && x.L.g.P(x.L.ME).show.length === 2); x.L.wingView.take({ mine: wing, list: [] }); await sizes(x.L, x.d, x.w, 'Russian'); }
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); }
+fr?.remove(); restore(); t.done();
+</script>
