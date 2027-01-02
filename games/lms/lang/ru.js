@@ -2967,8 +2967,6 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Stopped": "Остановлено",
 "Waiting to join: {n}": "Хотят вступить: {n}",
 "See who wants to join": "Посмотреть, кто хочет вступить",
-"Your {a} at {b} falls apart in a few hours: repair it": "Развалится через несколько часов, почини: {a}, {b}",
-"Your {a} at {b} is below half its health: repair it": "Меньше половины прочности, почини: {a}, {b}",
 "Trading post": "Обменный пункт",
 "Ivan sells it": "Иван это продаст",
 "At least {n}": "Не меньше {n}",

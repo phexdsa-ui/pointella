@@ -2967,8 +2967,6 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Stopped": "중지됨",
 "Waiting to join: {n}": "가입 대기: {n}",
 "See who wants to join": "누가 가입하려는지 보기",
-"Your {a} at {b} falls apart in a few hours: repair it": "몇 시간 뒤 무너져요, 수리하세요: {a}, {b}",
-"Your {a} at {b} is below half its health: repair it": "내구도가 절반 아래예요, 수리하세요: {a}, {b}",
 "Trading post": "교역소",
 "Ivan sells it": "Ivan이 팔아 줘요",
 "At least {n}": "최소 {n}",

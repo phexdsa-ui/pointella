@@ -2967,8 +2967,6 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "Stopped": "Arrêtée",
 "Waiting to join: {n}": "Veulent rejoindre : {n}",
 "See who wants to join": "Voir qui veut rejoindre",
-"Your {a} at {b} falls apart in a few hours: repair it": "S'effondre dans quelques heures, répare : {a}, {b}",
-"Your {a} at {b} is below half its health: repair it": "Sous la moitié de son état, répare : {a}, {b}",
 "Trading post": "Comptoir d'échange",
 "Ivan sells it": "Ivan le vend",
 "At least {n}": "Au moins {n}",

@@ -2967,8 +2967,6 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Stopped": "Đã dừng",
 "Waiting to join: {n}": "Chờ gia nhập: {n}",
 "See who wants to join": "Xem ai muốn gia nhập",
-"Your {a} at {b} falls apart in a few hours: repair it": "Sẽ sụp đổ trong vài giờ, hãy sửa: {a}, {b}",
-"Your {a} at {b} is below half its health: repair it": "Dưới nửa độ bền, hãy sửa: {a}, {b}",
 "Trading post": "Trạm trao đổi",
 "Ivan sells it": "Ivan bán giúp",
 "At least {n}": "Ít nhất {n}",
