@@ -3325,5 +3325,9 @@ window.POINTELLA_WORDS = { id: 'pl', words: {
 "Lasts longer": "Trwa dłużej",
 "Full damage": "Pełne obrażenia",
 "Fleet damage": "Obrażenia floty",
-"Flagship level": "Poziom okrętu flagowego"
+"Flagship level": "Poziom okrętu flagowego",
+"Most at once": "Najwięcej naraz",
+"Active": "Aktywni",
+"{n} player online now": {"one": "{n} gracz teraz online", "few": "{n} gracze teraz online", "many": "{n} graczy teraz online", "other": "{n} gracza teraz online"},
+"Players a day": "Gracze dziennie"
 } };

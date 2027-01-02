@@ -232,6 +232,7 @@
   #tsNote { width: 100%; box-sizing: border-box; resize: vertical; margin: 8px 0; padding: 8px 12px; border-radius: 16px; border: 1px solid var(--rim);
     background: var(--night-800); color: var(--ink); font: 400 14px/1.3 var(--font-text); }
   .tsTwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #tsDays table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #tsDays th { font-weight: 400; opacity: .7; } #tsDays th, #tsDays td { text-align: right; padding: 3px 0 3px 8px; } #tsDays :is(th, td):first-child { text-align: left; padding-left: 0; }
   #tsSpeed, #tsDmg { display: flex; gap: 6px; flex-wrap: wrap; }
   #tsSpeed .pt-chip[disabled], #tsDmg .pt-chip[disabled], #tsFill[disabled], #tsAid[disabled], #tsMerc[disabled] { opacity: .5; }
   #tsOwn[hidden], #tsOther[hidden] { display: none; }
@@ -413,6 +414,7 @@
           <div class="tsTwo"><button class="pt-btn" id="tsMerc" title="A free Veteran merc crew for an hour, without the Merc dock">Hire a test merc</button></div>
           <p class="small" id="tsOwn">Speed, damage, bank and bot aid: in a game of your own. Online the server keeps the game.</p>
           <button class="pt-btn" id="tsOther"></button>
+          <div id="tsDays" hidden><b><i class="ti" data-ic="people"></i> Players a day</b><p class="small" id="tsNow" role="status"></p><table></table></div>
           <p class="small" id="tsInfo"></p>
           <button class="pt-chip" id="tsOff" title="This phone stops being a tester">Take my badge off</button>
         </div>

@@ -486,6 +486,8 @@ test('over a real WebSocket, with the page and /health beside it', async () => {
     assert.deepEqual(await (await get('/health')).json(), { version: VERSION, matches: 1, people: 1, awake: 0, disk: false });
     assert.equal((await get('/reports')).status, 403, 'the reports want the tester code');
     assert.deepEqual(await (await get('/reports?code=1234')).json(), [], 'with it: the list');
+    assert.equal((await get('/players')).status, 403, 'the player numbers too');
+    assert.equal((await (await get('/players?code=1234')).json()).now, 1);
     ws.close();
   } finally { await s.close(); }
 });

@@ -3325,5 +3325,9 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Lasts longer": "Kéo dài thêm",
 "Full damage": "Đủ sát thương",
 "Fleet damage": "Sát thương hạm đội",
-"Flagship level": "Cấp kỳ hạm"
+"Flagship level": "Cấp kỳ hạm",
+"Most at once": "Nhiều nhất cùng lúc",
+"Active": "Hoạt động",
+"{n} player online now": {"other": "{n} người chơi đang online"},
+"Players a day": "Người chơi mỗi ngày"
 } };

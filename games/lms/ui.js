@@ -1068,6 +1068,7 @@ function openNet() {
     onChains(m) { peopleView.chains(m); mailShow(); if (m.got && !peopleView.isOpen) hint(txt(':mail: Mail from {name}', { name: m.got.name }), 3000); },
     onChain: (m) => peopleView.chain(m),
     onErased() { conn = null; lobby = null; if (net) leaveMatch(); peopleView.close(); peopleView.mail({ list: [], unread: 0 }); peopleView.calendar({ list: [] }); peopleView.noGroups(); mailShow(); openNet(); showLobby(); hint(txt('Your data is deleted: you are new here'), 4000); },
+    onNumbers: (m) => testerTab.numbers(m),
     onReported(n) { if (peopleView.isOpen) peopleView.say(txt('Thank you: the report is sent')); },
     onCode: (code) => peopleView.code(code),
     // this phone has another person's key now: a fresh connection as them, with their name

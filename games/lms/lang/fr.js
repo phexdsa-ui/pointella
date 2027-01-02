@@ -3325,5 +3325,9 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "Lasts longer": "Dure plus longtemps",
 "Full damage": "Dégâts complets",
 "Fleet damage": "Dégâts de la flotte",
-"Flagship level": "Niveau du vaisseau amiral"
+"Flagship level": "Niveau du vaisseau amiral",
+"Most at once": "Maximum en même temps",
+"Active": "Actifs",
+"{n} player online now": {"one": "{n} joueur en ligne", "many": "{n} joueurs en ligne", "other": "{n} joueurs en ligne"},
+"Players a day": "Joueurs par jour"
 } };

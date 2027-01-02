@@ -3325,5 +3325,9 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Lasts longer": "Длится дольше",
 "Full damage": "Полный урон",
 "Fleet damage": "Урон флота",
-"Flagship level": "Уровень флагмана"
+"Flagship level": "Уровень флагмана",
+"Most at once": "Максимум сразу",
+"Active": "Активные",
+"{n} player online now": {"one": "{n} игрок сейчас в сети", "few": "{n} игрока сейчас в сети", "many": "{n} игроков сейчас в сети", "other": "{n} игрока сейчас в сети"},
+"Players a day": "Игроков в день"
 } };

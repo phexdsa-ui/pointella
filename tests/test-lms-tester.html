@@ -100,6 +100,7 @@ try {
     check('a tap opens the menu on the Tester tab, the game behind it', !$('start').hidden && L.menuOpen && tab().classList.contains('on') && shown(d.querySelector('section[data-tab="tester"]')));
     const chips = [...$('tsSpeed').children];
     check('speed chips ×1 ×2 ×4 ×8, ×1 on', chips.map((b) => b.textContent).join(' ') === '×1 ×2 ×4 ×8' && chips[0].classList.contains('on') && chips.every((b) => !b.disabled));
+    check('no player numbers without a server', $('tsDays').hidden);
     check('the info line says the version', $('tsInfo').textContent.length > 3, $('tsInfo').textContent);
     await tap(chips[3]);
     check('×8: the game\'s speed', L.speed === 8 && chips[3].classList.contains('on'));
@@ -174,6 +175,10 @@ try {
     check('Cid\'s chat line wears the badge', !!d.querySelector('#chat .lines.match .ti.tester') && /found one/.test(d.querySelector('#chat .lines.match').textContent));
     // the Tester tab online
     L.showTab('tester'); await wait(30);
+    await until(() => shown($('tsDays')), 2000);
+    const rows = [...$('tsDays').querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent));
+    check('online: the players of each day, asked for when the tab opens', rows.length === 2 && rows[0].join() === 'Day,Most at once,Active' && Number(rows[1][1]) === lobby.playersFor('1234').days[0].most && /\d/.test(rows[1][0]), JSON.stringify(rows));
+    check('…and how many are online now', /^\d+ players? online now$/.test($('tsNow').textContent), $('tsNow').textContent);
     check('online: speed, damage, bank and bot aid are off (the server keeps the game)', [...$('tsSpeed').children, ...$('tsDmg').children, $('tsAid')].every((b) => b.disabled) && $('tsFill').disabled && !$('tsOwn').hidden);
     $('tsNote').value = 'Online: the clock jumped';
     await tap($('tsSend'));

@@ -8,7 +8,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
-import { pages, startBot } from '../discord/bot.js';
+import { pages, playersText, startBot } from '../discord/bot.js';
 import { ALPHA } from '../../games/lms/news-tab.js';
 import { LAYOUT } from '../discord/layout.js';
 import { CHANNEL, allPosts, readPost } from '../discord/news.js';
@@ -531,3 +531,20 @@ test('the deploy: the script parses, the server is the game\'s, the service keep
     assert.equal(await new Promise((r) => run('wrong').on('exit', r)), 78, 'a wrong token: stays off');
   } finally { const gone = new Promise((r) => p.on('exit', r)); if (p.exitCode === null && p.kill()) await gone; d.stop(); rmSync(home, { recursive: true, force: true }); }
 });
+
+test('/players: how many play, for the owner only, and said plainly when the game does not answer', () => withBot({}, async ({ d, start, status }) => {
+  let game = async () => ({ now: 3, days: [{ day: '2027-01-02', most: 5, at: Date.UTC(2027, 0, 2, 18, 20), active: 12 }, { day: '2027-01-01', most: 0, at: null, active: 0 }] });
+  await start({ players: () => game() });
+  await ready(status);
+  assert.ok(d.commands.some((c) => c.name === 'players' && c.default_member_permissions === '0'));
+  d.tap({ name: 'players' }, '555');
+  assert.match((await until('no', () => d.answers.find((a) => a.data?.content))).data.content, /Only the owner/);
+  d.answers.length = 0; d.tap({ name: 'players' });
+  const said = await until('the numbers', () => d.answers.find((a) => a.content));
+  assert.equal(said.content.replace(/^(\w{3}),/gm, '$1'), '**Online now: 3**\nSat 2 Jan: **12** active, at most **5** at once (19:20)\nFri 1 Jan: **0** active, at most **0** at once');
+  assert.equal(d.answers.find((a) => a.type === 5).data.flags, 64, 'only the one who asked sees it');
+  game = async () => { throw Error('down'); };
+  d.answers.length = 0; d.tap({ name: 'players' });
+  assert.match((await until('the excuse', () => d.answers.find((a) => a.content))).content, /does not answer/);
+  assert.ok(playersText({ now: 1, days: Array.from({ length: 30 }, () => ({ day: '2027-01-02', most: 1, at: 1, active: 1 })) }).split('\n').length === 15, 'two weeks at most');
+}));

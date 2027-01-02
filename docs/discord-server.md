@@ -18,6 +18,8 @@ the OVH server beside the game ([lms-vps.md](lms-vps.md)), needs no library and 
 - **Gives roles** by a tap in `#pick-your-roles`: News, Looking for a team, Tester. Moderators are picked by Phex, by hand.
 - **Posts the news**: every file in `server/discord/posts/` ([News](#news)), after Phex saw it in
   `#news-preview` and tapped **Publish**. A post rings the News role once.
+- **Says how many play**: Phex types `/players`, and only Phex sees the answer: who is online now as a number, and for 14 days the
+  active players and the most at once. It asks the game's server on the same machine ([lms/testers.md](lms/testers.md#player-numbers)).
 - **Tells what it did** in `#bot-log`, which only moderators see.
 
 A new server (only Phex and the bot on it) is set up as soon as the bot joins. On a server with people nothing changes until Phex

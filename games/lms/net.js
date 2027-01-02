@@ -105,7 +105,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onTales = () => {}, onNotices = () => {}, onRace = () => {}, onArena = () => {}, onStand = () => {}, onOther = () => {}, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onMended = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onChains = () => {}, onChain = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, onTales = () => {}, onNotices = () => {}, onRace = () => {}, onArena = () => {}, onStand = () => {}, onNumbers = () => {}, onOther = () => {}, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onMended = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onChains = () => {}, onChain = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -240,6 +240,7 @@ export function createNet({ url, onTales = () => {}, onNotices = () => {}, onRac
     seat(m) { const p = net.g?.P(m.pid); if (!p) return; if (m.tag) net.tags.set(m.pid, m.tag); else net.tags.delete(m.pid); if (m.who) net.whos.set(m.pid, m.who); else net.whos.delete(m.pid); if (m.deco) net.decos.set(m.pid, m.deco); else net.decos.delete(m.pid); if (m.cmd) net.cmds.set(m.pid, m.cmd); else net.cmds.delete(m.pid); if (m.ships) net.ships.set(m.pid, m.ships); else net.ships.delete(m.pid); const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (m.tester) net.testers.add(m.pid); else net.testers.delete(m.pid); if (was.bot !== p.bot) onSeat(p, was); },
     tester(m) { onTester(!!m.ok); },
     reported(m) { onReported(m.n); },
+    numbers(m) { onNumbers(m); },
     chat: onChat,
     no(m) { if (m.name === 'treasure') onAnalysed({ why: m.why }); onSay(inLang(m.why)); },
     update() { net.close(); onLost(txt('The game has a new version: reload the page')); },
@@ -315,6 +316,7 @@ export function createNet({ url, onTales = () => {}, onNotices = () => {}, onRac
     join(name, which) { say({ t: 'join', name, ...which }); },
     rename(name) { say({ t: 'name', name }); },
     tester(code) { say({ t: 'tester', code: String(code ?? '') }); },
+    numbers() { const up = ws?.readyState === 1; say({ t: 'numbers' }); return up; },   // testers: how many play, day by day; onNumbers({ now, days })
     report(text) { const up = ws?.readyState === 1; say({ t: 'report', text }); return up; },
     chat(text, to = 'team') { const up = ws?.readyState === 1; say({ t: 'say', text, to }); return up; },
     team(team) { say({ t: 'team', team }); },

@@ -3325,5 +3325,9 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Lasts longer": "추가 지속",
 "Full damage": "온전한 피해",
 "Fleet damage": "함대 피해",
-"Flagship level": "기함 레벨"
+"Flagship level": "기함 레벨",
+"Most at once": "최대 동시 접속",
+"Active": "활동",
+"{n} player online now": {"other": "지금 {n}명 접속 중"},
+"Players a day": "일일 플레이어"
 } };
