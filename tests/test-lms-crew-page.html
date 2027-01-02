@@ -1,0 +1,121 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: crew and gear on the page</title>
+<!--
+  What a player does with the command crew and its gear (docs/lms/crew-gear.md), with touches: the profile's Crew and Gear tabs, the
+  skills you tap beside Fortify and on the build ring, the Overview's Crew tab, docking at a station, and Future's one line for each new
+  part. The rules behind it: test-lms-staff.html.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; width: 412px; height: 860px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, keepStorage } from './test-touch.js';
+import { NEED } from '../games/lms/levels.js';
+import { CREW, freshOne } from '../games/lms/staff.js';
+import { PLACE_IDS } from '../games/lms/fittings.js';
+import { PARTS, createPartNews } from '../games/lms/staff-hints.js';
+import { createGame, defaultPlayers } from '../games/lms/rules.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+let fr = null;
+async function open(query) {
+  fr?.remove(); fr = document.createElement('iframe'); fr.src = `../games/lms.html?test${query}`; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.g, 20000); const w = fr.contentWindow;
+  w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test')); safeCapture(w);
+  const L = w.__lms; await until(() => L.g.mode === 'chill' && L.g.T > 0.3, 10000); if (L.galView?.isOpen) { fr.contentDocument.querySelector('#cam-galaxy').click(); await wait(200); }
+  return { w, d: fr.contentDocument, L };
+}
+const shown = (el) => !!el && el.getClientRects().length > 0;
+// a ship of level 12 with eight of the crew, Nova in charge, Ivan and Marek seated
+function crewed(L) {
+  const q = L.g.P(L.ME), S = q.staff, lv = { warrior: 15, 'punk-man': 8, 'punk-woman': 10, mechanic: 12, captain: 7, raider: 4, 'green-man': 2, 'polar-bear': 1 };
+  q.xp = NEED[12] + 4000; for (const k in lv) { S.crew[k] ??= freshOne(); S.crew[k].xp = NEED[lv[k]] + 300; }
+  Object.assign(S.rank, { ship: 3, dart: 4, lance: 3, ward: 2, warrior: 4, mechanic: 5, 'punk-man': 3, 'punk-woman': 3, captain: 2, raider: 2 }); Object.assign(S.ships, { dart: NEED[10], lance: NEED[7] + 500, ward: NEED[5] });
+  S.cmd = 'mechanic'; Object.assign(S.crew.mechanic.trees, { war: [0, 1], work: [0, 1, 0], travel: [1, 2] }); S.seats = [{ who: 'warrior', skill: 0 }, { who: 'captain', skill: 0 }, null, null]; L.g.staffXp(L.ME, 1, {});
+  return q;
+}
+try {
+  section('Future tells of each part once');
+  {
+    const g = createGame({ seed: 3, teamSize: 25, mode: 'chill', players: defaultPlayers(25).map((p) => ({ ...p, bot: false, away: true })) }); g.seat(0, 'Ann'); const p = g.P(0), kept = {}, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, said = [];
+    let h = createPartNews({ say: (s) => said.push(s), store }); h.tick(p, 1e5); check('nothing new: nothing said', !said.length, said.join());
+    p.xp = NEED[2]; p.staff.crew[p.staff.cmd].xp = NEED[2]; h.tick(p, 1.1e5, true); check('not while something else has the screen', !said.length); h.tick(p, 1.2e5); check('a first skill to pick: her line', said.length === 1 && /^Future: .*first skill/.test(said[0]), said.join());
+    h.tick(p, 1.25e5); h.tick(p, 1.5e5); check('told once', said.length === 1); h = createPartNews({ say: (s) => said.push(s), store }); h.tick(p, 1e5); check('…also after a new start', said.length === 1);
+    g.crew(0, { do: 'pick', who: p.staff.cmd, tree: 'travel', skill: 0 }); p.xp = NEED[3]; h.tick(p, 2e5); h.tick(p, 2.1e5); check('two at once: one, and the next after a while', said.length === 2, said.join()); h.tick(p, 2.3e5); check('…then the other', said.length === 3 && new Set(said).size === 3, said.join());
+    check('a line for every part', PARTS.length === 7 && new Set(PARTS.map((x) => x.id)).size === 7); const b = createGame({ seed: 3, teamSize: 4 }); h.tick(b.P(0), 9e5); check('a battle has none of it', said.length === 3);
+  }
+
+  section('the crew');
+  const { w, d, L } = await open('&chill&seed=4'), $ = (s) => d.querySelector(s), $$ = (s) => [...d.querySelectorAll(s)], g = L.g, me = g.P(L.ME), S = me.staff, V = L.profile, text = (s) => $(s)?.textContent ?? '';
+  g.pirateAt = 1e12; check('a new player has the three from the opening, one in charge', ['warrior', 'punk-man', 'punk-woman'].every((k) => S.crew[k]) && !S.crew.doge && !!S.crew[S.cmd]);
+  crewed(L); V.open('crew'); await wait(100); check('all eleven are there, the bridge above', $$('#profile .sf-pp').length === CREW.length && $$('#profile .sf-ch').length === 5 && /Nova/.test(text('#profile .sf-ch.cmd')), $$('#profile .sf-pp').length);
+  await tap($('#profile .sf-pp[data-who="mechanic"]')); await tap($('#profile [data-tree="war"]')); check('a tap: the trees, and what they have walked', $$('#profile .sf-nd').length === 9 && $$('#profile .sf-nd.got').length === 2);
+  await tap($('#profile [data-node="war-2-0"]')); check('a skill you can take has a key', /4 points/.test(text('#profile .sf-det')) && !!$('#profile .sf-go'), text('#profile .sf-det')); await tap($('#profile .sf-go')); check('Pick: it is yours', S.crew.mechanic.trees.war.join() === '0,1,0' && $$('#profile .sf-nd.got').length === 3);
+  await tap($('#profile [data-node="war-2-1"]')); check('its neighbour says why not', /another way/.test(text('#profile .sf-det')) && !$('#profile .sf-go')); await tap($('#profile .sf-un')); check('the last line: two to choose from, from level 15', $$('#profile .sf-un').length === 2 && /crew level 15/.test(text('#profile .sf-det')), text('#profile .sf-det'));
+  await tap($('#profile .sf-back')); await tap($('#sfSeat2')); check('a free seat asks who', /Who takes/.test(text('#profile .pf-c'))); await tap($('#profile .sf-pp[data-who="punk-man"]')); await tap($$('#profile .sf-sk')[0]); await tap($('#profile .sf-go')); check('Take a seat: at once, with no dock', S.seats[2]?.who === 'punk-man' && !me.docked && !S.wait.crew, JSON.stringify(S.seats));
+  await tap($('#profile .sf-pp[data-who="warrior"]')); await tap($('#profile .sf-lead')); check('a new commander is a plan first', /A new crew/.test(text('#profile .sf-det')) && S.cmd === 'mechanic' && /No station/.test(text('#profile .sf-det')), text('#profile .sf-det'));
+  await tap($('#profile .sf-undo')); check('Undo: as it was', !/A new crew/.test(text('#profile .pf-c')) && /Nova/.test(text('#profile .sf-ch.cmd')));
+  const doge = () => $('#profile .sf-pp[data-who="doge"]'); await tap(doge()); check('not ready yet: the mission', /Open 3/.test(text('#profile .sf-det')), text('#profile .sf-det')); await tap($('#profile .sf-go')); check('Begin: it counts from now', S.goal?.who === 'doge' && /0 of 3/.test(text('#profile .sf-det')), JSON.stringify(S.goal) + text('#profile .sf-det')); await tap($('#profile .sf-back'));
+
+  section('gear');
+  await tap($('#profile [data-tab="gear"]')); check('nine places', $$('#profile .sf-pl').length === PLACE_IDS.length); await tap($('#profile .sf-pl[data-place="dart"]')); check('three spots and three pieces', $$('#profile .sf-spot').length === 3 && $$('#profile .sf-pc').length === 3);
+  const set = S.crew.mechanic.set; await tap($('#profile .sf-pc[data-piece="dart-guns-1"]')); await tap($('#profile .sf-go')); check('Fit: an empty spot needs no dock', set.dart[0] === 'dart-guns-1' && !S.wait.places.dart, JSON.stringify(set.dart)); check('…and it works', /\+0.5% Damage/.test(text('#profile .pf-me')), text('#profile .pf-me'));
+  await tap($('#profile .sf-pc[data-piece="dart-guns-3"]')); check('the strongest has to be found', /find it/.test(text('#profile .sf-det')) && !$('#profile .sf-go'), text('#profile .sf-det')); await tap($('#profile .sf-pc[data-piece="dart-guns-2"]')); check('another one in its place: not without a station', /No station/.test(text('#profile .sf-det')));
+
+  section('docking');
+  const sid = 9001; g.structs.push({ id: sid, kind: 'station', team: me.team, owner: me.id, x: me.x + 420, y: me.y + 120, hp: 900, built: true, since: 0 }); V.refresh(); await wait(300); V.show('gear'); await wait(100);
+  check('a station of your team: Dock', !!$('#profile .sf-dock'), text('#profile .sf-det')); await tap($('#profile .sf-dock')); check('it takes a minute', me.docking?.sid === sid && /Docking: \d+ s/.test(text('#profile .sf-det')), text('#profile .sf-det')); me.docking.left = 0.05; await until(() => me.docked, 3000); V.refresh(); await wait(100);
+  await tap($('#profile .sf-go')); check('docked: the piece changes, and that place waits', set.dart[0] === 'dart-guns-2' && S.wait.places.dart > 7 * 3600, JSON.stringify(set.dart)); await tap($('#profile .sf-back'));
+  await tap($('#profile [data-tab="crew"]')); await tap($('#profile .sf-pp[data-who="warrior"]')); await tap($('#profile .sf-lead')); await tap($('#profile .sf-go')); check('a new commander, with gear of their own', S.cmd === 'warrior' && S.wait.crew > 23 * 3600 && S.seats[0] === null && !S.crew.warrior.set.dart.some(Boolean), `${S.cmd} ${S.wait.crew}`);
+  await tap($('#profile .pf-close')); L.builtToggle(true); L.builtView.show(sid); await wait(300); check('the station\'s own page has the key too', shown($('.bv-dock')) && $('.bv-dock').title === 'Undock', $('.bv-dock')?.title); await tap($('.bv-dock')); check('Undock', !me.docked); await tap($('.bv-dock')); check('Dock', me.docking?.sid === sid); await tap($('.bv-dock')); check('…and stopped again', !me.docking); L.builtToggle(false);
+
+  section('skills you tap');
+  const lead = (who, n) => { S.crew[who] ??= freshOne(); S.crew[who].xp = NEED[12]; S.rank[who] = 4; S.seats = [{ who, skill: n }, null, null, null]; g.staffXp(L.ME, 1, {}); L.skills?.updateSkills?.(); };
+  S.seats = [null, null, null, null]; g.staffXp(L.ME, 1, {}); await until(() => !$('#skills .uq'), 2000); check('nobody with one: no key', !$('#skills .uq')); lead('femme-fatale', 1); await until(() => $('#sk-u-charm'), 3000); check('Charm stands beside Fortify', shown($('#sk-u-charm')) && !$('#sk-u-charm').classList.contains('ready')); { const a = $('#sk-u-charm').getBoundingClientRect(), b = $('#sk-fortify').getBoundingClientRect(); check('…in the same row of keys', $('#sk-u-charm').parentElement === $('#sk-fortify').parentElement && (Math.abs(a.left - b.left) < 90 || Math.abs(a.top - b.top) < 90)); }
+  await tap($('#sk-u-charm')); check('no fight: it says so, nothing is used', /while you fight/.test(text('#hint')) && !S.wait.skills.charm, text('#hint'));
+  for (const m of g.monsters) m.alive = false; for (const p of g.players) if (p.id !== me.id) for (const f of p.fleets) { f.state = 'home'; }
+  g.war = { zone: 'inner', step() {}, down() {}, lost() {}, save: () => null, load() {} };   // people fight only in a battle zone
+  const foe = g.players.find((p) => p.team !== me.team && !p.away) ?? g.players.find((p) => p.team !== me.team), X = me.x + 1500, Y = me.y + 300;
+  const put = (p, i, x, y) => { const f = p.fleets[i]; f.flag = null; f.type = 'ward'; f.ships = f.start = g.capOf('ward'); f.x = x; f.y = y; f.state = 'hold'; f.path = null; return f; };
+  const mine = put(me, 0, X - 40, Y), E1 = put(foe, 0, X + 40, Y); await until(() => mine.battle && E1.battle === mine.battle, 6000); check('a fight', !!mine.battle && E1.battle === mine.battle, `${mine.state} ${E1.state} ${g.hostile(foe.id, me.id)}`);
+  await until(() => $('#sk-u-charm').classList.contains('ready'), 3000); check('now it glows', $('#sk-u-charm').classList.contains('ready')); await tap($('#sk-u-charm')); check('one enemy: it goes there at once', g.B(mine.battle)?.charm?.includes(me.id) && /holds its fire/.test(text('#hint')), text('#hint')); await until(() => /0x/.test(text('#sk-u-charm')), 2000); check('…once a fight', /0x/.test(text('#sk-u-charm')));
+  lead('punk-woman', 1); await until(() => $('#sk-u-plug'), 3000); check('another seat: another key', !$('#sk-u-charm') && shown($('#sk-u-plug'))); const E2 = put(foe, 1, X + 50, Y + 60); await until(() => E2.battle === mine.battle, 6000);
+  await tap($('#sk-u-plug')); check('two enemies: tap one', /tap an enemy/.test(d.body.textContent) && !S.wait.skills.plug); L.view.cam.x = E2.x; L.view.cam.y = E2.y; L.view.cam.z = 1; await wait(200);
+  await tap($('#sk-u-plug')); check('the key again: stopped, nothing used', !S.wait.skills.plug && !(E1.jamUntil > g.T)); await tap($('#sk-u-plug')); { const q = L.view.toScreen(E2.x, E2.y); L.tapMap(q.x, q.y); } check('the one you tapped has lost its effect', E2.jamUntil > g.T && !(E1.jamUntil > g.T) && S.wait.skills.plug > 400, `${E2.jamUntil} ${E1.jamUntil} ${g.T}`); await until(() => /8 m/.test(text('#sk-u-plug')), 2000); check('…and the key counts down, a quarter sooner for an Elite', /8 m/.test(text('#sk-u-plug')), text('#sk-u-plug'));
+
+  section('the Overview');
+  L.overview.open(); L.overview.show('crew'); await wait(300); const ov = () => $('#overview')?.textContent ?? $('.ov')?.textContent ?? d.body.textContent; check('your skills with their state', /Pull the plug/.test(ov()) && /Commander and seats/.test(ov())); L.overview.close();
+
+  section('two things at once');
+  lead('polar-bear', 0); await wait(300); check('not among the fight\'s keys', !$('#skills .uq')); Object.assign(me, { ore: 900, ice: 900, gas: 900 }); await tap($('#sk-build')); await wait(200); L.tapMap(200, 420); await until(() => $('#bring .two'), 2000); check('on the build ring: ×2', shown($('#bring .two')), $('#bring')?.textContent);
+  await tap($('#bring .two')); check('the next two need no logistics', S.arm === 2 && S.wait.skills.thirdarm > 2.9 * 3600); await until(() => /2x/.test(text('#bring .two')), 2000); check('…and it shows how many', /2x/.test(text('#bring .two')), text('#bring .two')); await tap($('#sk-build'));
+
+  section('every size');
+  const over = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  async function sizes({ L, d, w }, lang) {
+    crewed(L); const q = (s) => d.querySelector(`#profile ${s}`), back = () => q('.sf-back')?.click();
+    const V = L.profile, PAGES = { gear: () => V.open('gear'), place: () => { V.open('gear'); q('[data-place="dart"]').click(); }, crew: () => V.open('crew'), trees: () => { V.open('crew'); q('.sf-pp[data-who="mechanic"]').click(); }, seat: () => { V.open('crew'); q('.sf-pp[data-who="warrior"]').click(); }, lock: () => { V.open('crew'); q('.sf-pp[data-who="doge"]').click(); } };
+    for (const [X, Y] of [[360, 640], [412, 915], [640, 360], [752, 302], [844, 390], [768, 1024], [1280, 720]]) {
+      fr.style.width = `${X}px`; fr.style.height = `${Y}px`; await until(() => w.innerWidth === X && w.innerHeight === Y, 3000); await wait(150); const bad = [];
+      for (const id in PAGES) {
+        PAGES[id](); await wait(60); const box = q('.pf-in').getBoundingClientRect(); if (box.left < 0 || box.top < 0 || box.right > X || box.bottom > Y) bad.push(`${id} off the screen`);
+        const keys = [...d.querySelectorAll('#profile .pt-key, #profile .pt-tab, #profile .sf-pl, #profile .sf-pp, #profile .sf-pc, #profile .sf-nd, #profile .sf-un')].filter(shown).map((e) => [e, e.getBoundingClientRect()]);
+        for (const [e, r] of keys) { if (r.right > X + 1 || r.left < -1) bad.push(`${id} beside the screen: ${e.textContent}`); if (r.height < 34) bad.push(`${id} ${r.height | 0} high: ${e.textContent}`); }
+        keys.forEach(([a, r], i) => keys.slice(i + 1).forEach(([b, s]) => { if (a.parentElement === b.parentElement && over(r, s)) bad.push(`${id} on another: ${a.textContent} / ${b.textContent}`); }));
+        for (const e of d.querySelectorAll('#profile .pt-key, #profile .pt-tab, #profile .sf-pl b, #profile .sf-pp b, #profile .sf-un')) if (shown(e) && e.scrollWidth > e.clientWidth + 2) bad.push(`${id} cut: ${e.textContent}`);
+        back();
+      }
+      check(`${lang} ${X}×${Y}: on the screen, nothing on another, nothing cut`, !bad.length, [...new Set(bad)].slice(0, 6).join('; '));
+    }
+    V.close();
+  }
+  await sizes({ L, d, w }, 'English'); await sizes(await open('&chill&seed=4&lang=de'), 'German');
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); }
+fr?.remove(); restore(); t.done();
+</script>

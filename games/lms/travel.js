@@ -21,6 +21,7 @@
 // jump go to any system and costs nothing. The server says which in every start message.
 
 import { addDeed, cleanPoints, cleanDeeds, cleanShow } from './points.js';
+import { cleanStaff, factor, hasUnique, DO_SKILL } from './staff.js';
 import { wakeMarks } from './marks.js';
 import { XP_MAX } from './levels.js';
 import { FIX, STEP, broken } from './repair.js';
@@ -59,7 +60,7 @@ const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
 const onTheWay = (p, k, g) => { const s = g?.fix?.starter(p.id); return s && !s.built ? FIX.array[k] ?? 0 : 0; };
 // T: the clock of the system they leave (ships lost in a battle zone take the time they still need along, war.js)
 export const carryOf = (p, T = 0, g = null) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor((p[k] ?? 0) + onTheWay(p, k, g))])), ...(p.fix != null && { fix: p.fix }), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) }, xp: p.xp ?? 0,
-  ...(p.pts && { pts: { ...p.pts }, deeds: { ...p.deeds }, show: [...p.show] }),
+  ...(p.pts && { pts: { ...p.pts }, deeds: { ...p.deeds }, show: [...p.show] }), ...(p.staff && { staff: structuredClone(p.staff) }),
   ...(p.comeback?.length && { comeback: p.comeback.map(([n, at]) => [n, Math.max(0, at - T)]) }),
   ...(g?.merc?.crews[p.id]?.length && { mercs: g.merc.carry(p.id) }) });
 
@@ -76,7 +77,7 @@ export function cleanCarry(c) {
     name: typeof q.name === 'string' && q.name.trim() ? q.name.trim().slice(0, 24) : 'Merc', rank: q.rank, look: MERC_LOOKS.includes(q.look) ? q.look : 'clockwork',
     left: Math.min(n(q.left), 8 * 3600), paid: q.paid ? 1 : 0, rest: Math.min(n(q.rest), MERC.breakS) })) : [];
   const deeds = cleanDeeds(c.deeds);
-  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, xp: Math.min(n(c.xp), XP_MAX), pts: cleanPoints(c.pts), deeds, show: cleanShow(c.show, deeds), ...(c.fix != null && { fix: Math.min(n(c.fix), STEP.done) }), ...(comeback.length && { comeback }), ...(mercs.length && { mercs }) };
+  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, xp: Math.min(n(c.xp), XP_MAX), pts: cleanPoints(c.pts), deeds, show: cleanShow(c.show, deeds), staff: cleanStaff(c.staff), ...(c.fix != null && { fix: Math.min(n(c.fix), STEP.done) }), ...(comeback.length && { comeback }), ...(mercs.length && { mercs }) };
 }
 
 export function installJump(g, gal, here, explore = false) {
@@ -85,10 +86,10 @@ export function installJump(g, gal, here, explore = false) {
     const p = g.P(pid);
     if (g.mode !== 'chill' || !p || p.away) return { ok: false, why: txt('not here') };
     if (broken(p) && p.fix !== STEP.jump) return { ok: false, why: txt('repair your ship first') };
-    const lane = jumpCost(gal, here, to, explore), cost = lane !== null && p.fix === STEP.jump ? 0 : lane;   // the first jump costs nothing (repair.js)
+    const lane = jumpCost(gal, here, to, explore), cost = lane === null ? null : p.fix === STEP.jump ? 0 : Math.round(lane * factor(p, 'jump'));   // the first jump costs nothing (repair.js)
     if (cost === null) return { ok: false, why: to === here ? txt('you are there') : txt('no lane from here to there') };
     if ((p.energy ?? 0) < cost) return { ok: false, why: txt('the jump needs {cost} energy (you have {energy})', { cost, energy: Math.floor(p.energy ?? 0) }) };
-    p.energy -= cost; g.fix?.jumps(p); addDeed(p, 'traveller', 1);
+    p.energy -= cost; g.fix?.jumps(p); addDeed(p, 'traveller', 1); g.staffDeed?.(p.id, 'traveller', 1);
     const carry = carryOf(p, g.T, g);
     g.unseat(pid);
     g.events.push({ T: g.T, type: 'jump', pid, team: p.team, to, x: p.x, y: p.y });
@@ -101,8 +102,8 @@ export function installJump(g, gal, here, explore = false) {
     const p = g.P(pid);
     if (!p || p.away || !(p.found?.[kind] > 0)) return { ok: false, why: txt('No such treasure') };
     p.found[kind]--; p.treasures = Math.max(0, (p.treasures ?? 0) - 1);
-    addDeed(p, 'finder', 1); if (p.pts && coins > 0) p.pts.coins += Math.floor(coins);   // not by g.grant: that is a command of its own, and would count twice online
-    return { ok: true };
+    addDeed(p, 'finder', 1); if (p.pts && coins > 0) p.pts.coins += Math.floor(coins * (hasUnique(p, 'moon') ? DO_SKILL.moon : 1));   // not by g.grant: that is a command of its own, and would count twice online
+    g.staffDeed?.(pid, 'finder', 1); g.staffOpen?.(pid, coins); return { ok: true };
   };
   // the Wing bank (docs/lms/wings.md step 3b): ore out of your own bank into your Wing's, which pays for the hall;
   // the server checks you are in a Wing before it plays the command, and puts the ore in the Wing bank after

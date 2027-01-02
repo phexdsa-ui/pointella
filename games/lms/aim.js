@@ -165,6 +165,11 @@ export function createAim(ui) {
       if (r.ok) ui.setMode(null);
       return;
     }
+    if (ui.mode?.startsWith('u-')) {   // a skill of your crew (skills-view.js): the fleet under the tap
+      const id = ui.mode.slice(2), t = nearest(ui.skills.skillAims(id), w, Math.max(150, 44 / ui.view.cam.z));
+      if (t) ui.skills.skillAt(id, t); else ui.hint(txt('Tap one of the fleets in the fight, or the key again to stop'), 2400);
+      return;
+    }
     if (ui.fightPage.key) ui.fightPage.close();   // a touch elsewhere shuts a fight's ring, and does its own job
     if (!ui.mode && ui.flags.tap(sx, sy)) return;
     // the sign under a worn structure of your team: its page, with Repair (own-things.md)

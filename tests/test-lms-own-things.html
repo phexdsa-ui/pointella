@@ -20,7 +20,6 @@
 import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
 import { createGame } from '../games/lms/rules.js';
 import { STRUCT, OWN, DECAY, REPAIR, kOf, worn, lastsFor, decayOf, decayList, gainOf } from '../games/lms/build.js';
-import { RANK_AT } from '../games/lms/ranks.js';
 import { NEED, xpOf } from '../games/lms/levels.js';
 import { COMMANDS, cleanArgs, sum } from '../games/lms/sync.js';
 
@@ -45,9 +44,9 @@ try {
     check('…nor the team\'s', g.bld.limits(a.team).cmdUsed === 0);
     add('station', 1); add('shipyard', 1);
     check('a station and a shipyard count on the team\'s and give everybody there logistics', g.bld.limits(a.team).cmdUsed === 2 && g.bld.own(0).log === OWN.log + 2 * OWN.hub && g.bld.own(1).cmdUsed === 3);
-    a.xp = NEED[RANK_AT[1]];
+    a.staff.rank.ship = 2;
     check('each rank\'s level: one more of both', g.bld.own(0).cmd === OWN.cmd + 1 && g.bld.own(0).log === OWN.log + 2 * OWN.hub + 1);
-    a.xp = NEED[RANK_AT[4]]; check('…four at the last rank', g.bld.own(0).cmd === OWN.cmd + 4); a.xp = 0;
+    a.staff.rank.ship = 5; check('…four at the last rank', g.bld.own(0).cmd === OWN.cmd + 4); a.staff.rank = {};
     check('the server says how many stand in other systems', g.setFar(0, 2).ok && g.bld.own(0).cmdUsed === 2);
     g.setFar(0, 3); const r = g.build(0, 'turret', a.x + 500, a.y - 500);
     check('…and they count: full', !r.ok && /your command is full: 3 of 3/.test(r.why), r.why);

@@ -7,7 +7,7 @@ import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { createOverview, overviewRows } from './overview.js';
 import { createWarTab } from './war-tab.js';
 import { shortText } from './places.js';
-import { far, t as txt } from '../../ui/text.js';
+import { far, inLang, t as txt } from '../../ui/text.js';
 
 export function createAsks(ui) {
   const { $ } = ui;
@@ -85,6 +85,8 @@ export function createAsks(ui) {
       else if (a.pick) { ui.closeRing(); ui.view.selected.clear(); for (const id of a.pick) ui.view.selected.add(id); ui.updateSide(); ui.hint(txt('{n} selected: tap the map', { n: a.pick.length }), 2600); }
       else if (a.ask != null) { const el = $('asks').querySelector(`.ask[data-pid="${a.ask}"]`); if (el && !el.classList.contains('marked')) markAsk(el, Number(a.ask)); }
       else if (a.mercs) ui.mercToggle(true);
+      else if (a.skill === 'thirdarm') { const r = ui.g.crew(ui.ME, { do: 'use', id: 'thirdarm', fid: null }); ui.hint(r.ok ? txt('Third arm: the next two things you build need no logistics') : inLang(r.why), 3000); return false; }
+      else if (a.skill) ui.skills.useSkill(a.skill);
     },
   });
   function lookThere(x, y, wide = 0) { ui.view.cam.x = x; ui.view.cam.y = y; ui.view.cam.z = Math.max(ui.view.cam.z, Math.min(ui.view.size.W, ui.view.size.H) / 1100); if (wide) ui.view.cam.z = Math.min(ui.view.cam.z, 0.6 * Math.min(ui.view.size.W, ui.view.size.H) / wide); ui.clampCam(); }

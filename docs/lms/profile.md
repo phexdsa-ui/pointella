@@ -43,11 +43,12 @@ number are choices for Phex to confirm. A new badge is one entry in `BADGES` and
 
 ## Power
 
-One number to compare before a fight: every ship you have, 200 a ship level, 60 for each structure of yours that stands. It is under your
-name in the frame and on the profile. The formula is a choice; gear and crew join it when they are there.
+One number to compare before a fight: every ship you have, 200 a ship level, 60 for each structure of yours that stands, and your gear:
+30 for each point of what is fitted, 6 more a point for every level it grew. It is under your name in the frame and on the profile. The formula is a choice.
 
 ## The profile page
 
 A card in [your own window](hud.md#your-own-window), or a tap on the counters. Phex: "the wing icon and name need to be prominent in the
 profile", so the Wing has a banner in its crest's colour ([mock-up](../mocks/lms/profile-wing.jpg)); a tap on it opens the Wing page.
-Tabs: Badges, Power, Points. Gear and Crew join them with the next parts of step 3. Every size is checked in English and Russian.
+Tabs: Gear, Crew ([crew-gear.md](crew-gear.md)), Badges, Power, Points. Every size is checked in English and Russian, the two tabs of the crew
+in English and German. On a narrow screen only the open tab shows its word.

@@ -26,6 +26,9 @@
 // covers it, the panel moves up. Names and texts come from other people: they only
 // ever go in as text.
 
+import { nameOf } from './commander.js';
+import { PIECES, PLACES } from './fittings.js';
+import { RANKS } from './ranks.js';
 import { insets } from './hud.js';
 import { longTag } from './wings.js';
 import { guardName } from './guard.js';
@@ -52,6 +55,7 @@ const HOLD_MS = 8000;   // a teammate's message stays on the line this long befo
 const markLine = (who, e) => (e.kind === 'event' ? txt(':fl-event: {who} planted a flag: {name}, {time}', { who, name: MARK_EVENTS[e.what].name(), time: startsAt(e.at) })
   : e.kind === 'rally' ? txt(':fl-rally: {who} planted a rally flag. Tap it to join', { who }) : e.kind === 'tp' ? txt(':fl-tp: {who}: teleport here, place {n}', { who, n: e.n }) : e.kind === 'prime' ? txt(':fl-prime: {who} marked the primary target', { who }) : txt(':fl-defend: {who}: defend this', { who }));
 
+const rankedName = (key) => PLACES[key]?.name ?? nameOf(key);   // a ship type, your mothership or somebody of the crew
 // What an event is called in the chat; null: not worth a line. [text, team of the dot]
 export function eventLine(g, me, e) {
   const who = (pid) => (pid === me ? txt('You') : g.P(pid).name), mine = e.pid === me, team = g.P(me).team;
@@ -99,6 +103,14 @@ export function eventLine(g, me, e) {
     case 'upgrading': return e.team === team ? [(mine ? txt(':upgrade: {who} are raising the {name} to level {lv}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), lv: e.lv, list: Object.entries(e.cost).map(([k, n]) => `${n} ${txt(k)}`).join(', ') }) : txt(':upgrade: {who} is raising the {name} to level {lv}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), lv: e.lv, list: Object.entries(e.cost).map(([k, n]) => `${n} ${txt(k)}`).join(', ') })), e.team] : null;
     case 'upgraded': return e.team === team ? [(mine ? txt(':upgrade: Your {name} is level {lv}', { name: lower(STRUCT[e.kind].name), lv: e.lv }) : txt(':upgrade: {name}\'s {name2} is level {lv}', { name: g.P(e.pid).name, name2: lower(STRUCT[e.kind].name), lv: e.lv })), e.team] : null;
     case 'takenDown': return e.team === team ? [(mine ? txt(':takedown: {who} took down your {name}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), list: Object.entries(e.back).map(([k, n]) => `+${n} ${txt(k)}`).join(', ') }) : txt(':takedown: {who} took down a {name}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), list: Object.entries(e.back).map(([k, n]) => `+${n} ${txt(k)}`).join(', ') })), e.team] : null;
+    // your command crew (staff.js): only yours
+    case 'docked': return mine ? [txt(':docked: Your mothership is docked: commander, seats and gear can change'), team] : null;
+    case 'dockStop': return mine ? [txt(':docked: Docking stopped: there is a fight near you'), team] : null;
+    case 'crewJoins': return mine ? [txt(':people: {name} is ready for your command crew', { name: nameOf(e.who) }), team] : null;
+    case 'crewUp': return mine ? [txt(':upgrade: {name} is level {n}', { name: nameOf(e.who), n: e.level }), team] : null;
+    case 'promoted': return mine ? [txt(':upgrade: {name} is promoted: {rank}', { name: rankedName(e.key), rank: RANKS[e.rank].name }), team] : null;
+    case 'pieceFound': return mine ? [e.again ? txt(':parts: {name} found again: one level more', { name: PIECES[e.id].name }) : txt(':parts: Found for your gear: {name}', { name: PIECES[e.id].name }), team] : null;
+    case 'beamed': return mine ? [txt(':teleport: Failsafe: your {fleet} is beamed home', { fleet: fleet(e.fid) }), team] : null;
     case 'over': return [txt('{name} wins', { name: TEAMS[e.winner].name }), e.winner];
     default: return null;
   }

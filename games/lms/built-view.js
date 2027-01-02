@@ -56,7 +56,7 @@ export function statsOf(s, g = null) {
   return out;
 }
 
-export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, onMend = () => {}, onClose = () => api.close(), gl = () => true, doc = document }) {
+export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), onDock = () => {}, isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, onMend = () => {}, onClose = () => api.close(), gl = () => true, doc = document }) {
   const win = createWindow({ id: 'built', before, doc, html: `<div class="bv-in">
   <div class="bv-head">
     <b class="bv-title"><i class="ti" data-ic="built"></i><span>Buildings</span></b>
@@ -82,7 +82,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   <div class="bv-one" hidden>
     <div class="bv-body"><div class="bv-artbox"><canvas class="bv-artgl"></canvas><canvas class="bv-art" title="Drag to turn it"></canvas></div><div class="bv-side pt-panel" hidden></div></div>
     <div class="bv-stats"></div>
-    <div class="bv-keys"><button class="pt-key main bv-look" data-ic="map" title="Show on map: the camera on it" aria-label="Show on map"></button><button class="pt-key bv-act" data-act="repair" data-ic="repair" title="Repair: it mends in 20 s, you pay by the damage" aria-label="Repair"><span></span></button><button class="pt-key bv-act" data-act="defend" data-ic="defend" title="Defend: your fleets at home fly to it" aria-label="Defend"><span></span></button><button class="pt-key bv-act" data-act="upgrade" data-ic="upgrade" title="Upgrade: the next level, a convoy brings it" aria-label="Upgrade"><span></span></button><button class="pt-key danger bv-act" data-act="takeDown" data-ic="takedown" title="Take down: half its cost back. Tap twice" aria-label="Take down"><span></span></button><button class="pt-key main bv-watch" data-ic="watch" title="Watch it live, without moving" aria-label="Watch" hidden></button><button class="pt-key bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there" hidden></button></div>
+    <div class="bv-keys"><button class="pt-key bv-dock" data-ic="docked" hidden><span></span></button><button class="pt-key main bv-look" data-ic="map" title="Show on map: the camera on it" aria-label="Show on map"></button><button class="pt-key bv-act" data-act="repair" data-ic="repair" title="Repair: it mends in 20 s, you pay by the damage" aria-label="Repair"><span></span></button><button class="pt-key bv-act" data-act="defend" data-ic="defend" title="Defend: your fleets at home fly to it" aria-label="Defend"><span></span></button><button class="pt-key bv-act" data-act="upgrade" data-ic="upgrade" title="Upgrade: the next level, a convoy brings it" aria-label="Upgrade"><span></span></button><button class="pt-key danger bv-act" data-act="takeDown" data-ic="takedown" title="Take down: half its cost back. Tap twice" aria-label="Take down"><span></span></button><button class="pt-key main bv-watch" data-ic="watch" title="Watch it live, without moving" aria-label="Watch" hidden></button><button class="pt-key bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there" hidden></button></div>
   </div>
 </div>` });
   const { el, $ } = win;
@@ -220,6 +220,9 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     $('.bv-keys .bv-look').hidden = far(); $('.bv-keys .bv-jump').hidden = !far(); $('.bv-keys .bv-watch').hidden = !far();
     for (const b of [rep, def]) b.hidden = far();
     upk.hidden = far() || levels(s.kind) < 2;
+    // your team's station: dock your mothership at it, and change commander, seats and gear there (staff.js)
+    const me = G.P(ME()), dock = $('.bv-dock'); dock.hidden = far() || !me?.staff || s.kind !== 'station' || !s.built || s.team !== me.team;
+    if (!dock.hidden) { const w = me.docked ? txt('Undock') : me.docking ? txt('Stop docking') : txt('Dock your mothership here: it takes a minute'); dock.title = w; dock.setAttribute('aria-label', w); put(dock.querySelector('span'), me.docked ? ti('ok') : me.docking ? `${Math.ceil(me.docking.left)} s` : ''); dock.classList.toggle('busy', !!me.docking); }
     if (far()) { td.hidden = true; return; }
     const lv = s.lv ?? 1, next = upCost(s.kind, lv);
     put(upk.querySelector('span'), s.up ? `${ti('wait')}${s.up}` : next ? Object.entries(next).slice(0, 2).map(([k, n]) => res(k, n)).join('') : `${lv}/${levels(s.kind)}`);
@@ -332,6 +335,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   $('.bv-next').addEventListener('click', () => step(1));
   $('.bv-info').addEventListener('click', () => { sideOn = !sideOn; side(); });
   $('.bv-look').addEventListener('click', () => { const s = byId(one); if (!s) return; onClose(); onLook?.(s.x, s.y, s); });
+  $('.bv-dock').addEventListener('click', () => { const s = byId(one); if (!s || far()) return; const p = g().P(ME()); onDock(p.docked || p.docking ? { do: 'undock' } : { do: 'dock', sid: s.id }); page(); });
   for (const b of el.querySelectorAll('.bv-act')) b.addEventListener('click', () => {
     const s = byId(one); if (!s || far()) return;
     if (b.dataset.act === 'takeDown' && armed <= g().T) { armed = g().T + 4; page(); onAct('arm', s); return; }   // tap twice: it can't be undone

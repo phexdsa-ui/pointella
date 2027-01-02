@@ -43,6 +43,7 @@ import { TEAMS } from '../../games/lms/rules.js';
 import { STRUCT, DECAY, kOf, decayOf, decayList, lastsFor, worn } from '../../games/lms/build.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
 import { passPoints } from '../../games/lms/points.js';
+import { passStaff } from '../../games/lms/staff.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
 import { WAR } from '../../games/lms/war.js';
 import { createWings, createIds } from './wings.js';
@@ -157,7 +158,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
     seated(token) { const p = people.get(token); if (p) p.carry = null; },
     out(token, pl, T = 0, g = null) { const p = people.get(token); if (p && !pl.away) { p.carry = carryOf(pl, T, g); p.out = now(); at = Date.now(); } },
     // what somebody brings along when they come back: their points went on coming while they were away (points.js)
-    carryIn(token) { const p = people.get(token); if (!p?.carry) return null; if (p.carry.pts && p.out) passPoints(p.carry.pts, Math.max(0, now() - p.out) / 1000); p.out = now(); return p.carry; },
+    carryIn(token) { const p = people.get(token); if (!p?.carry) return null; if (p.carry.pts && p.out) { const s = Math.max(0, now() - p.out) / 1000; passPoints(p.carry.pts, s); if (p.carry.staff) passStaff(p.carry.staff, s); } p.out = now(); return p.carry; },
     sleep(m) {
       for (const [token, s] of m.seats) gx.out(token, m.g.P(s.pid), m.g.T, m.g);
       records.set(m.sys, { at: Date.now(), wore: now(), ...systemRecord(m.g) });

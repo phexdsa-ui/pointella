@@ -19,10 +19,10 @@ const TIMED = Object.freeze(['mp', 'ep']), MAX = 1e9;
 export const COINS = Object.freeze({ common: 10, rare: 25, epic: 60, legend: 150, junk: 0 });   // for opening a treasure (choice). Junk: Ivan sells it (docs/lms/market.md)
 
 export const freshPoints = () => ({ coins: 0, mp: BACK.start, ep: BACK.start, tp: 0, mpIn: BACK.every, epIn: BACK.every });
-export function passPoints(q, s) {
+export function passPoints(q, s, mpK = 1, epK = 1) {   // mpK, epK: how much faster they come back (gear)
   for (const k of TIMED) {
     const at = `${k}In`; if (q[k] >= BACK.full) { q[at] = BACK.every; continue; }
-    q[at] -= s;
+    q[at] -= s * (k === 'mp' ? mpK : epK);
     if (q[at] > 0) continue;
     const n = Math.min(BACK.full - q[k], 1 + Math.floor(-q[at] / BACK.every)); q[k] += n;
     q[at] = q[k] >= BACK.full ? BACK.every : q[at] + n * BACK.every;
@@ -73,11 +73,11 @@ export function badgeOf(id, deeds) {
 }
 export const cleanShow = (list, deeds) => (Array.isArray(list) ? [...new Set(list)].filter((id) => BADGE_IDS.includes(id) && badgeOf(id, deeds).level > 0).slice(0, SHOWN) : []);
 
-// Power: one number to compare before a fight (Phex: "a level and a power indicator"). What counts how much is a choice; gear joins it later.
+// Power: one number to compare before a fight (Phex: "a level and a power indicator"). What counts how much is a choice; gear: what is fitted, by its points and its level (staff.js gearPower).
 export const POWER = Object.freeze({ level: 200, built: 60 });
-export function powerOf({ ships = 0, level = 1, built = 0 }) {
-  const a = { ships: Math.floor(ships), level: level * POWER.level, built: built * POWER.built };
-  return { ...a, total: a.ships + a.level + a.built };
+export function powerOf({ ships = 0, level = 1, built = 0, gear = 0 }) {
+  const a = { ships: Math.floor(ships), level: level * POWER.level, built: built * POWER.built, gear: Math.floor(gear) };
+  return { ...a, total: a.ships + a.level + a.built + a.gear };
 }
 
 export function installPoints(g) {

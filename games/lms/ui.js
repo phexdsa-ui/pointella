@@ -52,9 +52,11 @@ import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
 import { createDepot } from './depot.js';
 import { createProfile } from './profile.js';
+import { createStaffView } from './staff-view.js';
+import { cleanStaff, passStaff } from './staff.js';
 import { createPointsView } from './points-view.js';
 import { levelAt, levelNews } from './levels.js';
-import { powerOf, COINS, addDeed, cleanPoints, cleanDeeds, cleanShow, passPoints } from './points.js';
+import { powerOf, COINS, cleanPoints, cleanDeeds, cleanShow, passPoints } from './points.js';
 import { createCrewView } from './crew-view.js';
 import { CAST } from './cast-dots.js';
 import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned, packCommander, portraitOf, saveCommander } from './commander.js';
@@ -108,6 +110,8 @@ import { createVoice } from '../../src/chars/voice.js';
 import { createMusic, musicButton } from '../../src/audio/music.js';
 import { clock, inLang, language, num, race, t as txt, tn as txn, translate as translatePage } from '../../ui/text.js';
 import { createFleetBar } from './fleet-bar.js';
+import { gearPower } from './staff.js';
+import { createPartNews } from './staff-hints.js';
 import { createSkills } from './skills-view.js';
 import { createAsks } from './asks-view.js';
 import { createAim } from './aim.js';
@@ -345,6 +349,7 @@ const setup = createSetup(ui), { buildSetup, pickFaction, showShips, drawShipTil
 // 🏗: what you and your team built here (built-view.js; Phex: "plan an overview of built things in galaxy")
 const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, onClose: () => builtToggle(false), gl: () => q.get('gl') !== '0', isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
   sysName: () => (galaxy && galHere >= 0 ? galaxy.systems[galHere]?.name : ''),
+  onDock(m) { const r = g.crew(ME, m); hint(!r.ok ? inLang(r.why) : m.do === 'dock' ? txt(':docked: Your mothership docks: one minute') : txt(':docked: Undocked'), 2600); },
   onAct(act, s) {   // the page's keys are rules commands (online they go to the server)
     if (act === 'arm') { hint(txt(':takedown: Tap again to take it down'), 3000); return null; }
     const r = g[act](ME, s.id);
@@ -571,33 +576,41 @@ let shipAt = 0;
 // without a server this phone keeps them, as your level; while the game is shut the points go on coming back
 const PTS_KEY = 'lms.points'; let ptsKept = 0;
 function ownPoints(p) {
-  try { const k = JSON.parse(localStorage.getItem(PTS_KEY)); if (!k) return; p.pts = passPoints(cleanPoints(k.pts), Math.max(0, Date.now() - (k.at || Date.now())) / 1000); p.deeds = cleanDeeds(k.deeds); p.show = cleanShow(k.show, p.deeds); } catch { /* private mode: new ones */ }
+  try { const k = JSON.parse(localStorage.getItem(PTS_KEY)); if (!k) return; p.pts = passPoints(cleanPoints(k.pts), Math.max(0, Date.now() - (k.at || Date.now())) / 1000); p.deeds = cleanDeeds(k.deeds); p.show = cleanShow(k.show, p.deeds); if (k.staff) p.staff = passStaff(cleanStaff(k.staff), Math.max(0, Date.now() - (k.at || Date.now())) / 1000); } catch { /* private mode: new ones */ }
 }
 function keepPoints(p) {
   if (net || performance.now() - ptsKept < 3000) return; ptsKept = performance.now();
-  try { localStorage.setItem(PTS_KEY, JSON.stringify({ at: Date.now(), pts: p.pts, deeds: p.deeds, show: p.show })); } catch { /* only until the game closes */ }
+  try { localStorage.setItem(PTS_KEY, JSON.stringify({ at: Date.now(), pts: p.pts, deeds: p.deeds, show: p.show, staff: p.staff })); } catch { /* only until the game closes */ }
 }
 // what you built, in the whole galaxy: the server says it (asked now and then), offline this system's
 let builtOnline = 0, builtAsked = -1e9;
 function builtAsk(wait = 90000) { if (net?.gal && conn?.built && performance.now() - builtAsked > wait) { builtAsked = performance.now(); conn.built(); } }
 function myPower() {
   const p = g.P(ME), ships = p.reserve + p.fleets.reduce((n, f) => n + g.worth(f), 0), here = (g.structs ?? []).filter((s) => s.owner === ME && s.built).length;
-  return powerOf({ ships, level: levelAt(p.xp ?? 0), built: net?.gal ? builtOnline : here });
+  return powerOf({ ships, level: levelAt(p.xp ?? 0), built: net?.gal ? builtOnline : here, gear: gearPower(p) });
 }
 const profile = createProfile({ before: $('hud'), ask: () => builtAsk(5000),
   onWing: () => wingToggle(true), onShow: (ids) => { g.showBadges?.(ME, ids); },
   state: () => { const p = g.P(ME), m = wingView.state?.mine;
     return { name: $('avName').textContent, pic: document.querySelector('.mw-pic').style.backgroundImage, wing: m ? { name: m.name, tag: `[${longTag(m.team, m.tag)}]`, crest: m.crest, role: m.role } : null,
-      level: levelNews(p.xp ?? 0), power: p.pts ? myPower() : powerOf({}), pts: p.pts ?? cleanPoints(null), deeds: p.deeds ?? {}, show: p.show ?? [] }; } });
+      level: levelNews(p.xp ?? 0), power: p.pts ? myPower() : powerOf({}), pts: p.pts ?? cleanPoints(null), deeds: p.deeds ?? {}, show: p.show ?? [], staff: p.staff ? p : null }; },
+  staff: (kit, redraw, up) => createStaffView({ kit, redraw: () => { redraw(); if (net) setTimeout(redraw, 400); }, up, state: () => (g?.mode === 'chill' && g.P(ME)?.staff && !g.P(ME).away ? g.P(ME) : null), ask: (m) => g.crew(ME, m), docks: dockNear,
+    talk: (who) => { Promise.resolve(theVoice()?.play(who, HELLO)).catch(() => {}); hint(txt('{name}: {line}', { name: nameOf(who), line: txt(HELLO) }), 4200); } }) });
+const HELLO = 'Hold the line and wait for my mark.';   // a line everybody has a voice for (src/chars/talk.js TALK_LINES)
+// where your mothership can dock here: the nearest station of your team, or the Aerie (null: nowhere)
+function dockNear() { const p = g.P(ME), s = (g.structs ?? []).filter((q) => q.kind === 'station' && q.team === p.team && q.built).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; return s ? { sid: s.id } : g.dock != null && g.dock === p.team ? { sid: null } : null; }
 function pointsShow(on) {
   const p = on ? g.P(ME) : null, here = !!p?.pts && !broken(p), room = $('repairCard')?.hidden !== false && !(document.body.dataset.galaxy !== undefined && innerHeight < 340);   // that card, and a very low galaxy map, need the place
   pointsView.show(here && room && !watchView.isOn && $('taleCard')?.hidden !== false ? p.pts : null); $('avPower').hidden = !here; $('avatar').classList.toggle('pow', here);
   if (!p?.pts) return; keepPoints(p); builtAsk(); if (here) { const t = num(myPower().total); if ($('avPower').lastElementChild.textContent !== t) $('avPower').lastElementChild.textContent = t; }
 }
+const partNews = createPartNews({ say: (text) => hint(text, 8000) });   // Future tells of each part of the command crew when it opens
 function shipShow() {
   const on = g.mode === 'chill' && !!g.P(ME) && !g.P(ME).away; $('avLevel').hidden = !on;
   pointsShow(on);
-  const n = on ? ship.seen(g.P(ME).xp ?? 0, !!net) : ship.news(!!net); insideDoor.tell(n); return n;
+  const n = on ? ship.seen(g.P(ME).xp ?? 0, !!net) : ship.news(!!net); insideDoor.tell(n);
+  partNews.tick(on ? g.P(ME) : null, performance.now(), broken(g.P(ME)) || !!mode || profile.isOpen || !!galView?.isOpen || fightPage.isOpen || $('hint').classList.contains('on') || $('taleCard')?.hidden === false || $('repairCard')?.hidden === false || q.has('test') && !q.has('parts'));
+  return n;
 }
 // Station and Inside are one key (Phex: "the inside could be simply a toggle when the mothership is focused and centered"):
 // while your mothership is in the middle of the screen, and not tiny, it opens the rooms; else it takes you there
@@ -678,7 +691,7 @@ function hallOpen(mine = null) {
       if (!preview && online()) return new Promise((done) => { analysed = done; conn?.treasure?.({ do: 'analyse', kind }); });   // online the server draws it (step 4b)
       return rollLoot(Math.random, kind); },
     onTake(kind, id) { if (!preview && online()) { conn?.treasure?.({ do: 'take' }); return; }   // the server spends it and sends the looks
-      if (!preview && g?.mode === 'chill') { const p = g.P(ME); if (p.found[kind] > 0) { p.found[kind]--; p.treasures = Math.max(0, p.treasures - 1); addDeed(p, 'finder', 1); p.pts.coins += COINS[lootOf(id).rarity]; } } takeLoot(looks, id); looksSaved(); hallView.setOwned?.(wingLooks(looks)); } };
+      if (!preview && g?.mode === 'chill') { const p = g.P(ME); if (p.found[kind] > 0) g.spendTreasure(ME, kind, COINS[lootOf(id).rarity]); } takeLoot(looks, id); looksSaved(); hallView.setOwned?.(wingLooks(looks)); } };
   // with a Wing: its tier and level; without (?hall): a preview of every tier with every trophy to try (choice)
   const builtNow = mine?.hall && net?.sys != null ? unpackRecipe(mine.hall) : hallKept();
   hallView.open(mine ? { built: builtNow, tier: Math.max(1, mine.tier || 1), level: mine.level, earned: mine.earned ?? [], ...analysing } : { built: hallKept(), tier: 4, preview: true, earned: ['banner', 'banner', 'wreck', 'wreck', 'shard', 'vault'], ...analysing });

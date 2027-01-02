@@ -224,7 +224,7 @@ export function createFightPage({ before, ring, game, me, picked, fleetOf, name,
     if ([...box.children].map((b) => b.dataset.id).join() !== list.map((q) => q.id).join()) box.replaceChildren(...list.map((q) => {
       const b = doc.createElement('button'); b.className = 'pt-disc'; b.dataset.id = q.id; b.title = q.title; b.innerHTML = '<i class="well" aria-hidden="true"><i class="gold"></i></i>'; dotIcon(b, q.icon); const n = doc.createElement('small'); b.append(n); discLabel(b, q.label);
       b.addEventListener('click', () => { items().find((o) => o.id === q.id)?.run(); use(); }); return b; }));
-    list.forEach((q, i) => { const b = box.children[i], n = q.left > 0 ? `${Math.ceil(q.left - 1e-6)} s` : `${q.n}x`, e = b.querySelector('small'); if (e.textContent !== n) e.textContent = n; b.classList.toggle('live', !!q.live || q.left > 0); b.classList.toggle('used', !q.n && !q.live && !(q.left > 0)); b.style.setProperty('--fill', q.left > 0 ? (q.left / q.total).toFixed(3) : 0); });
+    list.forEach((q, i) => { const b = box.children[i], n = q.left > 0 ? `${Math.ceil(q.left - 1e-6)} s` : q.note ?? `${q.n}x`, e = b.querySelector('small'); if (e.textContent !== n) e.textContent = n; b.classList.toggle('live', !!q.live || q.left > 0); b.classList.toggle('used', !q.n && !q.live && !(q.left > 0)); b.style.setProperty('--fill', q.left > 0 ? (q.left / q.total).toFixed(3) : 0); });
   }
   // ---------- how it ends ----------
   function line(text, more, colour = '') { const e = $('.fp-end'); e.textContent = text; if (more) { const q = doc.createElement('small'); q.textContent = more; e.append(q); } e.style.color = colour; e.hidden = false; }
