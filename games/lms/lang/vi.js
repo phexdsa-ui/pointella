@@ -2476,5 +2476,16 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Nine years later they called me Doctor. Doctor of Archaeology. I still like how it sounds.": "Chín năm sau họ gọi tôi là tiến sĩ. Tiến sĩ khảo cổ học. Đến giờ tôi vẫn thích nghe.",
 "Yes, a doctor who sells rubber ducks. But a man has to live, and ducks pay better than digging.": "Phải, một tiến sĩ bán vịt cao su. Nhưng người ta phải sống, và vịt thì lời hơn đào bới.",
 "You want to know what I save for? A school, on the world where I was born.": "Bạn muốn biết tôi để dành tiền làm gì? Một ngôi trường, trên thế giới nơi tôi sinh ra.",
-"With letters on every wall, and a place for every second son. Now you know me, Commander.": "Có chữ trên mọi bức tường, và có chỗ cho mọi người con thứ hai. Giờ thì bạn đã hiểu tôi, chỉ huy."
+"With letters on every wall, and a place for every second son. Now you know me, Commander.": "Có chữ trên mọi bức tường, và có chỗ cho mọi người con thứ hai. Giờ thì bạn đã hiểu tôi, chỉ huy.",
+"Next race in {time}": "Cuộc đua tiếp theo sau {time}",
+"Six ships, {n} laps": "Sáu tàu, {n} vòng",
+"Last winner: {name}, {time}": "Người thắng gần nhất: {name}, {time}",
+"See the fleets jump": "Xem các hạm đội nhảy",
+"Fly in the next race": "Bay trong cuộc đua tới",
+"Watch at {name}": "Xem tại {name}",
+"Practise alone": "Tập một mình",
+"Best times this week": "Thành tích tốt nhất tuần",
+"{name} wins the race": "{name} thắng cuộc đua",
+"Lap {n} of {of} · {name} leads": "Vòng {n}/{of} · {name} dẫn đầu",
+"The race starts at the Racing fair": "Cuộc đua bắt đầu ở hội chợ Đường đua"
 } };

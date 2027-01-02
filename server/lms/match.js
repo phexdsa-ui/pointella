@@ -55,6 +55,9 @@ import { wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { warOf } from '../../games/lms/fights.js';
 import { shutWhy } from '../../games/lms/walls.js';
+import { createMeet } from '../../games/race/meet.js';
+import { createCourse } from '../../games/race/course.js';
+import { FAIRS } from '../../games/lms/fairs.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
@@ -326,6 +329,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   // who the players are and what the server keeps on its disk (people.js, disk.js); no disk: nothing new to keep
   const people = disk ? createPeople({ disk, now, hash, ...(gx && { idOf: gx.idOf }) }) : null;
   if (gx && disk) { gx.keepIds(people.all().map((p) => [p.token, p.id])); for (const [, c] of disk.all('galaxy')) gx.take(people.renewed(c)); }
+  // the race of the Racing fair (games/race/meet.js, docs/lms/fairs.md): one for everybody, beside the galaxy's rules
+  const meet = gx ? createMeet({ course: createCourse(), now, kept: disk ? Object.fromEntries(disk.all('race')).best ?? null : null, keep: (x) => disk?.put('race', 'best', x) }) : null;
+  const raceFair = FAIRS.findIndex((f) => f.id === 'racing');
   // signing in with Google (google.js, docs/lms/google.md); google: { client, verify }, null: switched off
   const signs = people && google ? createSignIn({ people, now, ...google, tell: (token, m) => socks.get(token)?.(m) }) : null;
   // friends and the blacklist (social.js, docs/lms/friends.md); what every match needs to know of a person
@@ -562,6 +568,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   return {
     get matches() { return matches; },
     get galaxy() { return gx; },
+    get meet() { return meet; },
     get reports() { return reports; },
     // GET /reports?code=...: the testers' reports, newest first; null: wrong code
     reportsFor: (code) => (testerCode && code === testerCode ? [...reports].reverse() : null),
@@ -573,6 +580,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       saveIn -= dt; if (saveIn <= 0) { saveIn = SAVE_S; if (systems().length) save(); }
       takeOver(dt);
       for (const m of matches) m.step(dt);
+      meet?.step();
       copyIn -= dt;
       if (seal && copyIn <= 0) { copyIn = COPY_S; for (const m of matches) if (!m.g.over && m.people()) m.send(copyText(m), COPY_PHONES); sendGalaxy(false); }
       for (const m of matches) if (m.sys !== null && !m.done) { openings(m); wars(m); }
@@ -591,6 +599,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       matches = [];
     },
     connect(send) {
+      let racing = null;   // what the race sends to this phone
       let watching = null;   // the 🏗 page's Watch: the match this phone looks into
       let token = null, match = null, asker = null, galWant = false, galNext = null, budget = MAX_CMDS, at = performance.now(), reported = -Infinity;
       // the tester code (docs/lms/testers.md): right, the badge for this phone; '' takes it off; wrong, it says so
@@ -713,6 +722,18 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           watching = w; w.watch(send);
         },
         unwatch() { watching?.unwatch(send); watching = null; },
+        // the race for everybody: look (who flies hears more often), join and leave its next start, at: where your ship is
+        race(m) {
+          if (!meet || match.sys === null) return;
+          if (m.do === 'at') meet.report(token, m.r);
+          else if (m.do === 'look') meet.look(token, racing = (x) => say({ t: 'race', ...x }));
+          else if (m.do === 'unlook') meet.unlook(token);
+          else if (m.do === 'leave') meet.leave(token);
+          else if (m.do === 'join') {
+            if (gx.gal.systems[match.sys].fair !== raceFair) { say({ t: 'no', name: 'race', why: 'The race starts at the Racing fair' }); return; }
+            meet.join(token, { name: match.g.P(match.seats.get(token)?.pid)?.name, fleet: m.fleet, colour: m.colour });
+          }
+        },
         say(m) {
           if (m.to !== 'wing') { match.say(token, m.text, m.to); return; }
           const p = gx && match.sys !== null && match.g.P(match.seats.get(token)?.pid);
@@ -896,7 +917,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           watching?.unwatch(send); watching = null; match?.leave(was);
           if (id) { mail.erase(id); social.erase(id); events.erase(id); for (const t of groups.erase(id)) tellGroups(t); }
           const told = gx?.erase(was) ?? [];
-          people.erase(was); for (const x of [homers, socks, wingSaid, analysing, testers, ends]) x.delete(was);
+          people.erase(was); meet?.erase(was); for (const x of [homers, socks, wingSaid, analysing, testers, ends]) x.delete(was);
           for (const x of matches) x.gone(was);
           for (const t of told) tellWing(t);
           save(); say({ t: 'erased' }); end(); waiting.delete(send);
@@ -917,7 +938,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (socks.get(was) !== say) socks.get(was)?.({ t: 'moved' });
         ends.get(was)?.();   // whoever still plays with the old key
         for (const x of matches) x.rekey(was, to);
-        gx?.rekey(was, to); people.rekey(was, to);
+        gx?.rekey(was, to); people.rekey(was, to); meet?.rekey(was, to);
         for (const x of [homers, socks, wingSaid, analysing]) x.delete(was);
         save();
       }
@@ -991,7 +1012,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const can = match ? inside : outside;
           if (Object.hasOwn(can, m.t)) can[m.t](m);
         },
-        close() { if (ends.get(token) === end) ends.delete(token); if (homers.get(token) === sendHome) homers.delete(token); if (socks.get(token) === say) socks.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
+        close() { if (racing && socks.get(token) === say) { meet.unlook(token); meet.leave(token); } if (ends.get(token) === end) ends.delete(token); if (homers.get(token) === sendHome) homers.delete(token); if (socks.get(token) === say) socks.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
       };
     },
   };

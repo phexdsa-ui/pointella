@@ -164,7 +164,7 @@ final class PackTests: XCTestCase {
         let w = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
         w.rootViewController = v; w.makeKeyAndVisible(); return w
     }
-    @MainActor private func wait(_ web: WKWebView, _ js: String, _ seconds: Int = 20) async -> Bool {
+    @MainActor private func wait(_ web: WKWebView, _ js: String, _ seconds: Int = 60) async -> Bool { // GitHub's Macs can need half a minute for a web view
         for _ in 0..<(seconds * 5) {
             if (try? await web.evaluateJavaScript(js)) as? Bool == true { return true }
             try? await Task.sleep(nanoseconds: 200_000_000)
@@ -237,7 +237,7 @@ final class PackTests: XCTestCase {
         let new = try await store.refreshHome(build: HomeView.build, level: HomeView.level); XCTAssertTrue(new)
         let h = HomeView(store: store), w = show(h); defer { w.isHidden = true }
         let bad = await wait(h.web, "document.title === 'fresh home-bad'"); XCTAssertTrue(bad)
-        let back = await wait(h.web, "document.title === 'Pointella' && window.__started === true", HomeView.startSeconds + 30); XCTAssertTrue(back, "the app's own page is back")
+        let back = await wait(h.web, "document.title === 'Pointella' && window.__started === true", HomeView.startSeconds + 60); XCTAssertTrue(back, "the app's own page is back")
         let again = try await store.refreshHome(build: HomeView.build, level: HomeView.level); XCTAssertFalse(again, "and the bad one is not taken again")
     }
 }

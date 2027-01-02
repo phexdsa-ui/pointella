@@ -22,7 +22,7 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { drawIcon, SHAPES } from '../../ui/icons.js';
-import { ROOM, TILT, beastModel, buildModel, fleetShipOf, flagshipOf, riftArt, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
+import { ROOM, TILT, beastModel, buildModel, fleetShipOf, dartOf, flagshipOf, riftArt, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
 import { dotP, fib, glow, H, hex, mix, rgba, TAU } from '../../src/core/paint2d.js';
 import { t as txt } from '../../ui/text.js';
 
@@ -504,6 +504,12 @@ export function drawShipHD(g, x, y, s, colour, dir, kind, t, i = 0, part = null,
   if (part === 'trail') return;
   if (k3 >= 0) putShip(g, { k: k3, heading: dir, rgb: base }, x, y, s * 2);
   else drawHull(g, x, y, s, base, dir, kind);
+}
+// a racer (race-live.js): a fleet's Dart in any colour, half its length `half`; a lit hull of dots while its model is not there
+export function drawRacer(g, fleet, x, y, half, colour, dir, t, i = 0) {
+  const k = dartOf(fleet), rgb = hex(colour), c = Math.cos(dir), s = Math.sin(dir);
+  glow(g, x - c * half, y - s * half, half * 0.6, rgb, 0.5 + 0.2 * Math.sin(t * 20 + i));
+  if (k >= 0) putShip(g, { k, heading: dir, rgb }, x, y, half); else drawHull(g, x, y, half * 0.6, rgb, dir, 'dart');
 }
 // a convoy's hauler or a pirate raider in 3D, half its length `half`; false while its model is not there
 export function drawRimShip(g, id, x, y, half, colour, dir) {

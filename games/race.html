@@ -86,6 +86,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 // Gate Racer (docs/gate-racer.md): six ships, three laps, gates that push and rifts to other tracks.
 // ?fleet=<id>&colour=<n> your ship; ?voice=0 no sound; ?music=0; ?seed=<n> the same rivals; ?px=1 pixels a dot of the screen (at most 2);
 // ?hero=0 only the light model of your ship; ?laps=<n>; ?auto=1 it flies by itself
+// ?in=lms in a fair of Last Man Standing; &meet=1 the race for everybody (race/meet.js): its start by the clock, other people in the other
+// ships; the messages go through the game (lms/race-host.js)
 // tests read window.__race (race, view, stage: src/engine/stage.js, mode, loading, error, frames, hold: the clock stands, run(s): so much further, happened)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -93,6 +95,8 @@ import { FLEETS } from './lms/fleets.js';
 import { createCourse } from './race/course.js';
 import { createRace, RULE, TPS } from './race/rules.js';
 import { createView } from './race/view.js';
+import { COLOURS, PILOTS, SHIPS as IDS } from './race/crew.js';
+import { createFollower } from './race/meet.js';
 import { loadPiece } from '../src/ships/pieces.js';
 import { createRaceSound } from './race/sound.js';
 import { gameApp } from './game-app.js';
@@ -106,11 +110,8 @@ import { dotsMaterial, dropShip, loadShip, mirror, teamShip } from '../src/ships
 import { createFps } from '../ui/fps.js';
 import { dressKeys, lit, pickRow, viewKey } from '../ui/viewer.js';
 
-const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), IN = q.get('in') === 'lms', canvas = $('gl'), stage = $('stage');
-const COLOURS = [['Mint', '#5ef0a0'], ['Rose', '#ff4fa3'], ['Amber', '#ffd166'], ['Lilac', '#b388eb'], ['Sky', '#4fd1ff'], ['Coral', '#ff7b54']];
-// the rivals: skill: how well they hit the gates, daring: how often they take a rift, pace: how fast their ship is by itself
-const PILOTS = [{ name: 'Nyx', skill: 0.93, daring: 0.6, pace: 1 }, { name: 'Spike', skill: 0.89, daring: 0.8, pace: 1 }, { name: 'Ivan', skill: 0.88, daring: 0.2, pace: 0.985 }, { name: 'Nova', skill: 0.86, daring: 0.4, pace: 0.98 }, { name: 'Bärchen', skill: 0.82, daring: 0.5, pace: 0.965 }];
-const ICONS = { orb: 'planet', gravity: 'orbit', terran: 'ships', alien: 'monster', dice: 'die', thorn: 'spikes', dusk: 'wing', aexes: 'axe', reef: 'jelly', regal: 'treasure', relic: 'relic' }, IDS = Object.keys(ICONS);
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), IN = q.get('in') === 'lms', MEET = IN && q.get('meet') === '1', canvas = $('gl'), stage = $('stage');
+const ICONS = { orb: 'planet', gravity: 'orbit', terran: 'ships', alien: 'monster', dice: 'die', thorn: 'spikes', dusk: 'wing', aexes: 'axe', reef: 'jelly', regal: 'treasure', relic: 'relic' };
 const LEVELS = 5; // each win makes the rivals a step faster, so many steps
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(' ');
 const KEY = 'pointella.race', kept = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })(), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* private mode */ } };
@@ -131,15 +132,18 @@ let seed = +(q.get('seed') || 0) || (Date.now() % 1e6), field = [];
 // who flies: you in your colour, five rivals from other fleets in the other colours
 function cast() {
   const others = IDS.filter((f) => f !== S.fleet), from = seed % others.length, colours = COLOURS.map((_, i) => i).filter((i) => i !== S.colour), easy = LEVELS - Math.min(LEVELS, kept.level ?? 0);
-  field = [{ name: 'You', fleet: S.fleet, colour: COLOURS[S.colour][1] }, ...PILOTS.map((P, i) => ({ ...P, skill: P.skill - easy * 0.02, pace: P.pace - easy * 0.014, fleet: others[(from + i * 3) % others.length], colour: COLOURS[colours[i]][1] }))];
+  field = [{ name: 'You', fleet: S.fleet, colour: COLOURS[S.colour][1] }, ...PILOTS.slice(0, 5).map((P, i) => ({ ...P, skill: P.skill - easy * 0.02, pace: P.pace - easy * 0.014, fleet: others[(from + i * 3) % others.length], colour: COLOURS[colours[i]][1] }))];
 }
+const meet = S.meet = MEET ? createFollower({ course }) : null, tell = (m) => parent.postMessage(m, location.origin);
+const joining = () => { if (MEET) tell({ race: 'join', fleet: S.fleet, colour: S.colour }); };
 let casting = 0;
 async function line() { // everyone on the grid
   const mine = ++casting; cast(); const list = field, pieces = await Promise.all(list.map((r) => loadPiece(dartOf(r.fleet)))); if (mine !== casting) return false;
   view.setRacers(pieces.map((piece, i) => ({ piece, colour: list[i].colour }))); S.heroFor = null;
-  S.race = createRace({ course, seed, rivals: list.slice(1), auto: q.get('auto') === '1' ? { skill: 0.97, daring: 1 } : false }); view.reset(); view.keep(S.race); $('strip').replaceChildren(...[1, 2, 3, 4, 5, 0].map((i) => { const d = document.createElement('i'); d.style.setProperty('--c', rgb(list[i].colour)); d.r = i; return d; }));
+  S.race = createRace({ course, seed, rivals: list.slice(1), auto: q.get('auto') === '1' ? { skill: 0.97, daring: 1 } : false }); view.reset(); view.keep(S.race); strip(list);
   hero(); return true;
 }
+const strip = (list) => $('strip').replaceChildren(...[1, 2, 3, 4, 5, 0].map((i) => { const d = document.createElement('i'); d.style.setProperty('--c', rgb(list[i].colour)); d.r = i; return d; }));
 // your ship as on the ships page, when it has come (up to 10 MB); until then, and where it is not to be had, its light model
 const HERO = new Map(), DOTS = dotsMaterial(0.8, { team: { value: new THREE.Color() } }); // its highlight dots, in your colour
 DOTS.uniforms.uScale = view.uScale; DOTS.uniforms.uTime = view.uT;
@@ -160,16 +164,28 @@ function mode(m) {
   S.mode = m; $('start').hidden = m !== 'start'; $('result').hidden = m !== 'result'; $('hud').hidden = m !== 'race'; $('leave').hidden = m !== 'race'; $('out').hidden = !IN || m === 'race'; stage.dataset.mode = m; S.paused = false; over = 0; finger = null;
   music.play(m === 'race' ? 'rift' : null);
 }
+// the race for everybody: what the game hands over from the server
+const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+async function meetSays(m) {
+  const what = meet.take(m);
+  if (what === 'go' && meet.mine && m.at < 30) { const mine = ++casting; field = meet.crew.map((c, i) => ({ name: i ? c.name : 'You', fleet: c.fleet, colour: COLOURS[c.colour][1] })); const pieces = await Promise.all(field.map((r) => loadPiece(dartOf(r.fleet)))); if (mine !== casting) return;
+    view.setRacers(pieces.map((piece, i) => ({ piece, colour: field[i].colour }))); S.heroFor = null; S.race = meet.race; view.reset(); view.keep(S.race); strip(field); say(''); ended = 0; mode('race'); hud(true); hero(); }
+  else if (what === 'grid') { if (!m.on && S.mode === 'race' && S.race === meet.race && !S.race.me.done) { ended = 0; choose().catch(fail); } meetWords(); }
+}
+function meetWords() {
+  if (S.mode !== 'start') return; const n = meet.line.length, t = `Next start in ${clockOf(meet.left())} · ${n < 2 ? 'you fly' : `${n} people fly`}${meet.place > 5 ? ' · full: you are in the one after' : ''}`;
+  put($('course'), t); put($('go'), clockOf(meet.left()));
+}
 let busy = false;
 async function begin() {
   if (busy) return; busy = true; sound.unlock(); music.unlock();
   try { if (S.race?.t > -RULE.lights) { seed++; await line(); } say(''); $('go').disabled = false; mode('race'); hud(true); } finally { busy = false; }
 }
-async function choose() { mode('start'); say(''); if (S.race.t > -RULE.lights) { seed++; await line(); } $('course').textContent = `${course.name}, ${course.laps} laps${kept.best ? ` · your best ${time(kept.best)}` : ''}${kept.level ? ` · rivals ${Math.min(LEVELS, kept.level) + 1} of ${LEVELS + 1}` : ''}`; }
+async function choose() { mode('start'); joining(); say(''); if (S.race.t > -RULE.lights) { seed++; await line(); } if (MEET) { meetWords(); return; } $('course').textContent = `${course.name}, ${course.laps} laps${kept.best ? ` · your best ${time(kept.best)}` : ''}${kept.level ? ` · rivals ${Math.min(LEVELS, kept.level) + 1} of ${LEVELS + 1}` : ''}`; }
 const time = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const TH = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 function finish() {
-  const R = S.race, place = R.order().indexOf(R.me), best = !(kept.best <= R.me.done); if (course.laps === 3 && !R.me.bot) { if (best) kept.best = R.me.done; if (!place) kept.level = Math.min(LEVELS, (kept.level ?? 0) + 1); keep(); }
+  const R = S.race, place = R.order().indexOf(R.me), best = !(kept.best <= R.me.done); if (course.laps === 3 && !R.me.bot) { if (best) kept.best = R.me.done; if (!place && !MEET) kept.level = Math.min(LEVELS, (kept.level ?? 0) + 1); keep(); }
   const n = R.me.gates + R.me.missed, small = document.createElement('small'); small.textContent = `${time(R.me.done)}${best ? ', your best yet' : kept.best ? `, best ${time(kept.best)}` : ''} · ${R.me.gates} of ${n} gates · ${R.me.rifts} ${R.me.rifts === 1 ? 'rift' : 'rifts'}`;
   $('won').replaceChildren(place ? `${TH[place]} place` : 'You won', small);
   const end = R.laps * course.tracks[0].len; let last = 0;
@@ -180,7 +196,7 @@ function finish() {
 let sayTo = 0;
 function say(word, { small = '', colour = 'var(--ink)', secs = 1 } = {}) { if (word && S.mode === 'result') return; $('say').replaceChildren(word, ...(small ? [Object.assign(document.createElement('small'), { textContent: small })] : [])); $('say').style.color = colour; $('say').classList.toggle('on', !!word); sayTo = clock + secs; }
 
-let clock = 0, over = 0, ended = 0;
+let clock = 0, over = 0, ended = 0, sent = 0;
 function happen(e) {
   const R = S.race; S.happened.push(e); if (S.happened.length > 400) S.happened.shift();
   if (e.who !== undefined) view.happen(e, R);
@@ -199,7 +215,7 @@ const buzz = (ms) => { if (S.mode !== 'race') return; try { navigator.vibrate?.(
 let glare = 0; const flash = () => { glare = 1; };
 function advance(dt) { // so many seconds
   clock += dt; const R = S.race;
-  if (S.mode === 'race' || S.mode === 'result') { over += dt * TPS; while (over >= 1) { over--; view.keep(R); for (const e of R.tick()) happen(e); } if (S.mode === 'race' && ended > 0 && (ended -= dt) <= 0) { ended = 0; finish(); } }
+  if (S.mode === 'race' || S.mode === 'result') { over += dt * TPS + (MEET && R === meet.race ? Math.max(-0.5, Math.min(2, meet.lag * 0.05)) : 0); if (R === meet?.race && (sent -= dt) <= 0) { sent = 0.12; tell({ race: 'at', r: R.pack(0) }); } while (over >= 1) { over--; view.keep(R); for (const e of R.tick()) happen(e); } if (S.mode === 'race' && ended > 0 && (ended -= dt) <= 0) { ended = 0; finish(); } }
   view.update(R, over, dt, { orbit: S.mode === 'start' });
   if (glare > 0 || $('flash').style.opacity !== '0') { glare = Math.max(0, glare - dt * 2.6); $('flash').style.opacity = String(glare * glare); }
   if (clock > sayTo) $('say').classList.remove('on'); if (S.mode === 'race') hud(); sound.engine(R.me.v, S.mode === 'race' && !S.paused);
@@ -222,14 +238,14 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 const held = new Set(), WAY = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1] };
 const lean = () => { let x = 0, y = 0; for (const k of held) { x += WAY[k][0]; y += WAY[k][1]; } S.race?.lean(Math.sign(x), Math.sign(y)); };
 addEventListener('keydown', (e) => { if (WAY[e.code] && S.mode === 'race') { e.preventDefault(); held.add(e.code); lean(); } }); addEventListener('keyup', (e) => { if (held.delete(e.code)) lean(); }); addEventListener('blur', () => { held.clear(); lean(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'race' && !ended) { S.paused = true; finger = null; sound.engine(0, false); say('Paused', { small: 'tap to go on', secs: 1e9 }); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'race' && !ended && !MEET) { S.paused = true; finger = null; sound.engine(0, false); say('Paused', { small: 'tap to go on', secs: 1e9 }); } });
 
 // ---- the controls ----
-for (const id of IDS) $('fleets').append(viewKey(FLEETS[id].name, ICONS[id], { data: { fleet: id }, onclick: () => { S.fleet = kept.fleet = id; keep(); show(); line().catch(fail); } }));
+for (const id of IDS) $('fleets').append(viewKey(FLEETS[id].name, ICONS[id], { data: { fleet: id }, onclick: () => { S.fleet = kept.fleet = id; keep(); show(); joining(); line().catch(fail); } }));
 const toKey = pickRow($('fleets'));
-COLOURS.forEach(([name, c], i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', name); b.style.setProperty('--c', rgb(c)); b.append(document.createElement('i')); b.onclick = () => { S.colour = kept.colour = i; keep(); show(); line().catch(fail); }; $('colours').append(b); });
+COLOURS.forEach(([name, c], i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', name); b.style.setProperty('--c', rgb(c)); b.append(document.createElement('i')); b.onclick = () => { S.colour = kept.colour = i; keep(); show(); joining(); line().catch(fail); }; $('colours').append(b); });
 function show() { for (const b of $('fleets').children) lit(b, b.dataset.fleet === S.fleet); toKey($('fleets').querySelector('.on')); [...$('colours').children].forEach((b, i) => lit(b, i === S.colour)); lit($('sound'), sound.on); lit($('full'), !!document.fullscreenElement); }
-$('go').onclick = $('again').onclick = () => begin().catch(fail); $('ships').onclick = $('leave').onclick = () => { ended = 0; sound.engine(0, false); choose().catch(fail); };
+$('go').onclick = $('again').onclick = () => (MEET ? choose() : begin()).catch(fail); $('ships').onclick = $('leave').onclick = () => { ended = 0; if (MEET) tell({ race: 'give' }); sound.engine(0, false); choose().catch(fail); };
 $('sound').onclick = () => { sound.on = kept.sound = !sound.on; keep(); sound.unlock(); show(); }; musicButton($('music'), music);
 $('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } show(); };
 if (IN) { $('out').hidden = S.mode === 'race'; $('out').onclick = () => parent.postMessage({ race: 'leave' }, location.origin); }   // from a fair in the game (games/lms/fair-doors.js)
@@ -247,6 +263,7 @@ function fail(e) { S.error = String(e?.message ?? e); S.loading = false; $('load
 (async () => {
   await step(0.15, 'Loading the ships…'); await line(); await step(0.7, 'Building the track…'); await engine.three.compileAsync(view.scene, view.camera).catch(() => {}); await step(1, 'Ready');
   $('load').hidden = true; S.loading = false; await choose(); view.dress();
+  if (MEET) { addEventListener('message', (e) => { if (e.source === parent && e.origin === location.origin && e.data?.race?.do) meetSays(e.data.race).catch(fail); }); $('go').disabled = true; $('ships').textContent = 'Next race'; $('again').hidden = true; tell({ race: 'ready' }); setInterval(() => { meetWords(); }, 250); }
 })().catch(fail);
 engine.start(); (S.asApp = () => gameApp({ busy: () => S.mode === 'race' }))();
 </script>

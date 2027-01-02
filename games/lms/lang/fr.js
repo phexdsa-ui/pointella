@@ -2476,5 +2476,16 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "Nine years later they called me Doctor. Doctor of Archaeology. I still like how it sounds.": "Neuf ans plus tard, ils m'ont appelé docteur. Docteur en archéologie. J'aime toujours comment ça sonne.",
 "Yes, a doctor who sells rubber ducks. But a man has to live, and ducks pay better than digging.": "Oui, un docteur qui vend des canards en plastique. Mais il faut bien vivre, et les canards paient mieux que les fouilles.",
 "You want to know what I save for? A school, on the world where I was born.": "Tu veux savoir pour quoi j'économise ? Une école, sur le monde où je suis né.",
-"With letters on every wall, and a place for every second son. Now you know me, Commander.": "Avec des lettres sur chaque mur, et une place pour chaque second fils. Maintenant tu me connais, commandant."
+"With letters on every wall, and a place for every second son. Now you know me, Commander.": "Avec des lettres sur chaque mur, et une place pour chaque second fils. Maintenant tu me connais, commandant.",
+"Next race in {time}": "Prochaine course dans {time}",
+"Six ships, {n} laps": "Six vaisseaux, {n} tours",
+"Last winner: {name}, {time}": "Dernière victoire : {name}, {time}",
+"See the fleets jump": "Regarde les flottes sauter",
+"Fly in the next race": "Voler dans la prochaine course",
+"Watch at {name}": "Regarder : {name}",
+"Practise alone": "S'entraîner seul",
+"Best times this week": "Meilleurs temps de la semaine",
+"{name} wins the race": "{name} gagne la course",
+"Lap {n} of {of} · {name} leads": "Tour {n} sur {of} · {name} en tête",
+"The race starts at the Racing fair": "La course part du Circuit"
 } };

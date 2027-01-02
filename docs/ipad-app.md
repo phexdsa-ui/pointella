@@ -53,7 +53,7 @@ whole screen with one big key, the others in a row below, films and tools under 
 | How it looks and works | `games/ipad.html` | no: the app takes the new page when it starts the next time, or when you come back from a game |
 | What the app itself can do | `ios/Pointella/` | yes, and the page says that a newer app is out |
 
-- A new page that does not say `window.__started` in 20 seconds gives way to the one in the app, and is not taken again.
+- A new page that does not say `window.__started` within 20 seconds of being loaded gives way to the one in the app, and is not taken again.
 - When the page needs something new of the app, `LEVEL` (`ios/tools/home.mjs`) and `level` (`HomeView.swift`) go up together: older apps keep the page they have.
 - What the list says of a pack goes to the page as it is, so a new word in it needs no new app.
 

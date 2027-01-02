@@ -14,6 +14,7 @@
 //   s3.lens                    the flat map's sums in this picture, for view.js (view.lens): at(x, y, h) on the screen, ground(sx, sy) the floor there, px(x, y) a
 //                              unit's px, tap(sx, sy) what a tap means, hidden(x, y), bodyR(k), ring(...) and line(...): dots on the floor, given anew every frame
 //   s3.play                    { selected, ghost }: your game: the picked fleets (Set), where a teleport would land ({ x, y }); null: only looking, a tap follows
+//   s3.race                    the race for everybody (race-live.js), or null
 //   s3.stage, s3.view (map-view.js), s3.state { ships, models, boxes, dots, flashes, following }
 import * as THREE from 'three';
 import { createStage } from '../../src/engine/stage.js';
@@ -23,7 +24,8 @@ import { createShipModels } from './ship-models.js';
 import { createSpace } from './system-space.js';
 import { R as WIDE, designOf } from './system-design.js';
 import { SUNS, skyFor } from './system-looks.js';
-import { beastModel, buildModel, flagshipOf, fleetShipOf, rimShip, shipOf } from './ship-art.js';
+import { WING } from './race-live.js';
+import { beastModel, buildModel, dartOf, flagshipOf, fleetShipOf, rimShip, shipOf } from './ship-art.js';
 import { formation } from './looks.js';
 import { MONSTERS, RULES, TEAMS, effectNow } from './rules.js';
 import { MONSTER_COLOUR } from './monsters.js';
@@ -178,6 +180,12 @@ export function createSystem3d({ canvas, host, fleetOf = () => null, also = null
     }
     if (g.station) { const s = g.station, at = spot(s.x, s.y), it = item('aerie', 'place', at, s.r * 2.1, 20, { team: s.team, what: 'aerie' }); if (it) { ship(buildModel(AERIE_MODEL), it, ahead(AERIE_DIR), COL[s.team] ?? BLUE); if (it.seen) ring(at, it.len * 0.6, 70, COL[s.team] ?? BLUE, 0.7, { spin: T * 0.04 }); } }
     if (g.toy) { const s = fairSpot(g), at = spot(s.x, s.y), it = item('fair', 'place', at, s.r * 2, 34, { what: 'fair', name: g.hub ? FAIRS[g.fair].name : '' }); if (it?.seen) { const k = it.len * 0.5, y = at.y + k * 0.6; fairDots(g.toy, T, (a, b, c, i, size, light) => { const [r, q, v] = dotColour(i); toy.setRGB(r / 255, q / 255, v / 255); dot(at.x + a * k, y + b * k, at.z + c * k, toy, light, k * 0.022 * size, 1.1); }, it.px > 260 ? 1 : it.px > 90 ? 2 : 4); } }
+    const r3 = api.race?.solid(g); if (r3) {   // the race for everybody (race-live.js): its course over the floor, the racers with the four that fly along
+      for (const [x, y, c, s] of r3.dots) { const p = spot(x, y, HIGH); dot(p.x, p.y, p.z, colour(c), s > 1 ? 1.6 : 1.5, U * 30 * s ** 0.5, s > 1 ? 4.5 : 3.4); }
+      for (const l of r3.leaps) ring(spot(l.x, l.y, HIGH), U * 260 * (0.2 + l.k), 30, colour(l.colour), 1 - l.k, { least: 2 });
+      for (const o of r3.ships) { const at = spot(o.x, o.y, HIGH), it = item(`r${o.i}`, 'racer', at, 110, 14, { name: o.name, color: o.colour }), dir = ahead(o.dir), side = V(-dir.z, 0, dir.x), c = colour(o.colour), k = dartOf(o.fleet); if (!it) continue;
+        for (const [a, b, m] of WING) ship(k, it, dir, c, { wash: 0.5, at: at.clone().addScaledVector(dir, a * it.len * 0.5).addScaledVector(side, b * it.len * 0.5), len: it.len * m, px: it.px * m });
+        if (it.seen) ring(at, it.len * 0.8, 18, c, 1.1, { least: 2 }); for (let i = 1; i < 12; i++) { const d = it.len * (0.8 + i * 0.3); dot(at.x - dir.x * d, at.y, at.z - dir.z * d, c, 1.3 * (1 - i / 12), it.len * 0.2, 2.4); } } }
     if (hall) { const s = hallSpot(g), at = spot(s.x, s.y), it = item('hall', 'place', at, s.r * 2, 16, { team: hall.team, what: 'hall', name: `[${hall.tag}]` }); if (it?.seen) { for (let j = 0; j < 5; j++) { const p = at.clone(); p.y += (j - 1) * it.len * 0.12; ring(p, it.len * [0.5, 0.46, 0.36, 0.24, 0.1][j], 44 - j * 7, GOLD, 0.9, { spin: T * 0.08 * (j % 2 ? 1 : -1) }); } } }
   }
   function living(dt) {
@@ -249,7 +257,7 @@ export function createSystem3d({ canvas, host, fleetOf = () => null, also = null
     const design = designOf(sys, { sky: sys.plan?.sky ?? skyFor(g.seed ?? 1, sys.sun.kind) }); space.build(design); const [r, gr, b] = SUNS[sys.sun.kind] ?? SUNS.yellow; lamp.color.setRGB(r, gr, b).lerp(WHITE, 0.5);
   }
   const api = {
-    stage, view, state, lens, play: null, get items() { return items; }, pick, follow, find, get space() { return space; },
+    stage, view, state, lens, play: null, race: null, get items() { return items; }, pick, follow, find, get space() { return space; },
     show(game, seat, from = null, standing = null) {
       g = game; me = seat; hall = standing; following = close = null; flashes = []; rise = 0; build(); stage.fit(); view.yaw = 0; view.pitch = 1.5;
       if (from) { view.seen.set(from.x * U, 0, from.y * U); view.zoom = from.span * U / (2 * SIZE * ROOM); } view.whole({ yaw: 0.3, ...all() });
