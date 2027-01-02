@@ -226,7 +226,8 @@ final class PackTests: XCTestCase {
         XCTAssertEqual((s["tabs"] as? [[String: Any]])?.count, 3); XCTAssertEqual(lms["tab"] as? String, "games"); XCTAssertEqual(lms["build"] as? Int, 0); XCTAssertNotNil(lms["tile"])
         shelf.home = "home"
         let new = try await store.refreshHome(build: HomeView.build, level: HomeView.level); XCTAssertTrue(new)
-        let second = HomeView(store: store); w.rootViewController = second
+        // in a window of its own: letting go of a web view in the middle of a test can throw in Apple's gesture code ("InvalidTransition ... deinit")
+        let second = HomeView(store: store), w2 = show(second); defer { w2.isHidden = true }
         let fresh = await wait(second.web, "document.title === 'fresh home'"); XCTAssertTrue(fresh)
         for _ in 0..<50 { if await store.state("home").ok { break }; try await Task.sleep(nanoseconds: 200_000_000) }
         let kept = await store.state("home"); XCTAssertTrue(kept.ok)
