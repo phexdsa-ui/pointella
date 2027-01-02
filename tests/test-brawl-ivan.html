@@ -24,7 +24,7 @@ const t = createChecks(document.getElementById('out')), { check, section } = t, 
 const s = () => frame.contentWindow?.__brawl, d = () => frame.contentDocument, load = async (url, ready) => { frame.src = url; await new Promise((r) => setTimeout(r, 300)); return until(ready, 120000); };
 try {
   section('who comes in what');
-  check('Ivan in his skirt and cape, dressed in gear or colours in his other look; everyone else as they were', firstLook('warrior') === 'coat' && firstLook('warrior', false) === null && Object.keys(RIGGED).every((id) => id === 'warrior' || !firstLook(id)));
+  check('Ivan in his skirt and cape, Vesper and Nyx in their coats, dressed in gear or colours in their other look; everyone else as they were', Object.keys(RIGGED).every((id) => firstLook(id) === (['warrior', 'femme-fatale', 'punk-woman'].includes(id) ? 'coat' : null) && firstLook(id, false) === null));
   localStorage.removeItem('pointella-outfits'); localStorage.setItem('brawl.how', '1');
 
   if (mine(1)) {

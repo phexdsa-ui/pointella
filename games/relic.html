@@ -85,7 +85,7 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
 // ?voice=0 no voices; ?seed=<n> always the same day; ?quick=1 every line is short (tests); ?px=1 pixels a dot of the screen (else the screen's own, at most 2, fewer on a slow phone)
 // ?try=<key>: one deal with that thing or customer, then back to the workshop (relic-workshop.html); it counts for nothing
 // tests read window.__relic (day, shop, stage, said, loading, error, frames, hold: the clock stands, run(s): so much further, skip())
-import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { RIGGED, dayLook, filesOf } from '../src/chars/cast/rigged.js';
 import { loadMore } from '../src/chars/moves/load-more.js';
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { moodOf } from '../src/chars/talk.js';
@@ -119,7 +119,7 @@ const pause = (secs) => new Promise((r) => { waits.push({ at: clock + (quick ? M
 
 // ---- loading ----
 const load = createLoader({ dots: $('steps'), msg: $('msg') }), step = (from, to) => (at, text) => load(from + (to - from) * at, text);
-const fetched = new Set(), ahead = (id) => { if (fetched.has(id)) return; fetched.add(id); const f = filesOf(id); for (const u of [f.texture, f.rigged, f.lines]) if (u) fetch(u).then((r) => r.arrayBuffer()).catch(() => {}); }; // the next customer's files, while this one still thinks
+const fetched = new Set(), ahead = (id) => { if (fetched.has(id)) return; fetched.add(id); const f = filesOf(id, undefined, dayLook(id)); for (const u of [f.texture, f.rigged, f.lines, ...(f.phone ?? f.worn ?? [])]) if (u) fetch(u).then((r) => r.arrayBuffer()).catch(() => {}); }; // the next customer's files, while this one still thinks
 
 // ---- who says what ----
 let line = null; // { who: 'dealer' | 'buyer', id, text, mood, v, t, secs, done }

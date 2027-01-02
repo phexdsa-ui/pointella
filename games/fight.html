@@ -92,7 +92,7 @@ const load = createLoader({ dots: $('steps'), msg: $('msg') }), step = (at, text
 const made = new Map(); // id -> the built character, kept for the next fight (the two last ones)
 async function build(id, part) {
   if (made.has(id)) return made.get(id);
-  const c = await buildTextured(scene, id, { jaw: true, look: firstLook(id), step: (at, text) => step((part + at) / 2, text) });
+  const c = await buildTextured(scene, id, { jaw: true, look: firstLook(id), phone: true, step: (at, text) => step((part + at) / 2, text) });
   c.worn?.fight(SIZES[id]);
   c.actor = createActor(c); // at rest, before it is put anywhere
   c.place = new THREE.Group(); let g = c.mesh; while (g.parent !== scene) g = g.parent; scene.add(c.place); c.place.add(g);

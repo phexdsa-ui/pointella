@@ -21,7 +21,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkWeb } from './check-web.mjs';
-import { RIGGED, SMALL, firstLook, filesOf, smallFiles } from '../../src/chars/cast/rigged.js';
+import { RIGGED, SMALL, dayLook, firstLook, filesOf, smallFiles } from '../../src/chars/cast/rigged.js';
 import { FLEETS } from '../../games/lms/fleets.js';
 import { SHIPS } from '../../src/ships/ships.js';
 import { TALK_LINES } from '../../src/chars/talk.js';
@@ -32,7 +32,8 @@ import { filmFiles } from '../../src/story/film-needs.js';
 const TOP = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
 const person = (id) => { const R = RIGGED[id], at = `src/chars/cast/models/${id}`; return [R.texture, R.rigged, R.lines, ...(R.worn ?? [])].filter(Boolean).map((f) => `${at}/${f}`).concat(`${at}/views/face.json`); };
-const cape = (id) => { const look = firstLook(id); if (!look) return []; const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...f.worn, f.face]; }; // the look someone fights in when they wear no gear
+const cape = (id) => { const look = firstLook(id); if (!look) return []; const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...(f.phone ?? f.worn), f.face]; }; // the look someone fights in when they wear no gear
+const near = (id) => { const look = dayLook(id); if (!look) return person(id); const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...(f.phone ?? f.worn), f.face]; }; // who stands close by in a talk, a scene or at the stall, in what they wear on an ordinary day
 const light = (id) => [`src/ships/game/${id}.bin`, `src/ships/game/${id}.webp`];
 const fighters = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff && !RIGGED[id].guest); // as IDS in games/brawl.html
 export const darts = Object.values(FLEETS).map((f) => f.fleet[0]);
@@ -44,7 +45,7 @@ const voiced = (id, texts) => texts.filter((t) => hasVoice(id, t)).map((t) => `s
 const textured = Object.keys(RIGGED).filter((id) => RIGGED[id].texture), dressed = textured.filter((id) => !RIGGED[id].stiff && !RIGGED[id].guest); // who the Character designer has: canDress in src/chars/gear/gear.js
 const clothes = (id) => Object.keys(RIGGED[id].looks ?? {}).flatMap((look) => { const f = filesOf(id, '', look); return [f.texture, f.rigged, f.lines, ...f.worn, f.face]; }); // the look with a cape or a coat, whose buffers it shows
 const hull = (id) => [`src/ships/models/${id}/${SHIPS[id].model}`, `src/ships/models/${id}/${SHIPS[id].lines}`];
-const PEOPLE_EACH = { id: 'people', title: 'the character', each: true, files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/paint.png'] };
+const PEOPLE_EACH = { id: 'people', title: 'the character', each: true, files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/coat/*.glb', 'src/chars/cast/models/*/paint.png'] };
 
 export const GAME_APPS = {
   brawl: {
@@ -71,9 +72,9 @@ export const GAME_APPS = {
   relic: {
     name: 'Relic Dealer', page: 'games/relic.html', pages: ['games/relic-workshop.html'], release: 'relic-dealer', apk: 'pointella-relic.apk',
     about: 'Ivan sells junk as ancient treasure: bluff your customers through the day.', first: 'The first start downloads the characters once (58 MB), then it plays offline.',
-    files: ['media/music/chill.mp3', 'src/chars/moves/*.bin', ...sellers.flatMap((id) => [...person(id), ...said(id)])],
+    files: ['media/music/chill.mp3', 'src/chars/moves/*.bin', ...sellers.flatMap((id) => [...near(id), ...said(id)])],
     bundles: [
-      { id: 'people', title: 'Ivan and his customers', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/*.bin'] },
+      { id: 'people', title: 'Ivan and his customers', files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/coat/*.glb', 'src/chars/moves/*.bin'] },
       { id: 'music', title: '', files: ['media/music/*.mp3'] },
     ],
   },
@@ -110,7 +111,7 @@ export const GAME_APPS = {
   scene: { // the scene itself plays in a frame
     name: 'Scene Editor', page: 'games/scene-editor.html', pages: ['games/scene.html'], release: 'scene-editor', apk: 'pointella-scene-editor.apk', tool: true,
     about: 'Write what two people say, pick who they are, their moods and the ships behind them, and play it.', first: 'People and ships download once, when a scene first has them, then it works offline.',
-    files: ['src/builds/models/vault/vault-light.glb', 'src/builds/models/vault/vault-low.glb', ...['solar', 'drill', 'station', 'turret', 'reactor', 'shipyard', 'dock', 'portal', 'grid', 'network'].map((id) => `src/builds/models/${id}/${id}-low.glb`), 'src/chars/gear/portraits/*.jpg', 'src/chars/voices/*/mouth.json', 'src/chars/voices/*/*.ogg', ...textured.flatMap(person), ...Object.keys(SHIPS).flatMap((id) => [...hull(id), ...light(id).filter((f) => existsSync(join(TOP, f)))]), // two ships have no light picture: the page draws a sign for them
+    files: ['src/builds/models/vault/vault-light.glb', 'src/builds/models/vault/vault-low.glb', ...['solar', 'drill', 'station', 'turret', 'reactor', 'shipyard', 'dock', 'portal', 'grid', 'network'].map((id) => `src/builds/models/${id}/${id}-low.glb`), 'src/chars/gear/portraits/*.jpg', 'src/chars/voices/*/mouth.json', 'src/chars/voices/*/*.ogg', ...textured.flatMap(near), ...Object.keys(SHIPS).flatMap((id) => [...hull(id), ...light(id).filter((f) => existsSync(join(TOP, f)))]), // two ships have no light picture: the page draws a sign for them
       ...Object.keys(RIGGED).filter((id) => !RIGGED[id].texture).flatMap((id) => [RIGGED[id].shape, RIGGED[id].rigged, 'views/face.json', ...['front', 'left', 'back', 'right'].map((v) => `views/${v}.jpg`)].map((f) => `src/chars/cast/models/${id}/${f}`))], // Jade, in dots
     bundles: [PEOPLE_EACH, { id: 'ships', title: '', each: true, files: ['src/ships/models/*/*.glb', 'src/builds/models/vault/*.glb'] }, { id: 'plans', title: '', files: ['src/builds/models/*/*-low.glb'] }, { id: 'pictures', title: '', files: ['src/ships/game/*'] }],
     stay: ['src/chars/voices/*/*.ogg'],

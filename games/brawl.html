@@ -264,7 +264,7 @@ let queue = Promise.resolve();
 const bodyOf = (i, say) => (queue = queue.catch(() => {}).then(() => build(i, say))); // one after the other, whoever asks
 async function build(i, say) {
   const id = S.ids[i], had = S.bodies[i]?.id === id ? S.bodies[i] : null; if (had && !changed(i)) { if (S.wears) await had.c.outfit?.set(outfitOf(id, i)).catch((e) => { S.noGear = e.message; }); return; } if (S.bodies[i] && !had) { toss(S.bodies[i]); S.bodies[i] = null; } // the same one in another look stays until that is here
-  const look = lookFor(id, i), size = SIZES[id] ?? 1; await loadMore(); const c = await buildTextured(scene, id, { jaw: true, step: say, look });
+  const look = lookFor(id, i), size = SIZES[id] ?? 1; await loadMore(); const c = await buildTextured(scene, id, { jaw: true, step: say, look, phone: true });
   c.look = look; c.worn?.fight(size);
   c.place = new THREE.Group(); c.place.visible = !!had?.c.place.visible; scene.add(c.place); c.outfit = look ? null : createOutfit(c, id, { root: c.place, ground: 0 }); await c.outfit?.set(outfitOf(id, i)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
   c.actor = createActor(c); let g = c.mesh; while (g.parent !== scene) g = g.parent; c.place.add(g);
