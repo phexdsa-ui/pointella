@@ -508,7 +508,7 @@ throws no shadow, so it shone into every fold), most on the inside. `tests/test-
 #### Gunslinger
 
 Phex: "can we do such gunslinger moves?". The key **Gunslinger** (Vesper in her coat; `?coat=1&gun=1`): a swing of her hips and her hand throw the coat back
-behind the holster (Phex: "she got to move the coat back with a swing of her hips"), the hand hovers over it, a fast draw, a shot from the hip with flash and smoke (`makeShot`), three turns
+behind the holster (Phex: "she got to move the coat back with a swing of her hips"), the hand hovers over it, a fast draw, a shot from the hip with flash and smoke (`makeShot`) and a bang made on the spot (`fired` counts it, `src/story/thuds.js` plays it, off with the Sound key), three turns
 on the trigger finger, three more flat over her open palm the other way round (`PALM`), back into the holster, a second swing of her hips that throws the coat closed, over and over.
 Her hand opens the coat (Phex, on shapes worked out by hand: "it aint working. and now the hand is stuck at start. any idea how to approach that different?"):
 it takes the front edge, sweeps it back behind the holster and lets go; there the edge stays tucked in till the second hip swing (Phex: "let it stay there

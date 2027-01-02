@@ -62,7 +62,7 @@ const HIPS = [[0.2, 0, 0, 0], [0.55, 0.09, 18, -5], [0.62, 0.06, 13, -3], [0.82,
 // cloth follows by its own weight. SWING: the rest of it leans round her too, gently, or its own shape would pull it back over the holster
 const SWING = { turn: 1.5, soft: 0.004 };
 const GRAB = 0.5, LETS = 1.02, OPENED = 6.3, EDGE = { y: -0.45, up: 0.2, down: 0.75, wide: 3, pinch: 0.9, lie: -0.1, tuck: [0.35, 0.1, -0.1] }; // when her hand takes the coat, lets go, and when it falls closed; where on the edge she takes it (y, and how far up and down from there, wide: lines beside the edge), how close together it is in her hand (pinch, lie), and how far under the coat she tucks it
-const STOPPER = 0.42, OPENS = 0.66, CLOSES = 6.36; // how thick the holster is for the coat; till when the coat hangs over it, and from when on it flies round its outside again
+const STOPPER = 0.34, OPENS = 0.66, CLOSES = 6.36; // how thick the holster is for the coat; till when the coat hangs over it, and from when on it flies round its outside again
 const PALM_UP = 1; // which side of the gun is up when the palm is
 const FINGERS = ['Index', 'Mid', 'Ring', 'Pinky', 'Thumb'], CURL = [1.2, 1.4, 0.9], POINT = [0.35, 1.0, 0.9];
 const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -163,12 +163,13 @@ export async function createGunplay(c) {
 
   let left = 0, lastT = 0; // she walks off in the middle of the show: what is left of it (1 to 0) and where it was
   const G = {
-    gun, holster, straps, shot, secs: KEYS.at(-1).t, now: { hold: false, spin: 0, palm: 0, k: 0 }, KEYS,
+    gun, holster, straps, shot, fired: 0, secs: KEYS.at(-1).t, now: { hold: false, spin: 0, palm: 0, k: 0 }, KEYS,
     body(t) { const w = t === null ? ease(left) : 1, h = { ...hipsAt((((t ?? lastT) % G.secs) + G.secs) % G.secs) }; if (!w) return null; for (const x of ['x', 'tip', 'turn']) h[x] *= w; const leg = [[0, 0, 1, -h.tip * RAD], [0, 1, 0, -h.turn * RAD]]; return { x: h.x, turns: { Hip: [[0, 1, 0, h.turn * RAD], [0, 0, 1, h.tip * RAD]], Waist: [[0, 0, 1, -h.tip * 1.2 * RAD], [0, 1, 0, -h.turn * 0.75 * RAD]], L_Thigh: leg, R_Thigh: leg } }; },
     step(t, { arms = null, swing = null, dt = 1 / 60 } = {}) { // t null: she only wears it, the gun in the holster, while another move goes on
       const wears = t === null; left = wears ? Math.max(0, left - dt / 0.3) : 1; moveBy();
       if (wears && !left) { if (arms) arms.sides[1].led = 0; if (edgeHold()) edgeHold().k = 0; swing?.sweep('coat', -1, 0, SWING.turn, SWING.soft); if (stopper) { const over = front(swing) > 0.12; stopper.r = over ? STOPPER : 0; stopper.limb = over; } behindCoat.value = 0.06; /* a run blows the coat back behind the holster: it may fall closed again */ inHolster(); shot.step(-1); for (const o of ghosts) o.visible = false; last = 0; G.now = { hold: false, spin: 0, palm: 0, k: 0 }; return; }
-      t = lastT = (((t ?? lastT) % G.secs) + G.secs) % G.secs; const fade = wears ? ease(left) : 1, s = keyAt(t), k = s.k * fade, h = hipsAt(t); if (arms) arms.sides[1].led = k; { takes(wears ? G.secs : t, swing); if (stopper) { // the coat's front edge says where the coat is: in front, it hangs over the holster, behind, it stays there, and in between the holster is not in its way (on a slow phone the coat comes later than the moment says)
+      const before = lastT; t = lastT = (((t ?? lastT) % G.secs) + G.secs) % G.secs; if (!wears && before < SHOT && t >= SHOT && t - before < 0.5) G.fired++; // it went off since the last picture
+      const fade = wears ? ease(left) : 1, s = keyAt(t), k = s.k * fade, h = hipsAt(t); if (arms) arms.sides[1].led = k; { takes(wears ? G.secs : t, swing); if (stopper) { // the coat's front edge says where the coat is: in front, it hangs over the holster, behind, it stays there, and in between the holster is not in its way (on a slow phone the coat comes later than the moment says)
         const z = front(swing), before = z > 0.12 || t < OPENS || t > CLOSES, behind = !before && z < -0.12; stopper.r = STOPPER * (before ? 1 : 0); stopper.limb = !behind; behindCoat.value = t < OPENS || t > CLOSES + 0.3 ? 0.06 : 0; } }
       const by = 1 - ease(s.at.length() / 0.9), turn = hipQ.clone().multiply(aim(s.up, s.side - h.turn)).slerp(thighQ.clone().multiply(slant).multiply(aim(s.up, s.side)), by), rolled = turn.clone().multiply(q.setFromAxisAngle(V(0, 1, 0), s.roll * RAD)), palmQ = rolled.multiply(heldIn.clone().invert()), at = home.clone().add(s.at).applyMatrix4(M).lerp(home.clone().add(s.at).applyMatrix4(MT), by); // near the holster it goes with her thigh, else with her hips
       if (k > 0) lead(at.clone().sub(guardIn.clone().applyQuaternion(palmQ)), palmQ, k);
