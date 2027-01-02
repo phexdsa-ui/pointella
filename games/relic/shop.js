@@ -16,6 +16,7 @@ import { createStage } from '../../src/engine/stage.js';
 import { createSurroundings } from '../../src/engine/surroundings.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildTextured } from '../../src/chars/cast/build-textured.js';
+import { dayLook } from '../../src/chars/cast/rigged.js';
 import { createActor, createTrack } from '../../src/chars/moves/play.js';
 import { createTalker, talkTurns, HEAD } from '../../src/chars/talk.js';
 import { makeGood, dropGood, MODELS } from './goods.js';
@@ -94,7 +95,7 @@ export function createShop(canvas, { host, pixels, onFrame, onSize } = {}) {
   const made = new Map(), S = { engine, three, scene, cam, dealer: null, buyer: null, good: null, gain: 1.7, shot: 'title', t: 0, made, moving: null };
   S.person = async (id, { step } = {}) => {
     if (made.has(id)) return made.get(id);
-    const c = await buildTextured(scene, id, { jaw: true, step });
+    const c = await buildTextured(scene, id, { jaw: true, look: dayLook(id), phone: true, step });
     c.id = id; c.actor = createActor(c); c.place = new THREE.Group(); let g = c.mesh; while (g.parent !== scene) g = g.parent; scene.add(c.place); c.place.add(g);
     c.talker = createTalker({ seed: made.size + 2 }); c.track = createTrack(); c.track.play(0, 'calm', { from: made.size * 2.1 }); c.back = null; c.place.visible = c.highlights.visible = false;
     c.highlights.material.uniforms.uScale.value = S.scale ?? 800;
@@ -133,7 +134,7 @@ export function createShop(canvas, { host, pixels, onFrame, onSize } = {}) {
     if (f.no) face.headYaw += Math.sin(S.t * 9) * 0.16 * f.no; if (f.yes) face.headPitch += Math.sin(S.t * 8) * 0.12 * f.yes;
     const turns = { Waist: [[1, 0, 0, c.lean = (c.lean ?? 0) + ((f.lean ?? 0) - (c.lean ?? 0)) * (1 - Math.exp(-dt * 4))]] }; talkTurns(turns, S.t, face, f.talking);
     c.place.position.set(c.x, -c.actor.floor, c.z); c.place.rotation.y = c.turn; c.place.updateMatrixWorld(true);
-    c.actor.apply(p, { turns, fist: 0.25 }); c.place.updateMatrixWorld(true); c.update(); c.face?.set(face); c.shown = face;
+    c.actor.apply(p, { turns, fist: 0.25 }); c.place.updateMatrixWorld(true); c.update({ dt }); c.face?.set(face); c.shown = face;
     { const y = c.actor.spot('Head').y - c.actor.floor; c.head = c.head == null ? y : c.head + (y - c.head) * (1 - Math.exp(-dt * 0.6)); }
   }
   S.update = (dt, faces = {}) => {

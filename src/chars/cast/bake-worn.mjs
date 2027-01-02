@@ -9,11 +9,14 @@ import { join, basename, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 
-// piece: [from, to, triangles, pixels of the colour and the normal picture, how much the form at a corner counts]; no pixels: it keeps its pictures and their places (few seams, no fine detail)
+// piece: [from, to, triangles, pixels of the colour and the normal picture, how far its two sides are drawn apart (an inside of its own would come through the leather in big triangles; world units, a person is 10 tall)]; no pixels: it keeps its pictures and their places (few seams, no fine detail)
 export const PHONE = {
   'ivan-skirt': ['warrior/coat/skirt.glb', 'warrior/coat/skirt-phone.glb', 14000, 2048],
   'ivan-cape': ['warrior/coat/cape.glb', 'warrior/coat/cape-phone.glb', 9000, 2048],
   'ivan-hair': ['warrior/coat/hair.glb', 'warrior/coat/hair-phone.glb', 14000, 1024],
+  'vesper-coat': ['femme-fatale/coat/coat.glb', 'femme-fatale/coat/coat-phone.glb', 14000, 2048],
+  'vesper-hair': ['femme-fatale/coat/hair.glb', 'femme-fatale/coat/hair-phone.glb', 14000, 1024],
+  'nyx-coat': ['punk-woman/coat/coat.glb', 'punk-woman/coat/coat-phone.glb', 18000, 2048, 0.05],
   'future-skirt': ['future/gown/skirt.glb', 'future/gown/skirt-phone.glb', 14000, 2048],
   'future-hair': ['future/hair.glb', 'future/gown/hair-phone.glb', 20000, 2048],
   'future-sleeve-l': ['future/gown/sleeve-l.glb', 'future/gown/sleeve-l-phone.glb', 3000, 0],
@@ -39,8 +42,11 @@ async function reader(texture, most) {
 // which way u and v of a picture run over a triangle, as the shader has it (three's getTangentFrame): both flat on the normal, the longer one 1 long
 function frame(N, e1, e2, d1, d2) { const a = cross(e2, N), b = cross(N, e1), T = a.map((x, k) => x * d1[0] + b[k] * d2[0]), B = a.map((x, k) => x * d1[1] + b[k] * d2[1]), m = Math.max(dot(T, T), dot(B, B)), s = m ? 1 / Math.sqrt(m) : 0; return [T.map((x) => x * s), B.map((x) => x * s)]; }
 
+// how big one of a model's own units is in the world
+const unitOf = (d, p) => { const node = d.getRoot().listNodes().find((x) => x.getMesh()?.listPrimitives().includes(p)); return node?.getWorldScale()[0] || 1; };
+
 for (const id of args.length ? args : Object.keys(PHONE)) {
-  const [from, to, FACES, PIXELS] = PHONE[id], d = await io.read(join(MODELS, from)), out = OUT ? join(OUT, basename(dirname(to)) + '-' + basename(to)) : join(MODELS, to);
+  const [from, to, FACES, PIXELS, APART = 0] = PHONE[id], d = await io.read(join(MODELS, from)), out = OUT ? join(OUT, basename(dirname(to)) + '-' + basename(to)) : join(MODELS, to);
   await d.transform(dequantize()); const prims = d.getRoot().listMeshes().flatMap((x) => x.listPrimitives()), p = prims[0]; if (prims.length !== 1) throw new Error(`${id}: ${prims.length} meshes, made for one`);
   const get = (s) => p.getAttribute(s).getArray(), P = new Float32Array(get('POSITION')), N = new Float32Array(get('NORMAL')), U = new Float32Array(get('TEXCOORD_0')), J = new Uint16Array(get('JOINTS_0')), W = new Float32Array(get('WEIGHTS_0')), I = new Uint32Array(p.getIndices().getArray()), n = P.length / 3, mat = p.getMaterial();
   // 1. fewer triangles: corners in one place count as one, whatever their place in the picture; those that stay keep their bones and weights
@@ -82,7 +88,7 @@ for (const id of args.length ? args : Object.keys(PHONE)) {
     if (lost) console.log(id, `${lost} dots found no surface near them`);
   }
   const pick = (X, w, T) => { const o = new T(own.length * w); own.forEach((i, k) => o.set(X.subarray(i * w, i * w + w), k * w)); return o; };
-  for (const s of p.listSemantics()) p.setAttribute(s, null); put('POSITION', 'VEC3', pick(P, 3, Float32Array)); put('NORMAL', 'VEC3', Float32Array.from(nor)); put('TEXCOORD_0', 'VEC2', Float32Array.from(uv)); put('JOINTS_0', 'VEC4', pick(J, 4, Uint16Array)); put('WEIGHTS_0', 'VEC4', pick(W, 4, Float32Array));
+  for (const s of p.listSemantics()) p.setAttribute(s, null); const place = pick(P, 3, Float32Array); if (APART) { const scale = unitOf(d, prims[0]); for (let i = 0; i < place.length; i++) place[i] += nor[i] * APART / 10 / scale; } /* the files are made for a person 1 tall */ put('POSITION', 'VEC3', place); put('NORMAL', 'VEC3', Float32Array.from(nor)); put('TEXCOORD_0', 'VEC2', Float32Array.from(uv)); put('JOINTS_0', 'VEC4', pick(J, 4, Uint16Array)); put('WEIGHTS_0', 'VEC4', pick(W, 4, Float32Array));
   p.setIndices(d.createAccessor().setType('SCALAR').setArray(own.length > 65535 ? Uint32Array.from(index) : Uint16Array.from(index)).setBuffer(buffer));
   await d.transform(prune({ keepExtras: true, keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); await io.write(out, d);
   console.log(id, `${I.length / 3} -> ${index.length / 3} triangles, ${n} -> ${own.length} corners, ${charts} pieces, off by ${(off * 100).toFixed(2)} %,`, `${Math.round(fs.statSync(join(MODELS, from)).size / 1000)} -> ${Math.round(fs.statSync(out).size / 1000)} kB`);

@@ -67,7 +67,7 @@ function paint(dt) {
     if (shown) { $('say').className = THEM.includes(who) ? 'them' : ''; if ($('say').dataset.key !== key) { $('say').dataset.key = key; $('say').replaceChildren(Object.assign(document.createElement('b'), { textContent: VOICES[who].name }), text); } } state.speaking = !over;
     if (talkers[who]) faces[who] = { talking: !over, text, at: pos, level, mouth: said ? said.mouth() : null, mood }; } else state.speaking = false;
   if (!shown && $('say').textContent) { $('say').replaceChildren(); $('say').dataset.key = ''; }
-  for (const [id, T] of Object.entries(talkers)) { const f = r.shot.faces?.[id]; state.faces[id] = { ...T.update(dt || 0.016, { mood: f?.mood ?? 'neutral', ...faces[id], tune: RIGGED[id].tune }) }; if (f?.pain) state.faces[id].lidL = state.faces[id].lidR = Math.max(f.pain, state.faces[id].lidL ?? 0); }
+  for (const [id, T] of Object.entries(talkers)) { const f = r.shot.faces?.[id]; state.faces[id] = { ...T.update(dt || 0.016, { mood: f?.mood ?? 'neutral', ...faces[id], tune: (intro.people.who[id]?.c.R ?? RIGGED[id]).tune }) }; if (f?.pain) state.faces[id].lidL = state.faces[id].lidR = Math.max(f.pain, state.faces[id].lidL ?? 0); }
 }
 state.faces = {};
 async function speak(L) {

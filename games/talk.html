@@ -68,7 +68,7 @@
 // engine's face rig (src/chars/face-rig.js) with the talk's parameters (src/chars/talk.js), as in the scene.
 // ?who=<id>&view=dots|model|textured&parts=1&talk=1&close=1&mood=<preset>&n=<density>&px=<n> (pixels fixed); drag to turn; tests read window.__talk.
 import * as THREE from 'three';
-import { RIGGED } from '../src/chars/cast/rigged.js';
+import { RIGGED, dayLook } from '../src/chars/cast/rigged.js';
 import { buildRigged, meshWeights } from '../src/chars/cast/build-rigged.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
@@ -195,7 +195,7 @@ async function show(who) {
 async function loadTextured() { // the textured model, as the scene draws it (build-textured.js), the first time it is asked for
   if (!c || c.tex || !RIGGED[c.who].texture) return;
   $('load').hidden = false;
-  const who = c.who, tex = await buildTextured(texWorld, who, { step, jaw: true });
+  const who = c.who, tex = await buildTextured(texWorld, who, { step, jaw: true, look: dayLook(who), phone: true });
   if (c?.who !== who) { tex.dispose(); return; }
   c.tex = tex; setClose(state.close); setHighlights(state.highlights);
   state.textured = { who, jawVerts: tex.jawVerts, nose: tex.nose, frame: tex.frame, face: tex.face };
@@ -243,8 +243,9 @@ dressKeys(document);
 }
 
 // ---- the talk: a line typed at the scene's pace, its sounds and mood (talk.js), a pause, the next line
+const tuneNow = () => (state.view === 'textured' && c?.tex ? c.tex.R : RIGGED[state.who]).tune; // a new outfit has a face of its own
 function talkStep(now, dt) {
-  if (!state.talking) { $('line').textContent = ''; return talker.update(dt, { talking: false, tune: RIGGED[state.who].tune, mood: state.mood ?? 'neutral' }); }
+  if (!state.talking) { $('line').textContent = ''; return talker.update(dt, { talking: false, tune: tuneNow(), mood: state.mood ?? 'neutral' }); }
   const text = LINES[state.line % LINES.length], line = state.line;
   if (state.saidLine !== line) { // a new line: said aloud when the character has it (the typing waits for it a moment)
     state.saidLine = line; state.saying = null; voice.stop();
@@ -260,7 +261,7 @@ function talkStep(now, dt) {
   const saying = state.at < text.length, mood = state.mood ?? moodOf(text);
   state.lineMood = mood;
   $('line').innerHTML = ''; const b = document.createElement('b'); b.textContent = PRESETS[mood].label + ' · '; $('line').append(b, text.slice(0, Math.floor(state.at)));
-  return talker.update(dt, { talking: saying, tune: RIGGED[state.who].tune, text, at: state.at, mood, level: waits ? 0 : saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+  return talker.update(dt, { talking: saying, tune: tuneNow(), text, at: state.at, mood, level: waits ? 0 : saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
 }
 
 // ---- drawing: idle sway; the face from the talk's parameters; state.hold = { t, params } holds all still (tests)
@@ -287,7 +288,7 @@ function draw(now) {
     c.model.face.set(params);
     engine.draw(world, cam);
   } else {
-    c.tex.view.update(w, h); c.tex.update(); c.tex.face.set(params);
+    c.tex.view.update(w, h); c.tex.update({ dt: H ? 0 : dt }); /* held for a still picture: the clothes hold too */ c.tex.face.set(params);
     c.tex.highlights.material.uniforms.uScale.value = c.tex.view.focal;
     const v = c.tex.view, T = v.target; camT.position.fromArray(v.position); camT.lookAt(T[0], T[1], T[2]);
     camT.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; camT.aspect = w / h; camT.updateProjectionMatrix();
