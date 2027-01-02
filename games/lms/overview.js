@@ -20,6 +20,10 @@ import { fleetState } from './fleet-state.js';
 import { STRUCT, BUILD } from './build.js';
 import { MISSION_NAMES, MISSION_ICON } from './mercs.js';
 import { xyText } from './places.js';
+import { uniquesOf } from './staff.js';
+import { PLACES, PLACE_IDS } from './fittings.js';
+import { SKILL_ICON } from './staff-view.js';
+import { nameOf, portraitOf } from './commander.js';
 import { crestCanvas } from './crest.js';
 import { ti, dotIcons } from '../../ui/icons.js';
 import { countdown, t as txt, lower, tn as txn } from '../../ui/text.js';
@@ -51,11 +55,22 @@ export function overviewRows(g, me, { asks = [], flags = [], war = [] } = {}) {
     const at = c.mission && g.P(c.seat), rest = !c.mission && c.breakUntil > g.T;
     return { id: `m${c.id}${c.mission ? 'on' : rest ? 'rest' : ''}`, icon: 'merc', text: `${c.name}: ${c.mission ? lower(MISSION_NAMES[c.mission.kind]) : rest ? txt('on a break') : txt('ready')}`, bits: [{ t: c.name }, { i: c.mission ? MISSION_ICON[c.mission.kind] : rest ? 'wait' : 'ok' }], ki: at ? 'pin' : 'help', left: rest ? c.breakUntil - g.T : null, key: at ? txt('Go') : rest ? null : txt('Call'), act: at ? { go: { x: at.x, y: at.y } } : { mercs: true }, idle: !at && !rest };
   }), 'mercs');
+  // your command crew (Phex: "we still can have an overview of thr active skills and cooldowns somewhere hidden"): each skill that works now with whose it
+  // is, then how long until the commander, the gear and the trees may change again
+  if (p.staff && !p.away) {
+    const S = p.staff;
+    add(txt('Skills'), 'people', uniquesOf(p).map((u) => {
+      const left = S.wait.skills[u.id] ?? 0, ready = !(left > 0);
+      return { id: `u${u.id}`, icon: SKILL_ICON[u.id], text: `${u.name} (${nameOf(u.who)}): ${u.about}`, bits: [{ face: u.who }, { t: u.name }, ...(ready ? [{ i: 'ok' }] : [])], left: ready ? null : left, idle: ready, key: u.tap && ready ? txt('Use') : null, ki: SKILL_ICON[u.id], act: { skill: u.id } };
+    }), 'crew');
+    const wait = (id, icon, word, left) => (left > 0 ? [{ id: `w${id}`, icon, text: word, bits: [{ t: word }], left, idle: true }] : []);
+    add(txt('Can change again'), 'wait', [...wait('crew', 'people', txt('Commander and seats'), S.wait.crew), ...wait('trees', 'pick', txt('New trees for nothing'), S.wait.trees), ...PLACE_IDS.flatMap((k) => wait(k, PLACES[k].icon, PLACES[k].name, S.wait.places[k] ?? 0))], 'crew');
+  }
   return out;
 }
 // what the tab counts: all that runs, not what waits at home or is ready
 // Phex: "overview needs tabs inside"
-export const TABS = [['fleets', 'send', () => txt('Fleets')], ['war', 'attack', () => txt('War')], ['flags', 'flag', () => txt('Flags')], ['build', 'build', () => txt('Building')], ['mercs', 'merc', () => txt('Mercs')]];
+export const TABS = [['fleets', 'send', () => txt('Fleets')], ['war', 'attack', () => txt('War')], ['flags', 'flag', () => txt('Flags')], ['build', 'build', () => txt('Building')], ['mercs', 'merc', () => txt('Mercs')], ['crew', 'people', () => txt('Crew')]];
 // the tabs inside War and Flags
 const SUBS = { wing: ['wing', () => txt('Wing')], team: ['team', () => txt('Team')], pve: ['monster', () => txt('PvE')] };
 const countOf = (groups) => groups.reduce((n, q) => n + (q.tab === 'war' ? q.rows.length : running([q])), 0);
@@ -73,6 +88,7 @@ export function createOverview({ tab, panel, veil, rows, act, all = () => true }
   function show(id) { if (at !== id) { at = id; body.replaceChildren(); body.scrollTop = 0; } last = -1e9; api.tick(performance.now()); }
   function bit(b) {
     if (b.i) { const s = document.createElement('span'); s.innerHTML = ti(b.i); return s.firstChild; }
+    if (b.face) { const e = document.createElement('span'); e.className = 'fc'; e.style.backgroundImage = `url("${portraitOf(b.face)}")`; return e; }
     const e = document.createElement('span'); e.textContent = b.no ?? b.t; if (b.no) e.className = 'no'; if (b.c) e.style.color = b.c; return e;
   }
   function row(r) {

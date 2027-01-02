@@ -8,6 +8,10 @@ import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, BUILD_HALO } from './ring.js';
 import { STRUCT, STRUCT_IDS, teamPays, ownKind } from './build.js';
 import { RIFT } from './rift.js';
+import { DO_SKILL, SKILL_WAIT, hasUnique, restOf, uniquesOf } from './staff.js';
+import { SKILL_ICON } from './staff-view.js';
+import { nameOf } from './commander.js';
+import { discLabel } from './hud.js';
 import { t as txt, inLang, tn as txn } from '../../ui/text.js';
 
 export function createSkills(ui) {
@@ -35,7 +39,7 @@ export function createSkills(ui) {
     const L = ui.g.bld.room(ui.ME, k), own = ownKind(k), spot = buildAt ? ui.g.bld.spot(ui.ME, k, buildAt.x, buildAt.y).why : null;
     if (spot) return { s: 'nope', why: txt('Not here: {why}', { why: spot }) };
     if (!first(k) && L.cmdUsed >= L.cmd) return { s: 'nope', why: own ? txt('Your command is full: {cmdUsed} of {cmd} structures of your own', { cmdUsed: L.cmdUsed, cmd: L.cmd }) : txt('Command full: {cmdUsed} of {cmd} structures', { cmdUsed: L.cmdUsed, cmd: L.cmd }) };
-    if (!first(k) && L.logUsed >= L.log) return { s: 'wait', why: txt('Wait: {logUsed} of {log} convoys and drones are out', { logUsed: L.logUsed, log: L.log }) };
+    if (!first(k) && !(ui.g.P(ui.ME).staff?.arm > 0) && L.logUsed >= L.log) return { s: 'wait', why: txt('Wait: {logUsed} of {log} convoys and drones are out', { logUsed: L.logUsed, log: L.log }) };
     if (!canPay(k)) return { s: 'short', why: txt('Not enough to pay for it') };
     return { s: 'go', why: '' };
   }
@@ -92,6 +96,11 @@ export function createSkills(ui) {
     dotIcon(abort, 'close');
     abort.addEventListener('click', (e) => { e.stopPropagation(); closeBuild(); ui.unhint(); });
     box.append(abort);
+    if (hasUnique(ui.g.P(ui.ME), 'thirdarm')) {   // Third arm beside it (Phex: "construction also has a button"): the next two things need no convoy of their own
+      const two = document.createElement('button'); two.className = 'pt-disc two'; two.append('×2', document.createElement('small'));
+      two.addEventListener('click', (e) => { e.stopPropagation(); const r = ui.g.crew(ui.ME, { do: 'use', id: 'thirdarm', fid: null }); ui.hint(r.ok ? txt('Third arm: the next two things you build need no logistics') : txt('Third arm: {why}', { why: inLang(r.why) }), 3000); updateBuild(); });
+      box.append(two);
+    }
     const mid = document.createElement('button'); mid.className = 'pt-disc mid';
     mid.title = txt('Pick a structure on the ring, then press here to build it');
     mid.addEventListener('click', (e) => {
@@ -125,6 +134,12 @@ export function createSkills(ui) {
       const taken = STRUCT[k].one && ui.g.structs.some((s) => s.team === team && s.kind === k), ds = taken ? 'nope' : buildState(k).s;
       b.classList.toggle('short', ds === 'short'); b.classList.toggle('on', k === buildKind); b.classList.toggle('nope', ds === 'nope'); b.classList.toggle('wait', ds === 'wait');
       dotSign(b, ds === 'nope' || ds === 'wait' ? ds : null);
+    }
+    const two = box.querySelector('.two');
+    if (two) {
+      const S = ui.g.P(ui.ME).staff, left = S?.wait.skills.thirdarm ?? 0, on = S?.arm > 0, t2 = on ? `${S.arm}x` : left > 0 ? short(left) : '';
+      two.classList.toggle('live', on); two.classList.toggle('used', !on && left > 0); two.title = on ? txn(S.arm, 'Third arm: {n} more thing without logistics', 'Third arm: {n} more things without logistics') : txt('Third arm: the next two things you build need no logistics');
+      if (two.lastChild.textContent !== t2) two.lastChild.textContent = t2;
     }
     const mid = box.querySelector('.mid'), st = buildKind ? buildState(buildKind) : null;
     if (buildKind && mid.dataset.icon !== `st-${buildKind}`) { dotIcon(mid, `st-${buildKind}`); mid.style.setProperty('--k', KIND_COLOUR[buildKind]); }
@@ -191,9 +206,44 @@ export function createSkills(ui) {
   $('sk-fortify').addEventListener('click', useFortify);
   const useDouble = () => { const r = ui.g.double(ui.ME); ui.hint(r.ok ? (r.now ? txn(r.now, '2x points in your {n} fight', '2x points in your {n} fights') : txt('2x points in your next fight')) : `2x: ${r.why}`, 3000); updateSkills(); };
   $('sk-double').addEventListener('click', useDouble);
-  // the same two in a fight in 3D (fight-page.js); 2x only where there are points
+  // ---------- the crew's skills you tap (staff.js): beside Fortify, here and in a fight's keys (Phex: "we got already placed for active
+  // combat skills"). Each is there while somebody in charge or in a seat has it. One target: it goes there at once; more: you tap one
+  const short = (s) => (s >= 3600 ? `${Math.ceil(s / 3600)} h` : s > 99 ? `${Math.ceil(s / 60)} m` : `${Math.ceil(s)} s`);
+  const crewSkills = () => { const p = ui.g.P(ui.ME); return p?.staff && !p.away ? uniquesOf(p).filter((u) => u.tap && u.id !== 'thirdarm') : []; };
+  const skillAims = (id) => ui.g.fleets.filter((f) => f.ships > 0 && (id === 'loudmouth' ? f.owner === ui.ME && f.state === 'monster' : f.battle && ui.g.hostile(f.owner, ui.ME) && ui.g.P(ui.ME).fleets.some((q) => q.battle === f.battle)));
+  const skillUsed = (id) => (id === 'charm' ? skillAims(id).length > 0 && skillAims(id).every((f) => ui.g.B(f.battle)?.charm?.includes(ui.ME)) : false);
+  const wordOf = (u) => (u.id === 'plug' ? txt('Plug') : u.name);   // under its key: one short word
+  const skillLeft = (id) => ui.g.P(ui.ME).staff.wait.skills[id] ?? 0;
+  const SKILL_SAY = { charm: (f) => txt('Charm: {name} holds its fire for {n} s', { name: fleetName(f), n: DO_SKILL.charm }), plug: (f) => txt('Pull the plug: {name} has no effect for {n} s', { name: fleetName(f), n: DO_SKILL.plug }), loudmouth: (f) => txt('Loudmouth: the monster turns to {name}', { name: fleetName(f) }) };
+  const fleetName = (f) => (f.owner === ui.ME ? txt('your fleet {n}', { n: f.idx + 1 }) : txt('{who}\'s fleet {n}', { who: ui.g.P(f.owner).name, n: f.idx + 1 }));
+  function skillAt(id, f) {
+    const r = ui.g.crew(ui.ME, { do: 'use', id, fid: f.id }), u = crewSkills().find((q) => q.id === id);
+    ui.hint(r.ok ? SKILL_SAY[id](f) : `${u?.name ?? ''}: ${inLang(r.why)}`, 2600); if (r.ok && ui.mode === `u-${id}`) setMode(ui.mode); if (r.ok) ui.hint(SKILL_SAY[id](f), 2600); updateSkills(); return r;
+  }
+  function useSkill(id, aims = skillAims(id)) {
+    const u = crewSkills().find((q) => q.id === id); if (!u) return; if (ui.mode === `u-${id}`) { setMode(ui.mode); return; }
+    if (skillLeft(id) > 0) { ui.hint(txt('{name}: ready again in {left}', { name: u.name, left: short(skillLeft(id)) }), 2400); return; }
+    if (!aims.length) { ui.hint(id === 'loudmouth' ? txt('{name}: works while a fleet of yours fights a monster', { name: u.name }) : txt('{name}: works while you fight an enemy fleet', { name: u.name }), 2800); return; }
+    if (aims.length === 1) { skillAt(id, aims[0]); return; }
+    setMode(`u-${id}`, id === 'loudmouth' ? txt('{name}: tap the fleet of yours the monster shall go for', { name: u.name }) : txt('{name}: tap an enemy fleet in your fight', { name: u.name }));
+  }
+  // in a fight's own keys: the fleet with the most ships on the other side there (for Loudmouth: of yours), so nothing has to be aimed in 3D (choice)
+  const skillHere = (id) => { const k = ui.fightPage?.key ?? '', n = Number(k.slice(1)), all = skillAims(id).filter((f) => (id === 'loudmouth' ? f.mon === n : f.battle === n)); return all.length ? [all.reduce((a, f) => (f.ships > a.ships ? f : a))] : []; };
+  const skillItems = () => crewSkills().map((u) => { const left = skillLeft(u.id), off = left > 0 || skillUsed(u.id); return { id: u.id, icon: SKILL_ICON[u.id], label: wordOf(u), title: `${u.name} (${nameOf(u.who)}): ${u.about}`, n: off ? 0 : 1, note: left > 0 ? short(left) : skillUsed(u.id) ? '0x' : '1x', run: () => useSkill(u.id, skillHere(u.id)) }; });
+  function crewKeys() {
+    const list = crewSkills(), box = $('skills'), at = $('sk-double');
+    for (const b of [...box.querySelectorAll('.uq')]) if (!list.some((u) => `sk-u-${u.id}` === b.id)) { if (ui.mode === b.id.slice(3)) setMode(ui.mode); b.remove(); }
+    for (const u of list) {
+      let b = $(`sk-u-${u.id}`);
+      if (!b) { b = document.createElement('button'); b.className = 'pt-disc uq'; b.id = `sk-u-${u.id}`; dotIcon(b, SKILL_ICON[u.id]); b.append(document.createElement('small')); discLabel(b, wordOf(u)); b.addEventListener('click', () => useSkill(u.id)); at.before(b); }
+      const left = skillLeft(u.id), n = left > 0 ? short(left) : skillUsed(u.id) ? '0x' : '', s = b.querySelector('small'); b.title = `${u.name} (${nameOf(u.who)}): ${u.about}`;
+      if (s.textContent !== n) s.textContent = n; b.classList.toggle('ready', !n && skillAims(u.id).length > 0);
+      b.style.background = left > 0 ? `conic-gradient(rgba(5,7,15,.7) ${Math.min(1, left / restOf(ui.g.P(ui.ME), u.id))}turn, var(--night-600) 0)` : '';
+    }
+  }
+  // the same in a fight in 3D (fight-page.js); 2x only where there are points
   const fightItems = () => { const p = ui.g.P(ui.ME); return [{ id: 'fortify', icon: 'fortify', label: txt('Fortify'), title: $('sk-fortify').title, n: p.fortifyN, left: p.fortifyUntil - ui.g.T, total: RULES.fortifyS, run: useFortify },
-    ...(ui.g.mode === 'chill' || ui.g.rift ? [] : [{ id: 'double', icon: 'double', label: txt('Double'), title: $('sk-double').title, n: p.doubleN, live: !!p.double, run: useDouble }])]; };
+    ...(ui.g.mode === 'chill' || ui.g.rift ? [] : [{ id: 'double', icon: 'double', label: txt('Double'), title: $('sk-double').title, n: p.doubleN, live: !!p.double, run: useDouble }]), ...skillItems()]; };
   // the flags' ring opens in the middle of what you see; with room, beside your mothership when that is there
   function flagStart() {
     const W = innerWidth, H = innerHeight, m = ui.view.toScreen(ui.g.P(ui.ME).x, ui.g.P(ui.ME).y), near = Math.hypot(m.x - W / 2, m.y - H / 2) < 130;
@@ -205,7 +255,7 @@ export function createSkills(ui) {
   $('sk-view').addEventListener('click', () => { if (ui.fightPage.isOpen) { ui.toMap(); wide = false; } wide = !wide; if (wide) ui.view.fit(); else ui.focusHome(); });
 
   function updateSkills() {
-    const p = ui.g.P(ui.ME);
+    const p = ui.g.P(ui.ME); crewKeys();
     const cd = (id, ready, total) => {
       const b = $(id), left = Math.max(0, ready - ui.g.T);
       b.querySelector('small').textContent = left > 0 ? Math.ceil(left) : '';
@@ -230,7 +280,7 @@ export function createSkills(ui) {
   }
 
   return {
-    setMode, foldBuild, openBuild, updateBuild, openBrk, closeBrk, updateBrk, fightItems, updateSkills,
+    setMode, foldBuild, openBuild, updateBuild, openBrk, closeBrk, updateBrk, fightItems, updateSkills, skillAims, skillAt, useSkill,
     get swallowTap() { return swallowTap; }, set swallowTap(v) { swallowTap = v; }, get brkPid() { return brkPid; }, get buildKind() { return buildKind; },
   };
 }

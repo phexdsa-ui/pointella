@@ -345,6 +345,7 @@ const setup = createSetup(ui), { buildSetup, pickFaction, showShips, drawShipTil
 // 🏗: what you and your team built here (built-view.js; Phex: "plan an overview of built things in galaxy")
 const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, onClose: () => builtToggle(false), gl: () => q.get('gl') !== '0', isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
   sysName: () => (galaxy && galHere >= 0 ? galaxy.systems[galHere]?.name : ''),
+  onDock(m) { const r = g.crew(ME, m); hint(!r.ok ? inLang(r.why) : m.do === 'dock' ? txt(':docked: Your mothership docks: one minute') : txt(':docked: Undocked'), 2600); },
   onAct(act, s) {   // the page's keys are rules commands (online they go to the server)
     if (act === 'arm') { hint(txt(':takedown: Tap again to take it down'), 3000); return null; }
     const r = g[act](ME, s.id);

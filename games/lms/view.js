@@ -40,6 +40,7 @@ import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './mon
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { fxPainter } from './fx-gl.js';
 import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from './monster-fx.js';
+import { WAIT } from './staff.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
 import { drawFair } from './fair-art.js';
@@ -425,6 +426,16 @@ export function createView(canvas, g, opts = {}) {
     }
   }
 
+  // a mothership docking: a ring of dots that fills in its minute; docked: a dotted link to its station and a quiet ring (staff.js)
+  function drawDocks() {
+    for (const p of g.players) {
+      if (!p.docking && !p.docked) continue; const own = p.id === me, [sx, sy] = S(p.x, p.y); if (!onScreen(sx, sy, 200)) continue;
+      const col = own ? C['mood-mint'] : teamColor(p.team), st = (g.structs ?? []).filter((s) => s.kind === 'station' && s.team === p.team && s.built).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      const k = p.docked ? 1 : 1 - p.docking.left / WAIT.dock, n = 48, r = Math.max(20, 96 * P.z), d = Math.max(1, 2.2 * Math.min(1, P.z * 2));
+      for (const on of [true, false]) { ctx.fillStyle = on ? alpha(col, p.docked ? 0.6 : 0.95) : alpha(C['ink-muted'], 0.3); ctx.beginPath(); for (let i = 0; i < n; i++) if (i / n < k === on) { const a = -Math.PI / 2 + i / n * Math.PI * 2; dotPath(sx + Math.cos(a) * r, sy + Math.sin(a) * r, d); } ctx.fill(); }
+      if (st && own) { const [tx, ty] = S(st.x, st.y), l = Math.hypot(tx - sx, ty - sy), m = Math.min(80, Math.floor((l - r) / 9)); ctx.fillStyle = alpha(col, 0.5); ctx.beginPath(); for (let i = 1; i < m; i++) { const q = (r + (i + (T * (p.docked ? 0.6 : 2)) % 1) * 9) / l; dotPath(sx + (tx - sx) * q, sy + (ty - sy) * q, d * 0.8); } ctx.fill(); }
+    }
+  }
   // a teleport on its way (Phex: "needs an appearing animation"): the mothership
   // forms at the new spot out of dots that gather in, a ring of dots counts the
   // charge down, and the fleets it brings get a dotted trail to it. Tap it to abort.
@@ -822,7 +833,7 @@ export function createView(canvas, g, opts = {}) {
     drawBattles(); lap?.('battles');
     if (g.guard) drawGuard(ctx, g, { S, z: P.z, t: T, W, H });   // the Aerie Guard's patrols, under the people's ships
     drawMotherships(); lap?.('ms');
-    drawTeleports();
+    drawTeleports(); drawDocks();
     if (rift) drawWormholes(ctx, g, { S, z: P.z, t: T, W, H });   // both ends of every jump, for everyone
     lap?.('jumps');
     drawFleets(); lap?.('fleets');
