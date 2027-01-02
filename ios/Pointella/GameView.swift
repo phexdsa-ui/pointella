@@ -3,7 +3,7 @@ import WebKit
 
 /// An installed pack on the whole screen. It watches that the page starts (window.__started), and a swipe in from the left edge shows
 /// the way back to the app's own page: an iPad has no back key.
-final class GameView: PageView, WKScriptMessageHandler, UIGestureRecognizerDelegate {
+final class GameView: PageView, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, UIGestureRecognizerDelegate {
     private let pack: OpenPack, store: PackStore
     private var watch: Timer?, looks = 0, ended = Date.distantPast
     private let way = UIButton(configuration: .filled())
@@ -27,16 +27,30 @@ final class GameView: PageView, WKScriptMessageHandler, UIGestureRecognizerDeleg
         share(title, text) { say({ do: 'share', title: String(title), text: String(text) }); },
         close() { say({ do: 'home' }); },
         signInLink() { return true; },
+      });
+      // a tool saves files and uses what was copied (games/game-app.js; ToolActivity.java on Android). A film says when it is on: here nothing has to change for it
+      window.Tool = Object.freeze({
+        save(name, text) { say({ do: 'save', name: String(name), text: String(text) }); },
+        copy(text) { say({ do: 'copy', text: String(text) }); },
+        pasted() { return window.webkit.messageHandlers.asks.postMessage('pasted'); },
       }); })();
     """
     override func prepare(_ c: WKWebViewConfiguration) {
         c.userContentController.addUserScript(WKUserScript(source: GameView.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        c.userContentController.add(Weak(self), name: "game")
+        let me = Weak(self)
+        c.userContentController.add(me, name: "game")
+        c.userContentController.addScriptMessageHandler(me, contentWorld: .page, name: "asks")
     }
-    private final class Weak: NSObject, WKScriptMessageHandler { // the web view holds its handlers for good
+    private final class Weak: NSObject, WKScriptMessageHandler, WKScriptMessageHandlerWithReply { // the web view holds its handlers for good
         weak var to: GameView?
         init(_ to: GameView) { self.to = to }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { to?.userContentController(c, didReceive: m) }
+        func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) async -> (Any?, String?) { await to?.userContentController(c, didReceive: m) ?? (nil, "gone") }
+    }
+    /// What the page asks and waits for.
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) async -> (Any?, String?) {
+        guard m.frameInfo.securityOrigin.host == pack.id, m.body as? String == "pasted" else { return (nil, "no such thing") }
+        return (UIPasteboard.general.string ?? "", nil) // the iPad asks first whether it may
     }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let b = m.body as? [String: Any], m.frameInfo.securityOrigin.host == pack.id else { return }
@@ -44,8 +58,22 @@ final class GameView: PageView, WKScriptMessageHandler, UIGestureRecognizerDeleg
         case "outside": openOutside((b["url"] as? String).flatMap(URL.init(string:)))
         case "share": share(b["title"] as? String ?? "", b["text"] as? String ?? "")
         case "home": goHome()
+        case "save": save(b["name"] as? String ?? "", b["text"] as? String ?? "")
+        case "copy": UIPasteboard.general.string = b["text"] as? String ?? ""
         default: break
         }
+    }
+
+    /// The iPad's own "where to" for a file a tool made.
+    private func save(_ name: String, _ text: String) {
+        guard presentedViewController == nil else { return }
+        let to = FileManager.default.temporaryDirectory.appendingPathComponent(GameView.fileName(name))
+        guard (try? Data(text.utf8).write(to: to)) != nil else { return }
+        present(UIDocumentPickerViewController(forExporting: [to], asCopy: true), animated: true)
+    }
+    static func fileName(_ s: String) -> String {
+        let n = String(s.map { $0.isLetter || $0.isNumber || " ._-".contains($0) ? $0 : "-" }.prefix(80)).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        return n.isEmpty ? "pointella.json" : n
     }
 
     override func viewDidLoad() {
@@ -61,7 +89,7 @@ final class GameView: PageView, WKScriptMessageHandler, UIGestureRecognizerDeleg
         look.background.strokeColor = UIColor(red: 0.345, green: 0.471, blue: 0.722, alpha: 1); look.background.strokeWidth = 1.5
         look.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 20)
         way.configuration = look; way.isHidden = true; way.accessibilityIdentifier = "all-games"
-        way.addAction(UIAction { [weak self] _ in self?.goHome() }, for: .touchUpInside)
+        way.addAction(UIAction { [weak self] _ in self?.takeWay() }, for: .touchUpInside)
         way.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(way)
         NSLayoutConstraint.activate([way.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
@@ -70,10 +98,13 @@ final class GameView: PageView, WKScriptMessageHandler, UIGestureRecognizerDeleg
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     @objc private func edgeSwipe(_ g: UIScreenEdgePanGestureRecognizer) { if g.state == .began { showWay() } }
     func showWay() {
-        hide?.cancel(); way.isHidden = false
+        hide?.cancel(); way.isHidden = false; way.configuration?.title = deeper ? "Back" : "All games"
         let h = DispatchWorkItem { [weak self] in self?.way.isHidden = true }; hide = h
         DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: h)
     }
+    /// Another page of the pack is open than the one it started on (the Galaxy designer opens a system): the way leads back to that first.
+    private var deeper: Bool { web.canGoBack && web.url?.path != "/" + (page.split(separator: "?").first.map(String.init) ?? page) }
+    private func takeWay() { if deeper { way.isHidden = true; web.goBack() } else { goHome() } }
     var wayShown: Bool { !way.isHidden }
     func goHome() { presentingViewController?.dismiss(animated: true) }
 

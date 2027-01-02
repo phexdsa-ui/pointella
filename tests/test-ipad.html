@@ -4,8 +4,8 @@
 <script src="../test-errors.js"></script>
 <title>Pointella: the iPad app's page</title>
 <!--
-  The iPad app's own page (docs/ipad-app.md, games/ipad.html) with a made-up app behind it and simulated touches: get, play, update and
-  remove a game, what it says when something goes wrong, a newer app. The app's side (signature, unpacking, big files, the game on the
+  The iPad app's own page (docs/ipad-app.md, games/ipad.html) with a made-up app behind it and simulated touches: what the list shows,
+  choosing, tabs, get, play, update and remove, what it says when something goes wrong, a newer app, six screen sizes. The app's side (signature, unpacking, big files, the game on the
   screen) is Swift: ios/PointellaTests, run in an iPad simulator by .github/workflows/ios.yml.
 -->
 <style>
@@ -19,7 +19,8 @@
 import { createChecks, tap, until, frameErrors, keepStorage } from './test-touch.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), frame = document.getElementById('stage');
 const W = () => frame.contentWindow, D = () => frame.contentDocument, el = (id) => D().getElementById(id), seen = (e) => !!e && e.getClientRects().length > 0;
-const one = (id) => D().querySelector(`[data-pack="${id}"]`), keys = (id) => [...one(id).querySelectorAll('button')].filter(seen), key = (id, word) => keys(id).find((b) => b.textContent === word), said = (id) => one(id).querySelector('.said').textContent, words = (id) => keys(id).map((b) => b.textContent).join();
+const tile = (key) => D().querySelector(`.tile[data-key="${key}"]`), row = () => [...D().querySelectorAll('.tile')].map((t) => t.dataset.key).join(), on = () => D().querySelector('.tile.on')?.dataset.key, said = () => el('said').textContent;
+const words = () => ['main', 'open', 'gone'].map(el).filter(seen).map((b) => b.textContent).join(), has = (key, part) => seen(tile(key).querySelector(part)), tab = (id) => D().querySelector(`.pt-tab[data-tab="${id}"]`);
 try {
   section('in a browser');
   frame.src = '../games/ipad.html';
@@ -28,54 +29,81 @@ try {
 
   section('in the app');
   const calls = [], waiting = {};
-  const S = { build: 50, core: 50, problem: '', packs: [
-    { id: 'lms', title: 'Last Man Standing', text: 'Fleets.', art: 'thumbs/lms-logo.jpg', build: 0, bytes: 0, newer: 0, fits: true },
-    { id: 'dice', title: 'Dice <b>table</b>', text: 'Roll.', art: '', build: 7, bytes: 2e6, newer: 0, fits: true },
-    { id: 'later', title: 'Later', text: 'Soon.', art: '', build: 0, bytes: 0, newer: 0, fits: false }] };
+  const PIC = 'thumbs/ipad/brawl.webp', TILE = 'thumbs/ipad/brawl-tile.webp', none = { build: 0, bytes: 0, newer: 0, fits: true };
+  const S = { build: 50, core: 50, problem: '', tabs: [{ id: 'games', title: 'Games', icon: 'games', go: 'Play' }, { id: 'films', title: 'Films', icon: 'film', go: 'Watch' }, { id: 'empty', title: 'Empty', icon: 'build', go: 'Open' }], packs: [
+    { id: 'lms', title: 'Last Man Standing', text: 'Fleets.', tab: 'games', art: PIC, tile: TILE, logo: 'thumbs/ipad/lms-logo.webp', ...none },
+    { id: 'dice', title: 'Dice', text: '', tab: 'games', ...none, build: 7, bytes: 2e6, items: [{ id: 'a', title: 'Dice <b>table</b>', short: 'Dice', text: 'Roll.', art: PIC, tile: TILE, page: 'a.html' }, { id: 'b', title: 'Tower', short: 'Tower', text: 'Fall.', art: PIC, tile: TILE, page: 'b.html' }] },
+    { id: 'later', title: 'Later', text: 'Soon.', tab: 'nobody knows', ...none, fits: false },
+    { id: 'films', title: 'Films', text: '', tab: 'films', ...none, build: 3, items: [{ id: 'one', title: 'A film', short: 'Film', text: 'About.', note: '2:12 · 57 MB', art: PIC, tile: TILE, page: 'f.html' }] }] };
   const copy = () => JSON.parse(JSON.stringify(S)), P = (id) => S.packs.find((p) => p.id === id);
   const core = { postMessage(m) {
-    calls.push(m.id ? `${m.do} ${m.id}` : m.do);
+    calls.push([m.do, m.id, m.item].filter(Boolean).join(' '));
     if (m.do === 'get') return new Promise((ok, no) => { waiting.ok = () => { Object.assign(P(m.id), { build: 900, bytes: 12e6, newer: 0 }); ok(copy()); }; waiting.no = (why) => no(new Error(why)); });
     if (m.do === 'remove') { Object.assign(P(m.id), { build: 0, bytes: 0 }); return Promise.resolve(copy()); }
     return Promise.resolve(m.do === 'state' || m.do === 'check' ? copy() : true);
   } };
   Object.defineProperty(W(), 'webkit', { configurable: true, value: { messageHandlers: { core } } });
   await W().__ipad.start();
-  check('the games are there, each with its own keys', words('lms') === 'Get' && words('dice') === 'Play,Remove', `${words('lms')} | ${words('dice')}`);
+  check('the games are there, a tile each, both things of one pack too', row() === 'lms,dice/a,dice/b,later', row());
+  check('one it does not know the tab of is a game', !!tile('later'));
   check('it asks what is there, then looks for news', calls.join() === 'state,check', calls.join());
-  check('a name from the list is only text', one('dice').querySelector('h2').textContent === 'Dice <b>table</b>' && !one('dice').querySelector('h2 b'));
-  check('a game that needs a newer app cannot be got, and says why', key('later', 'Get').disabled && /newer/.test(said('later')));
-  check('the size on this iPad', said('dice') === '2 MB on this iPad', said('dice'));
+  check('it says that it runs', W().__started === true);
+  check('tabs only for what has something in it', [...D().querySelectorAll('.pt-tab')].map((t) => t.textContent).join() === 'Games,Films' && tab('games').ariaSelected === 'true');
+  check('the first is on the stage, with its picture and its logo', on() === 'lms' && await until(() => D().querySelector('#bg img.on')?.src.endsWith(PIC), 5000) && seen(el('logo')) && !seen(el('name')));
+  check('what is not on this iPad can only be got, and its tile says so', words() === 'Get' && has('lms', '.get') && !has('dice/a', '.get'), words());
+
+  section('choosing');
+  await tap(tile('dice/a'), { win: W() });
+  check('a tap puts it on the stage and starts nothing', on() === 'dice/a' && calls.length === 2 && words() === 'Play,Remove', words());
+  check('a name from the list is only text', el('name').textContent === 'Dice <b>table</b>' && !el('name').querySelector('b'));
+  check('the size on this iPad', said() === '2 MB on this iPad', said());
+  check('how to come back from a game, until it was done', seen(el('hint')));
+  await tap(el('main'), { win: W() }); check('Play opens that one of the pack', calls.at(-1) === 'open dice a', calls.at(-1));
+  await tap(tile('dice/a'), { win: W() }); check('a tap on the chosen tile plays it too', calls.at(-1) === 'open dice a' && calls.length === 4);
+  check('after that nobody has to be told the way back', await until(() => !seen(el('hint')), 2000));
+  await tap(tile('later'), { win: W() });
+  check('a game that needs a newer app cannot be got, and says why', words() === 'Get' && el('main').disabled && /newer/.test(said()), said());
+  await tap(tab('films'), { win: W() });
+  check('the Films tab: its own row, its own word, and how long it is', row() === 'films/one' && el('main').textContent === 'Watch' && said() === '2:12 · 57 MB', `${row()} ${words()} ${said()}`);
+  await tap(tab('games'), { win: W() });
+  check('back at the games the same one is chosen', on() === 'later');
   check('the app is the newest: no word about it', !seen(el('core')));
 
   section('get and play');
-  await tap(key('lms', 'Get'), { win: W() });
-  check('a tap gets it, and the keys are away meanwhile', calls.at(-1) === 'get lms' && !keys('lms').length && /Downloading/.test(said('lms')), said('lms'));
+  await tap(tile('lms'), { win: W() }); await tap(el('main'), { win: W() });
+  check('a tap gets it, and the keys are away meanwhile', calls.at(-1) === 'get lms' && words() === '' && /Downloading/.test(said()), said());
   W().coreSays({ id: 'lms', stage: 'download', pct: 40 });
-  check('how far it is, in words and dots', said('lms') === 'Downloading 40%' && one('lms').querySelector('.dots').style.width === '40%', said('lms'));
+  check('how far it is, in words and dots, on the stage and on its tile', said() === 'Downloading 40%' && el('rail').firstChild.style.width === '40%' && has('lms', '.rail') && tile('lms').querySelector('.rail i').style.width === '40%', said());
+  await tap(tile('dice/b'), { win: W() }); check('meanwhile another can be chosen and played', words() === 'Play,Remove' && has('lms', '.rail')); await tap(tile('lms'), { win: W() });
   W().coreSays({ id: 'lms', stage: 'models', pct: 50 });
-  check('... and what it is at', said('lms') === 'Getting the big files 50%', said('lms'));
+  check('... and what it is at', said() === 'Getting the big files 50%', said());
   waiting.ok();
-  check('then it can be played', await until(() => words('lms') === 'Play,Remove', 3000), words('lms'));
-  await tap(key('lms', 'Play'), { win: W() });
+  check('then it can be played', await until(() => words() === 'Play,Remove' && !has('lms', '.get') && !has('lms', '.rail'), 3000), words());
+  await tap(el('main'), { win: W() });
   check('a tap plays it', calls.at(-1) === 'open lms');
 
   section('update');
   P('lms').newer = 901; W().coreSays({ refresh: true });
-  check('back from the game, an update is out: take it or play first', await until(() => words('lms') === 'Update,Play,Remove', 3000), words('lms'));
-  await tap(key('lms', 'Play'), { win: W() });
+  check('back from the game, an update is out: a dot on its tile, take it or play first', await until(() => words() === 'Update,Play,Remove' && has('lms', '.new'), 3000), words());
+  await tap(el('open'), { win: W() });
   check('playing first is one tap', calls.at(-1) === 'open lms');
-  await tap(key('lms', 'Update'), { win: W() });
+  await tap(el('main'), { win: W() });
   waiting.no('There is no internet right now.');
-  check('no internet: it says so, and the game is still there', await until(() => said('lms') === 'There is no internet right now.' && words('lms') === 'Update,Play,Remove', 3000), said('lms'));
-  await tap(key('lms', 'Update'), { win: W() }); waiting.ok();
-  check('the next try works, and the words are gone', await until(() => words('lms') === 'Play,Remove' && /12 MB/.test(said('lms')), 3000), said('lms'));
+  check('no internet: it says so, and the game is still there', await until(() => said() === 'There is no internet right now.' && words() === 'Update,Play,Remove', 3000), said());
+  await tap(el('main'), { win: W() }); waiting.ok();
+  check('the next try works, and the words are gone', await until(() => words() === 'Play,Remove' && /12 MB/.test(said()), 3000), said());
 
   section('remove');
-  await tap(key('dice', 'Remove'), { win: W() });
-  check('one tap only asks', !calls.includes('remove dice') && !!key('dice', 'Really remove?'));
-  await tap(key('dice', 'Really remove?'), { win: W() });
-  check('the second one removes it', calls.at(-1) === 'remove dice' && await until(() => words('dice') === 'Get', 3000), words('dice'));
+  await tap(tile('dice/a'), { win: W() }); await tap(el('gone'), { win: W() });
+  check('one tap only asks, and says that both go', !calls.includes('remove dice') && el('gone').textContent === 'Really remove (all of it)?', el('gone').textContent);
+  await tap(tile('dice/b'), { win: W() }); check('choosing another takes the question back', el('gone').textContent === 'Remove');
+  await tap(el('gone'), { win: W() }); await tap(el('gone'), { win: W() });
+  check('the second one removes it', calls.at(-1) === 'remove dice' && await until(() => words() === 'Get' && has('dice/a', '.get'), 3000), words());
+
+  section('the list says what is on it');
+  const was = S.packs; S.packs = [was[3], { id: 'new', title: 'Brand new', text: 'x', tab: 'games', art: 'thumbs/ipad/brawl.webp', ...none }, was[0]]; W().coreSays({ refresh: true });
+  check('another list: another row, in its order, with no new page', await until(() => row() === 'new,lms', 3000), row());
+  check('the chosen one is gone: the first is on the stage', on() === 'new' && el('name').textContent === 'Brand new'); S.packs = was;
 
   section('the app itself');
   Object.assign(S, { core: 51, problem: 'The new build did not start, so you are back on the one before.' }); W().coreSays({ refresh: true });
@@ -83,10 +111,17 @@ try {
   check('what went wrong in a game stands at the top', seen(el('problem')) && /did not start/.test(el('problem').textContent));
   await tap(el('coreGet'), { win: W() });
   check('its key shows the download', calls.at(-1) === 'outside');
-  for (const [w, h] of [[360, 640], [1024, 768]]) {
-    frame.style.width = `${w}px`; frame.style.height = `${h}px`; await until(() => W().innerWidth === w, 2000);
-    const all = [...D().querySelectorAll('button')].filter(seen).map((b) => b.getBoundingClientRect());
-    check(`${w} x ${h}: nothing sticks out, every key is big enough for a thumb, none overlap`, D().documentElement.scrollWidth <= w && all.every((r, i) => r.height >= 44 && r.width >= 44 && r.right <= w && all.every((q, j) => j <= i || q.left >= r.right || q.right <= r.left || q.top >= r.bottom || q.bottom <= r.top)));
+  Object.assign(S, { problem: '' }); P('lms').newer = 902; P('lms').build = 900; W().coreSays({ refresh: true }); await until(() => has('lms', '.new'), 3000); await tap(tile('lms'), { win: W() });
+  for (const [w, h] of [[360, 640], [390, 844], [844, 390], [1024, 768], [1376, 1032], [1032, 1376]]) {
+    frame.style.width = `${w}px`; frame.style.height = `${h}px`; await until(() => W().innerWidth === w && W().innerHeight === h, 2000);
+    for (const [key, t] of [['lms', 'games'], ['films/one', 'films']]) {
+      if (tab(t).ariaSelected !== 'true') await tap(tab(t), { win: W() }); if (on() !== key) await tap(tile(key), { win: W() }); await new Promise((r) => setTimeout(r, 250));
+      const box = (e) => e.getBoundingClientRect(), keys = [...D().querySelectorAll('button')].filter(seen), parts = [...keys.filter((b) => !b.matches('.tile')), ...['foot', 'logo', 'name', 'text', 'said', 'core', 'row'].map(el).filter(seen)], bad = [];
+      for (const b of keys) { const r = box(b); if (r.height < 43.5 || r.width < 43.5) bad.push(`${b.id || b.dataset.key || b.dataset.tab} small`); }
+      parts.forEach((a, i) => { const r = box(a); if (r.left < -0.5 || r.right > w + 0.5 || r.top < -0.5 || r.bottom > h + 0.5) bad.push(`${a.id || a.dataset.tab} out`);
+        for (const b of parts.slice(i + 1)) { const q = box(b); if (!a.contains(b) && !b.contains(a) && q.left < r.right - 0.5 && q.right > r.left + 0.5 && q.top < r.bottom - 0.5 && q.bottom > r.top + 0.5) bad.push(`${a.id || a.dataset.tab} on ${b.id || b.dataset.tab}`); } });
+      check(`${w} x ${h}, ${key}: nothing overlaps or sticks out, every key is big enough for a thumb`, !bad.length, bad.join(', '));
+    }
   }
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
 } catch (e) { check('the checks ran to the end', false, e.stack); }

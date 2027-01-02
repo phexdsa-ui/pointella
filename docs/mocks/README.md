@@ -228,3 +228,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [neon-realistic.jpg](galaxy/neon-realistic.jpg): the galaxy map in Neon (left) and Realistic, all of it and close by, as built (2026-12-30; Phex: "neon and realistic. make a setup switch")
 - [planets-suns.jpg](systems/planets-suns.jpg): planets and suns of the System designer, as they were, A black glass, B real worlds out of dots,
   C real by day and glass by night ([../system-designer.md](../system-designer.md), "Planets and suns"). Phex picked B. Built.
+
+## iPad app
+
+- [start-stage.jpg](ipad/start-stage.jpg): the start page "Stage" (2027-01-01), one of three, behind [../ipad-app.md](../ipad-app.md).

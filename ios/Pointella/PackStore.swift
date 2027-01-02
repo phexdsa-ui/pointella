@@ -116,12 +116,13 @@ final class OpenPack: @unchecked Sendable {
     static let tags = ["res", "res-2", "res-3", "res-4"] // the same as in android/tools/upload-res.sh
     static func addresses(res sha: String) -> [URL] { tags.map { URL(string: "\(releases)\($0)/\(sha)")! } }
 
-    /// A file over 1 MB is in the Android app itself, not in its set: here it comes from where that build took it. Its hash decides, not the place.
+    /// A file over 1 MB, or one of an app's many voices, is in the Android app itself, not in its set: here it comes from where that build took it,
+    /// or from the site. Its hash decides, not the place.
     static func addresses(stay path: String, branch: String) -> [URL] {
         let enc = { (s: String) in s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? s }
         if path.hasPrefix("vendor/npm/") { return [URL(string: "https://cdn.jsdelivr.net/npm/" + enc(String(path.dropFirst(11))))!] }
         let raw = "https://raw.githubusercontent.com/phexdsa-ui/pointella/"
-        return [branch, "main"].map { URL(string: "\(raw)\($0)/\(enc(path))")! }
+        return [branch, "main"].map { URL(string: "\(raw)\($0)/\(enc(path))")! } + [URL(string: "https://phexdsa-ui.github.io/pointella/" + enc(path))!]
     }
 
     /// The file of a path: in the pack, or a big one, downloaded first when it is not here yet. nil: the pack has none.
@@ -147,12 +148,18 @@ final class OpenPack: @unchecked Sendable {
         }
     }
 
-    /// The files over 1 MB, fetched with the pack, so it starts without the internet.
+    static let atOnce = 8
+    /// The files that are not in the bundle, fetched with the pack, so it starts without the internet. Several at once: the Scene editor has 2400 voices.
     func stays(_ progress: (Double) -> Void) async throws {
         let all = items.values.filter { $0.stay == true }
-        for (i, f) in all.enumerated() {
-            _ = try await store.get(f.sha, f.size, from: OpenPack.addresses(stay: f.path, branch: branch))
-            progress(Double(i + 1) / Double(all.count))
+        var next = all.makeIterator(), done = 0
+        try await withThrowingTaskGroup(of: Void.self) { [store, branch] group in
+            func more() {
+                guard let f = next.next() else { return }
+                group.addTask { _ = try await store.get(f.sha, f.size, from: OpenPack.addresses(stay: f.path, branch: branch)) }
+            }
+            for _ in 0..<OpenPack.atOnce { more() }
+            while try await group.next() != nil { done += 1; progress(Double(done) / Double(all.count)); more() }
         }
     }
 
@@ -204,15 +211,34 @@ actor PackStore {
 
     private var catalogFile: URL { root.appendingPathComponent("packs.json") }
     /// The newest list of packs this iPad has: the app's own, or a newer one it downloaded.
-    func catalog(own: Data) throws -> Catalog {
+    func catalog(own: Data) throws -> Catalog { try Catalog.read(catalogData(own: own)) }
+    /// The same as it was written: the page reads more of it than the app does.
+    func catalogData(own: Data) throws -> Data {
         let mine = try Catalog.read(own)
-        guard let d = try? Data(contentsOf: catalogFile), let c = try? Catalog.read(d), (c.build ?? 0) >= (mine.build ?? 0) else { return mine }
-        return c
+        guard let d = try? Data(contentsOf: catalogFile), let c = try? Catalog.read(d), (c.build ?? 0) >= (mine.build ?? 0) else { return own }
+        return d
     }
     func refreshCatalog(own: Data) async throws -> Catalog {
         let d = try await signed(OpenPack.releases + "ipad/packs.json"), c = try Catalog.read(d)
         if (c.build ?? 0) >= (try catalog(own: own).build ?? 0) { try d.write(to: catalogFile, options: .atomic) } // an older one is never taken
         return try catalog(own: own)
+    }
+
+    // ---- the app's own page ----
+
+    private static func fits(_ s: PackSet, _ level: Int) -> Bool { s.app == "home" && (s.native.flatMap { Int($0) } ?? .max) <= level }
+    /// The downloaded page, when it is newer than the one in the app and asks nothing of it that it can't do.
+    func home(build: Int, level: Int) -> OpenPack? {
+        guard state("home").build > build, let p = try? open(Catalog.home), p.build > build,
+              let d = try? Data(contentsOf: p.dir.appendingPathComponent(".list.json")), let s = try? PackSet.read(d), PackStore.fits(s, level) else { return nil }
+        return p
+    }
+    /// Downloads a newer one. true: there is one now, to be shown at the next good moment
+    func refreshHome(build: Int, level: Int) async throws -> Bool {
+        let s = state("home"), l = try await list(Catalog.home).1
+        guard l.build > max(build, s.build), l.build != s.bad, PackStore.fits(l, level) else { return false }
+        try await install(Catalog.home) { _, _ in }
+        return true
     }
 
     // ---- packs ----
@@ -301,7 +327,7 @@ actor PackStore {
     func tidy(_ packs: [Catalog.Pack]) async {
         guard busy.isEmpty else { return }
         var keep: Set<String> = []
-        for p in packs {
+        for p in packs + [Catalog.home] {
             let s = state(p.id)
             for b in [s.build, s.prev] where b > 0 {
                 guard let o = try? read(p, b) else { return } // not readable: rather keep all
