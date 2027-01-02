@@ -62,6 +62,7 @@ import { createArena } from '../../games/brawl/net.js';
 import { FAIRS } from '../../games/lms/fairs.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 import { createStand } from './stand.js';
+import { createMarket } from './market.js';
 import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
 import { cleanTales, mergeTales, contactToday, dayOf } from '../../games/lms/tales.js';
@@ -393,6 +394,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     const h = house(), text = JSON.stringify({ t: 'stand', list: standing().map(line), house: h?.stand.about ? { size: h.size, seen: h.stand.count, ...h.stand.about } : null });
     for (const [say, had] of lounge) if ((!only || say === only) && had !== text) { lounge.set(say, text); say(JSON.parse(text)); }
   }
+  const market = createMarket(), marketFair = FAIRS.findIndex((f) => f.id === 'market');   // Ivan's day for each who sells there (market.js, docs/lms/market.md)
   // ---------- the galaxy ----------
   const systems = () => matches.filter((m) => m.sys !== null && !m.done);
   const awake = (id) => systems().find((m) => m.sys === id) ?? null;
@@ -887,7 +889,7 @@ if (w.what === 'soon') tellThing(w.token, w.sys, `Your ${name} at ${at} falls ap
           switch (m.do) {
             case undefined: tell(); return;
             // the looks a phone kept before the server did (step 4a): taken once, when the server has none (choice)
-            // its junk is not: a phone could write any number, and the market will pay for it one day (choice)
+            // its junk is not: a phone could write any number, and the market pays for it (choice)
             case 'adopt': if (!had) { const c = cleanCollection(m.looks); c.junk = {}; Object.assign(col, c); seen(); } tell(); return;
             case 'analyse': {
               const h = gx.hallFor(match.sys, token);
@@ -913,6 +915,18 @@ if (w.what === 'soon') tellThing(w.token, w.sys, `Your ${name} at ${at} falls ap
             case 'wear': { const r = wear(col, m.slot, m.id ?? null); if (!r.ok) { no(r.why); return; } tell(); seen(); return; }
             case 'buy': { const r = buyLoot(col, m.id); if (!r.ok) { no(r.why); return; } tell(); seen(); return; }
             default: no('?');
+          }
+        },
+        // the Market: Ivan's day with your junk (open), and a piece of it sold (sale): counted again here, paid once
+        market(m) {
+          if (!gx || match.sys === null) return;
+          const pid = match.seats.get(token)?.pid, no = (why) => say({ t: 'no', name: 'market', why }); if (!match.g.P(pid)) return;
+          if (gx.gal.systems[match.sys].fair !== marketFair) { no('Ivan sells at the Market'); return; }
+          const col = gx.looksOf(token);
+          if (m.do === 'open') say({ t: 'market', deal: market.open(token, col.junk) });
+          else if (m.do === 'sale') {
+            const r = market.sale(token, m, col.junk, (n) => match.g.grant(pid, 'coins', n).ok);
+            say({ t: 'market', sold: { id: m.id, n: m.n, ...r } }); if (r.ok) say({ t: 'looks', looks: col });
           }
         },
         ships: (m) => match.ships(token, m.fleet),

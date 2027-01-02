@@ -32,7 +32,7 @@
 // a while (✧ mod), or a charge of a one-use skill (⬢ fortify, ×2 double).
 // Motherships start at random spots, never in a no-teleport ring.
 
-import { thingOf } from './fairs.js';
+import { thingOf, MARKET } from './fairs.js';
 import { buildSystem, STEP_S } from './system.js';
 import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
@@ -811,6 +811,11 @@ export function createGame(opts = {}) {
   g.setFar = (pid, n) => { const p = g.P(pid); if (!g.bld || !p || p.away || !(n >= 0)) return no('?'); p.far = Math.floor(n); return yes({}); };
   g.takeDown = (pid, sid) => (g.bld ? g.bld.takeDown(pid, sid) : no(txt('only in a chill world')));
   g.upgrade = (pid, sid) => (g.bld ? g.bld.upgrade(pid, sid) : no(txt('only in a chill world')));   // structure levels (levels.md)
+  // the trading post (docs/lms/market.md): only while your mothership is at the Market
+  g.trade = (pid, from, to, n) => {
+    const p = P(pid); if (!p || p.away || !g.eco) return no(txt('only in a chill world'));
+    return g.fair === MARKET ? g.eco.trade(p, from, to, n) : no(txt('The trading post is at the Market'));
+  };
   g.defend = (pid, sid) => {
     const p = P(pid), s = (g.structs ?? []).find((q) => q.id === sid);
     if (!p || !s || s.team !== p.team) return no(txt('not your team\'s'));

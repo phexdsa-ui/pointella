@@ -8,11 +8,12 @@ counters), `games/lms/profile.js` (the page). Test: `tests/test-lms-profile.html
 Phex, 2027-01-02: "under the clock but all going down". One column: Dot Coins, mission, exploration and team points
 ([mock-up](../mocks/lms/points-down.jpg)). Only where four rows find no room (on its side with the browser's bar) they stand two by two.
 A tap opens the profile's Points tab. They are not there while the ship is still broken, while you watch another system, in battles and in Rift Breach. Upright, the line
-that tells something for a moment lies over them: they fade meanwhile.
+that tells something for a moment lies over them: they fade meanwhile. While Future's card waits for your answer
+(who wants to talk, [crew.md](crew.md)) they make room for it, whichever way the phone is held.
 
 | Points | Where from | What for |
 | --- | --- | --- |
-| Dot Coins | opening a treasure: 10 common, 25 rare, 60 epic, 150 legendary, none for junk. Later Ivan's sales | the market, later |
+| Dot Coins | opening a treasure: 10 common, 25 rare, 60 epic, 150 legendary, none for junk; 3 to 15 for a piece of junk Ivan sells ([market.md](market.md)) | the market, later |
 | Mission | 24 to begin with, full at 48, one comes back every 60 minutes | missions, roadmap step 4 |
 | Exploration | the same | scanning planets, later |
 | Team | events of the day, roadmap step 4 | later |

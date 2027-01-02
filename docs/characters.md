@@ -311,6 +311,16 @@ For places with many people at once (first the station's crew, [interior-designe
 `node src/chars/cast/bake-small.mjs --modules <node_modules> [id]`: run it again when a textured model changes. The four pirates have one too (`SMALL_TOO`: they are not of the crew), for their live shot and the intro ([intro.md](intro.md)). The large models' pictures lie in
 thousands of scraps that fewer triangles would smear, so the small one gets a picture of its own, coloured from the large one's surface.
 
+### Cloth and hair for a phone
+
+Ivan's and Future's cloth and hair were most of what the two cost near on Phex's phone (2027-01-02: 15 of 17 ms; Phex: "you dont think its
+their cloth which is also too detailed?"). A look can name phone versions, `phone` in `rigged.js`, the same pieces as `worn` in the same order;
+`buildTextured(scene, who, { look, phone: true })` puts those on. Ivan's cape look: 257 000 triangles, now 37 000; Future's gown look: 315 000, now 40 000
+(and her jewels). Made by `node src/chars/cast/bake-worn.mjs --modules <node_modules> [piece]` (`PHONE` in it says which, how many triangles and how large a picture): it
+takes triangles out, keeps the bones, weights and hanging points of the corners that stay, lays the surface out anew, and carries colour, shine and every fold of the full
+surface into new pictures (the folds as a normal picture). Run it again when a full piece changes; `tests/res-check.js` holds the two against each other. The sleeves have no fine detail: fewer
+triangles on the same pictures. The full ones stay for computers and for videos.
+
 ### Gear and colours
 
 All of them can wear pieces and change colours on the rigged characters page (its **Outfit** key; textured look,

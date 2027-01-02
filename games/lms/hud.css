@@ -856,6 +856,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #depot .dp-top { display: flex; align-items: center; gap: 10px; flex: none; }
 #depot .dp-top .ti { width: 34px; height: 34px; flex: none; }
 #depot .dp-title { flex: 1; min-width: 0; font: 400 18px/1.1 var(--font-display); }
+#depot .dp-coins { display: inline-flex; align-items: center; gap: 5px; font: 400 17px/1 var(--font-display); color: var(--mood-amber); } #depot .dp-coins .ti { width: 24px; height: 24px; }
 #depot .dp-close { width: 44px; height: 44px; padding: 0; }
 #depot .dp-tabs { flex: none; }
 #depot .dp-tabs .pt-tab { height: 42px; } #depot .dp-tabs .pt-tab.on { height: 46px; }
@@ -966,6 +967,14 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #fairBoard .fr-host { display: flex; align-items: center; gap: 12px; flex: none; } #fairBoard .fr-host img { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; object-position: 50% 12%; border: 2px solid var(--dot); background: var(--night-800); flex: none; }
 #fairBoard .fr-host p { margin: 0; padding: 10px 14px; border-radius: 16px; background: var(--night-700); color: var(--ink); font: 500 16px/1.3 var(--font-text); }
 #fairBoard .fr-ferry { margin-top: auto; }
+/* the Market (market-host.js): the trading post, two sides with a key for each resource, how much, the deal and its key */
+#fairBoard .mk-coins { display: inline-flex; align-items: center; gap: 4px; font: 400 15px/1 var(--font-display); color: var(--mood-amber); }
+#fairBoard .wg-row.mk-post { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; } #fairBoard .mk-head { display: flex; align-items: center; gap: 8px; }
+#fairBoard .mk-side { display: flex; align-items: center; gap: 6px; } #fairBoard .mk-side > small { flex: 0 1 84px; min-width: 0; overflow-wrap: anywhere; color: var(--ink-muted); font: 500 13px/1.15 var(--font-text); }
+#fairBoard :is(.mk-res, .mk-n) { flex: 1 1 0; min-width: 0; max-width: 120px; height: 50px; padding: 2px 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 400 12px/1 var(--font-display); }
+#fairBoard .mk-n { height: 40px; font-size: 14px; } #fairBoard .mk-res canvas { width: 24px; height: 24px; } #fairBoard :is(.mk-res, .mk-n).on { border-color: var(--dot); box-shadow: var(--glow-dot); color: var(--ink); }
+#fairBoard .mk-foot { flex-wrap: wrap; justify-content: flex-end; } #fairBoard .mk-deal { flex: 1 1 170px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 400 15px/1.2 var(--font-display); } #fairBoard .mk-deal i:not(.ti) { font-style: normal; color: var(--ink-muted); } #fairBoard .mk-deal .tr { display: inline-flex; align-items: center; gap: 4px; }
+
 /* the race for everybody (race-host.js): what it is over what it says, three keys to where it is seen */
 #fairBoard .wg-row .two { display: flex; flex-direction: column; gap: 4px; white-space: normal; padding: 4px 0; } #fairBoard .two b { font-weight: 500; } #fairBoard .two small { font: 400 13px/1.3 var(--font-text); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 #fairBoard .wg-row.see { flex-wrap: wrap; } #fairBoard .wg-row.see .nm { flex: 1 1 180px; } #fairBoard .fr-see { border-color: var(--ring); } #fairBoard .wg-row.best[hidden] { display: none; }

@@ -22,6 +22,7 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 | Stand | Goes through the poses: stand, arms out, guard, strike, walk |
 | Close | A piece in hand is looked at from close, or the whole body stays |
 | Check | **Check all** plays all 96 moves and lists where something goes through, the deepest first, each with a picture of its worst moment. Tap one: the character stands still there, a coral dot on the spot. **Play** and **Moment** go through the move, **Recorded** shows it without the help of `clear.js` **Green test** draws the body flat green and the gear flat violet (loose hair orange) and plays every move after the other ([characters.md](characters.md#the-green-test)). **Left arm** and **Right arm** hang the arms further off the body in every move ([characters.md](characters.md#the-arms-space)) **Speed** says how long this device takes for a picture of them ([below](#speed)) |
+| Story | Who they are and their story, chapter by chapter ([below](#the-story)) |
 | Menu | The characters with their pictures, Save, Open, Copy, and the Face tool, the Lip tool and the Characters page (Moves) for the same character |
 
 - A pair of pads is set together: the right one is the mirror of the left.
@@ -34,6 +35,26 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 - `node tools/character-fits.mjs <file> [...]` puts how the pieces sit into `src/chars/gear/fits.js`. All pages, Brawl
   and Last Man Standing use it from then on, since `makePiece` puts every piece there. Then make the
   portraits again ([gear.md](gear.md)) when a commander's look changed.
+
+## The story
+
+Phex, 2027-01-02: "when you are touching the character designer. add a story tab too." Of three ways Phex picked "Write with the character, use in
+scenes": a story is written here once; the scene editor takes chapters from it (the next step, not built yet). How it looks and works is a choice.
+
+| Where | What you do |
+| --- | --- |
+| Who they are | Four lines: who, what they value, what they want to bring about, what they never do. Every chapter follows from them |
+| A chapter | Its title, what Future says before it, and its lines. **+** adds one |
+| A line | Write in it. Enter starts the next, Backspace in an empty one takes it out. The ear plays it, where it has a voice; the face is its mood: a tap opens the six moods, Earlier, Later, Take out |
+| Copy for AI, Paste | Copies the story with the rules for a line; the answer comes back with its new lines marked: **Keep** or **Not this**. Nothing is sent from the page |
+| As in the game | The story the game has; Undo brings yours back |
+
+- The line at the top says what is missing, and what the game still needs: lines to record, texts to translate.
+- It stays on the device and is in the character's file as `tale`, only when it differs from the game's.
+- Jade has only his story here, beside his portrait. Delinda and Bärchen have none: Phex writes theirs.
+- `node tools/story-put.mjs <file>` puts a story into the game's files and says what comes next (`--check` only looks): [lms/crew.md](lms/crew.md#a-new-teller-or-chapter).
+- Code: `src/story/tale.js` (what a story is, its check, the words for an AI), `games/designer/tale.js` (the view), `ui/mood-face.js` (the faces, the scene editor's too).
+- Test: `tests/test-designer-story.html`; into the game: `tests/tools-test.mjs`.
 
 ## Speed
 
