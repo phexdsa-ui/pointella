@@ -276,6 +276,9 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('and every file of Brawl, which the Aerie opens', !brawl.length, brawl.join('\n'));
   for (const [page, name] of [['games/race.html', 'Gate Racer'], ['games/relic.html', 'the Relic dealer'], ['games/dice.html', 'the dice table']]) { const m = diceApkMissing({ read: rd, start: page, gradle: lmsKts, gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' }); check(`and every file of ${name}, which a fair opens`, !m.length, m.join('\n')); }
   check('... with the ships and voices they load by name', /"game-apps\.mjs", "add", "race,relic"/.test(lmsKts) && BUNDLES.lms.findIndex((b) => b.id === 'racers') < BUNDLES.lms.findIndex((b) => b.id === 'ships'));
+  // 293 files, 4 MB: with them in it the app was over its 30 MB
+  const tales = BUNDLES.lms.find((b) => b.id === 'stories'), lost = (tales?.files ?? []).filter((f) => !existsSync(join(ROOT, f)) || !lmsKts.includes(`"${f}"`));
+  check('the voices of the crew\'s stories are downloaded once, not in the APK; each is there and in the app\'s list', tales?.files.length > 250 && !tales.each && !lost.length, lost.join('\n'));
   const sim = diceApkMissing({ read: rd, start: 'games/battle-sim.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('and every file of the battle simulator, which the Aerie opens too', !sim.length, sim.join('\n'));
   const inside = diceApkMissing({ read: rd, start: 'games/interior-designer.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });

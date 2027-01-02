@@ -12,7 +12,7 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
 
 | App | In the APK | Downloaded once, when first needed |
 | --- | --- | --- |
-| Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (dots until then), the ships of the other fleets a player can pick, one at a time when drawn, the music; Gate Racer's ships (bundle `racers`), when it is opened at its [fair](lms/fairs.md); the commander's characters and gear, one at a time, when looked at |
+| Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (dots until then), the ships of the other fleets a player can pick, one at a time when drawn, the music, the voices of the crew's [stories](lms/crew.md) (bundle `stories`, 4 MB, with the first line said); Gate Racer's ships (bundle `racers`), when it is opened at its [fair](lms/fairs.md); the commander's characters and gear, one at a time, when looked at |
 | Pointella Battle (the battle simulator) | its pages, the game's rules and the 3D view | the ships of all twelve factions (27 MB), all at the first start |
 | Pointella Brawl, Pointella Racer, Relic Dealer ([game-apps.md](game-apps.md)) | their page and scripts, small pictures, Relic Dealer's voices | everything else, at the first start: 110, 79 and 58 MB |
 | The eight tools ([game-apps.md](game-apps.md#the-tools)) | their page and scripts, small pictures, the voices they play | what they show, most of it one character or ship at a time |
@@ -22,7 +22,8 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
   Offline before its first download, the opening shows its characters in dots
   and its 2D ships, a match has no music, and Listen uses its light filter.
 - Voices stay in the APK: the opening's ten are about 10 KB each, and a line
-  should not wait. *Choice made while building.*
+  should not wait. Not those of the crew's stories: with them the app passed its 30 MB. One that is not there within 4 seconds is
+  only read. *Choices made while building.*
 - The Pointella app leaves out the characters, their voices and the game's
   music: none of its pages uses them.
 

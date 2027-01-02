@@ -78,7 +78,8 @@ All nine are seen at once on the Crew page when it stands upright; while one tel
 2. A mood for each line in `src/chars/voices/moods.js`, then `node src/chars/voices/render.mjs --only <who>` ([voices.md](../voices.md)).
 3. The titles and lines in every language (`node tests/texts.mjs` says what is missing).
 4. Future's lines for them in `src/story/future-calls.js`, with moods and voices too (`--only future`).
-5. The voice files in `android/lms/build.gradle.kts`; `tests/test-lms-crew.html` names the missing ones.
+5. The voice files in `android/lms/build.gradle.kts`; `tests/test-lms-crew.html` names the missing ones. The app downloads them once
+   (bundle `stories`, [resources.md](../resources.md)): without internet before that, a story is only read.
 
 A teller needs a portrait in dots (`games/lms/cast-dots.js`), and a small model to be met in the rooms (`SMALL` in `src/chars/cast/rigged.js`).
 Without one (Jade) they talk on the Crew page only.

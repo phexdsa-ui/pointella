@@ -11,6 +11,12 @@
 //
 // Scripts and pages come another way (docs/resources.md, "Pages and scripts").
 import { GAME_APPS, darts } from './game-apps.mjs';
+import { CREW_STORIES } from '../../src/story/crew-stories.js';
+import { callLines } from '../../src/story/future-calls.js';
+import { voiceUrl } from '../../src/chars/voice.js';
+
+// what the crew tell in their stories and Future says of them (docs/lms/crew.md): 4 MB in some 300 files
+const told = [...Object.entries(CREW_STORIES).flatMap(([id, all]) => all.flatMap((c) => c.lines.map((l) => voiceUrl(id, l, '')))), ...callLines('future').map((l) => voiceUrl('future', l, ''))];
 
 export const BUNDLES = {
   lms: [
@@ -27,6 +33,7 @@ export const BUNDLES = {
     { id: 'fine-ships', title: '', each: true, files: ['src/ships/game-high/*'] }, // the battle simulator's the Details slider, only the factions in the fight
     { id: 'map-ships', title: '', files: ['src/ships/game/*'] }, // dots until they are here
     { id: 'halls', title: '', each: true, files: ['src/builds/hall/*'] }, // the Wing halls' pieces, only those looked at
+    { id: 'stories', title: '', files: told }, // the first line anybody says brings the rest along; until a voice is here its words are read
     { id: 'music', title: '', files: ['media/music/*.mp3'] },
   ],
   // the battle simulator: all its ships come with the first one, so it plays offline from then on (its page says how far)
