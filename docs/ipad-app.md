@@ -98,6 +98,9 @@ A line in `ios/packs.json`:
 - `items`: several things in one pack, each with `id`, `page` and the words and pictures above.
 - `core`: the oldest build of this app it runs in.
 
+An app's many voices lie beside its set too: the Scene editor and the Lip tool have 2500 (21 MB). The app gets eight at a time, from GitHub or else from the site, and keeps
+each once for all packs, so a broken download goes on where it was.
+
 `node tests/check-lists.mjs` says what is missing, also when a new film or Android app is not on the list. Its page has to say `window.__started`, or the app takes it for
 broken. The workflow starts each of them in the simulator: by hand, or when the app's own code changed.
 

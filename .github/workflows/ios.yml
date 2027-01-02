@@ -144,8 +144,10 @@ jobs:
           DATA="$(xcrun simctl get_app_container "$SIM" $APP data)/Library/Application Support/Pointella/packs"; BAD=""
           for WHAT in $(node -p 'JSON.parse(require("fs").readFileSync("ios/packs.json")).packs.flatMap((p) => p.items ? [p.items[0], p.items.at(-1)].map((i) => `${p.id}/${i.id}`) : [p.id]).join(" ")'); do
             ID="${WHAT%/*}"; ITEM=""; [ "$ID" = "$WHAT" ] || ITEM="-item ${WHAT#*/}"
+            [ ! -f "$DATA/$ID/state.json" ] || sed -i '' 's/"ok":true/"ok":false/' "$DATA/$ID/state.json"   # the second one of a pack has to say it too
             xcrun simctl launch "$SIM" $APP -pack "$ID" $ITEM $FROM > /dev/null
             for n in $(seq 1 50); do grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null && break; sleep 3; done
+            [ "$ID" = films ] && sleep 30   # its models come first
             sleep 12; xcrun simctl io "$SIM" screenshot "shots/$(echo "$WHAT" | tr / -).png" 2> /dev/null
             if grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null; then echo "ok   $WHAT"; else echo "FAIL $WHAT $(cat "$DATA/$ID/state.json" 2>/dev/null)"; BAD="$BAD $WHAT"; fi
             xcrun simctl terminate "$SIM" $APP || true

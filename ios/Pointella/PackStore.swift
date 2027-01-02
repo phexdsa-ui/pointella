@@ -116,12 +116,13 @@ final class OpenPack: @unchecked Sendable {
     static let tags = ["res", "res-2", "res-3", "res-4"] // the same as in android/tools/upload-res.sh
     static func addresses(res sha: String) -> [URL] { tags.map { URL(string: "\(releases)\($0)/\(sha)")! } }
 
-    /// A file over 1 MB is in the Android app itself, not in its set: here it comes from where that build took it. Its hash decides, not the place.
+    /// A file over 1 MB, or one of an app's many voices, is in the Android app itself, not in its set: here it comes from where that build took it,
+    /// or from the site. Its hash decides, not the place.
     static func addresses(stay path: String, branch: String) -> [URL] {
         let enc = { (s: String) in s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? s }
         if path.hasPrefix("vendor/npm/") { return [URL(string: "https://cdn.jsdelivr.net/npm/" + enc(String(path.dropFirst(11))))!] }
         let raw = "https://raw.githubusercontent.com/phexdsa-ui/pointella/"
-        return [branch, "main"].map { URL(string: "\(raw)\($0)/\(enc(path))")! }
+        return [branch, "main"].map { URL(string: "\(raw)\($0)/\(enc(path))")! } + [URL(string: "https://phexdsa-ui.github.io/pointella/" + enc(path))!]
     }
 
     /// The file of a path: in the pack, or a big one, downloaded first when it is not here yet. nil: the pack has none.
@@ -147,12 +148,18 @@ final class OpenPack: @unchecked Sendable {
         }
     }
 
-    /// The files over 1 MB, fetched with the pack, so it starts without the internet.
+    static let atOnce = 8
+    /// The files that are not in the bundle, fetched with the pack, so it starts without the internet. Several at once: the Scene editor has 2400 voices.
     func stays(_ progress: (Double) -> Void) async throws {
         let all = items.values.filter { $0.stay == true }
-        for (i, f) in all.enumerated() {
-            _ = try await store.get(f.sha, f.size, from: OpenPack.addresses(stay: f.path, branch: branch))
-            progress(Double(i + 1) / Double(all.count))
+        var next = all.makeIterator(), done = 0
+        try await withThrowingTaskGroup(of: Void.self) { [store, branch] group in
+            func more() {
+                guard let f = next.next() else { return }
+                group.addTask { _ = try await store.get(f.sha, f.size, from: OpenPack.addresses(stay: f.path, branch: branch)) }
+            }
+            for _ in 0..<OpenPack.atOnce { more() }
+            while try await group.next() != nil { done += 1; progress(Double(done) / Double(all.count)); more() }
         }
     }
 

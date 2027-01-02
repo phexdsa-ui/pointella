@@ -25,6 +25,7 @@ final class Shelf: Source, @unchecked Sendable {
         else if url.path.contains("/download/toy/") { f = d.appendingPathComponent("\(now)/set/\(name)") }
         else if url.path.contains("/download/res-2/") { f = d.appendingPathComponent("\(now)/res/\(name)") } // not in `res`: the next one is asked
         else if name == "big.bin", url.path.contains("/live/media/") { f = d.appendingPathComponent("\(now)/big.bin") }
+        else if name.hasSuffix(".ogg"), url.host == "phexdsa-ui.github.io" { f = d.appendingPathComponent("\(now)/voices/\(name)") } // only the site has them
         else { throw NotThere() }
         guard FileManager.default.fileExists(atPath: f.path) else { throw NotThere() }
         return f
@@ -93,12 +94,13 @@ final class PackTests: XCTestCase {
         XCTAssertTrue(word!.contains("five")); XCTAssertEqual(empty, ""); XCTAssertNil(gone)
         let big = try await p.file("media/big.bin"); XCTAssertEqual(try Data(contentsOf: big!).count, 1_200_000)
         let c = try await text(p, "each/c.glb"); XCTAssertEqual(c, "model c")
-        XCTAssertEqual(stored(), 2, "only the one asked for")
+        XCTAssertEqual(stored(), 42, "only the one asked for, the big one and the voices")
         let a = try await text(p, "models/a.glb"); XCTAssertEqual(a, "model a")
-        for _ in 0..<600 where stored() < 4 { try await Task.sleep(nanoseconds: 100_000_000) } // five seconds were too few on a busy Mac
-        XCTAssertEqual(stored(), 4, "the rest of its bundle came along; asked for: \(shelf.asked.suffix(4))")
+        for _ in 0..<600 where stored() < 44 { try await Task.sleep(nanoseconds: 100_000_000) } // five seconds were too few on a busy Mac
+        XCTAssertEqual(stored(), 44, "the rest of its bundle came along; asked for: \(shelf.asked.suffix(4))")
         shelf.offline = true
         let b = try await text(p, "models/b.glb"); XCTAssertEqual(b, "model b", "without the internet")
+        for i in [0, 39] { let v = try await text(p, "voices/\(i).ogg"); XCTAssertEqual(v, "voice \(i)", "a voice, without the internet") }
         let no = await fails { _ = try await p.file("each/d.glb") }; XCTAssertTrue(no)
     }
     func testUpdateWayBackAndTidy() async throws {
@@ -111,7 +113,7 @@ final class PackTests: XCTestCase {
         for _ in 0..<PackStore.maxTries { let b = try await store.open(toy).build; XCTAssertEqual(b, 6) }
         let back = try await store.open(toy).build; XCTAssertEqual(back, 5, "three starts without a word: back to the one before")
         n = try await store.newer(toy); XCTAssertNil(n, "and the bad one is not offered again")
-        await store.tidy([toy]); XCTAssertEqual(stored(), 1, "its big file went")
+        await store.tidy([toy]); XCTAssertEqual(stored(), 41, "its big file went, what both builds have stayed")
         await store.remove("toy", rest: [toy]); XCTAssertEqual(stored(), 0)
         let s = await store.state("toy"); XCTAssertEqual(s.build, 0)
     }

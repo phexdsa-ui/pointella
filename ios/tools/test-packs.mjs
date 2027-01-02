@@ -25,10 +25,11 @@ for (const [build, word] of [[5, 'five'], [6, 'six']]) {
   put('vendor/npm/three@0.170.0/build/three.js', 'export const THREE = 3;');
   put('media/big.bin', Buffer.alloc(1_200_000, build)); // over 1 MB: "stay"
   put('models/a.glb', 'model a'); put('models/b.glb', 'model b'); put('each/c.glb', 'model c'); put('each/d.glb', 'model d');
+  for (let i = 0; i < 40; i++) put(`voices/${i}.ogg`, `voice ${i}`); // many small ones that are not in the bundle
   splitRes([{ id: 'models', files: ['models/*.glb'] }, { id: 'each', each: true, files: ['each/*.glb'] }], web, join(dir, 'res'));
-  webSet({ app: 'toy', web, out: join(dir, 'set'), build, tag: 'toy', native: 'x', keep: [] });
+  webSet({ app: 'toy', web, out: join(dir, 'set'), build, tag: 'toy', native: 'x', keep: [/^voices\//] });
   signFile(join(dir, 'set/web-toy.json'), pem, key);
-  rmSync(join(dir, 'big.bin'), { force: true }); cpSync(join(web, 'media/big.bin'), join(dir, 'big.bin'));
+  rmSync(join(dir, 'big.bin'), { force: true }); cpSync(join(web, 'media/big.bin'), join(dir, 'big.bin')); cpSync(join(web, 'voices'), join(dir, 'voices'), { recursive: true });
   rmSync(web, { recursive: true });
 }
 cpSync(join(out, 'build-6'), join(out, 'bad'), { recursive: true });
