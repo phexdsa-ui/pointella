@@ -11,6 +11,8 @@ downloads the first time. One tap and it plays, no second question. At its end, 
 - **Dance as Ivan** goes straight to the end of the New Year film, where the player dances ([new-year-film.md](new-year-film.md#your-turn)). There Ivan is in your hands at once: the stick,
   four dances, the beat. It loads the same files as the film, but gets only that scene ready.
 - **Lighter characters** is one switch for all of them. It is on at first on a touch screen, off with a mouse, and kept.
+- **Max detail** is the same switch in the film itself, on the card while it loads and beside the keys a tap shows (Phex, 2027-01-02, on the iPad, whose start page skips the shelf: "i miss at the films
+  the high res button"). It says what it downloads. The film loads again and goes on from the same second. Only the films that have two sets of characters have it: New Year, the dance, the concert.
 - A film plays in a frame of `games/film.html?in=films` (its parameters are written at the top of its script). The shelf shows what `games/films.json` says.
 - **A new film**: its entry in `FILMS`, its line in `games/films.json` (`node tests/check-lists.mjs` prints the line that is missing), its picture `thumbs/films/<id>.webp` (960 x 480, taken from the film).
 

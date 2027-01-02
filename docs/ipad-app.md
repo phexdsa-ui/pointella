@@ -65,7 +65,7 @@ whole screen with one big key, the others in a row below, films and tools under 
 - The games ask for `window.Android`, the bridge's name on phones. Here it has `openOutside` (a page of the web over the game, for the Google
   sign-in too), `share`, `close` and `signInLink`. Photos come through the page's own field. Chat is translated by the server only.
 - The tools ask for `window.Tool`: `save` opens the iPad's own "where to", `copy` and `pasted` use what was copied (the iPad asks first).
-- A film starts at once (`films.html?watch=<id>`), and over, the start page is back.
+- A film starts at once (`films.html?watch=<id>`), and over, the start page is back. **Max detail** is a switch in the film ([films.md](films.md)).
 - The floating head is not here: an iPad lets no app draw over others.
 - The app also runs on an iPhone. Nobody asked for that; it costs nothing.
 
