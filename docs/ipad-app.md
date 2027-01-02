@@ -103,7 +103,7 @@ An app's many voices lie beside its set too: the Scene editor and the Lip tool h
 each once for all packs, so a broken download goes on where it was.
 
 `node tests/check-lists.mjs` says what is missing, also when a new film or Android app is not on the list. Its page has to say `window.__started`, or the app takes it for
-broken. The workflow starts each of them in the simulator: by hand, or when the app's own code changed.
+broken. The workflow starts each of them in the simulator: by hand, or when the app's own code changed. A download that failed is tried three times there, a page that does not start is not.
 
 ## Building
 
