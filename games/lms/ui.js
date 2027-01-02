@@ -12,7 +12,7 @@
 // Setup (the start screen): each fleet's ship type and flagship, picked with
 // a tap on its pills, before the game begins.
 //
-// ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui, TICK, drawBetween, ... }.
+// ?test: no start screen, seed 7, window.__lms = { missionsView, g, bots, view, ui, TICK, drawBetween, ... }.
 // ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
 // ?galaxy: the chill galaxy, step 1 (docs/lms/galaxy.md): opens the galaxy view, 🌌 brings it back; Visit plays
@@ -91,6 +91,7 @@ import { enterFull } from '../../ui/fullscreen.js';
 import { createPlaceCard } from './place-card.js';
 import { createWhaleCard } from './whale-card.js';
 import { createMissions } from './missions-host.js';
+import { createMissionsView } from './missions-view.js';
 import { createDayClock } from './day-clock.js';
 import { createFlags } from './marks-view.js';
 import { createPartner } from './partner.js';
@@ -129,7 +130,7 @@ const ui = {
   get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
   get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
   get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, openBuilt(sid) { builtToggle(true); builtView.show(sid); }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
-  get overview() { return overview; }, get missions() { return missions; }, get hereSys() { return hereSys; }, get sysInfo() { return sysInfo; }, get goPlace() { return goPlace; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get whaleCard() { return whaleCard; }, get flags() { return flags; }, get rally() { return rally; },
+  get overview() { return overview; }, get missions() { return missions; }, get missionsView() { return missionsView; }, get hereSys() { return hereSys; }, get sysInfo() { return sysInfo; }, get goPlace() { return goPlace; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get whaleCard() { return whaleCard; }, get flags() { return flags; }, get rally() { return rally; },
   get card() { return card; }, get opening() { return opening; }, get PLAY_TEAM() { return PLAY_TEAM; }, get isOffline() { return isOffline; },
   get teamSize() { return teamSize; }, get seedNow() { return seedNow; }, get battleSize() { return battleSize; }, get riftTeam() { return riftTeam; },
   get takeSide() { return takeSide; }, get setFleet() { return setFleet; }, get shipPicks() { return shipPicks; }, get myFleet() { return myFleet; },
@@ -340,7 +341,8 @@ function updateTop() {
 
 // ---------- help asks from your team (asks-view.js) ----------
 // the daily missions (missions-host.js), in the Overview
-const missions = createMissions({ game: () => g, me: () => ME, online: () => !!net, hint: (...a) => hint(...a) });
+const missions = createMissions({ game: () => g, me: () => ME, online: () => !!net, hint: (...a) => hint(...a), send: (m) => net?.job(m) });
+const missionsView = createMissionsView({ before: $('hud'), missions, points: () => g?.P(ME)?.pts?.mp ?? 0, onGo(p) { planetOpen(-1); view.cam.x = p.x; view.cam.y = p.y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 900); clampCam(); }, hint: (...a) => hint(...a) });
 const asks = createAsks(ui), { askShown, updateAsks, overview, war: warTab } = asks;
 
 // ---------- what a tap on the map means (aim.js) ----------
@@ -1599,7 +1601,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { profile, pointsView, raceHost, arenaHost, standHost, marketHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, whaleCard, missions, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { missionsView, profile, pointsView, raceHost, arenaHost, standHost, marketHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, whaleCard, missions, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

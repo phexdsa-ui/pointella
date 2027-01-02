@@ -65,7 +65,8 @@ import { createStand } from './stand.js';
 import { createMarket } from './market.js';
 import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
-import { count, deedsFor, giftKind, visit } from '../../games/lms/missions.js';
+import { count, deedsFor, giftKind, paysFor, visit } from '../../games/lms/missions.js';
+import { TIERS, WHY, dear, jobsIn } from '../../games/lms/jobs.js';
 import { cleanTales, mergeTales, contactToday, dayOf } from '../../games/lms/tales.js';
 import { createSocial } from './social.js';
 import { createMail, MAIL } from './mail.js';
@@ -552,19 +553,64 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     }
   }
   // the daily missions (games/lms/missions.js, docs/lms/missions.md): kept for each person, counted from what happens in the game, given at once
-  const tellMissions = (token, news) => { const ms = gx?.missionsOf(token); if (ms) socks.get(token)?.({ t: 'missions', sets: ms.sets.filter((s) => s.until > now()).map(({ until, ...s }) => ({ ...s, left: Math.round((until - now()) / 1000) })), ...(news && { news }) }); };
-  function missionDay(token, tell = false) { const ms = gx?.missionsOf(token); if (!ms) return; const is = visit(ms, token, now()); if (is) gx.touched(); if (is || tell) tellMissions(token); }
+  // and the missions for points (jobs.js): a monster is called into the system you are in; whoever paid for it has it in their own list
+  const jobAt = (id) => systems().find((m) => !m.done && jobsIn(m.g).some((q) => q.job.id === id)) ?? null;
+  const seatOf = (token) => { const m = systems().find((x) => x.seats.get(token)?.send); return m ? { m, pid: m.seats.get(token).pid } : null; };
+  const leftOf = ({ until, ...o }) => ({ ...o, left: Math.max(0, Math.round((until - now()) / 1000)) });
+  function tellMissions(token, news) {
+    const ms = gx?.missionsOf(token), say = socks.get(token); if (!ms || !say) return;
+    say({ t: 'missions', sets: ms.sets.filter((s) => s.until > now()).map(leftOf), jobs: ms.jobs.filter((j) => j.until > now()).map((j) => { const at = j.paid && !j.done ? jobAt(j.id) : null; return { ...leftOf(j), ...(at && { at: at.sys }) }; }), ...(news && { news }) });
+  }
+  function missionDay(token, tell = false) {
+    const ms = gx?.missionsOf(token); if (!ms) return; const s = seatOf(token), is = visit(ms, token, now(), levelAt(s?.m.g.P(s.pid).xp ?? 0)); if (is) gx.touched(); if (is || tell) tellMissions(token);
+    for (const j of ms.jobs) if (j.due && s) payJob(token, j);
+  }
+  // a beaten one's reward; with its owner not in the galaxy it waits for them
+  function payJob(token, j) {
+    const s = seatOf(token), r = paysFor(j); gx.touched(); j.done = true; delete j.k; if (!s) { j.due = true; return; }
+    delete j.due; s.m.g.grant(s.pid, 'treasure', r.n, r.key); s.m.g.earn(s.pid, 'job', r.xp); tellMissions(token, { job: { id: j.id, tier: j.tier, kind: j.kind } });
+  }
+  function jobDone(id) { for (const [token, p] of gx.people) for (const j of p.missions?.jobs ?? []) if (j.id === id && j.paid && !j.done) payJob(token, j); }
+  // now and then: what is left of a legend is written down, and a monster whose time is up goes
+  function jobsKept() {
+    const here = systems().flatMap((m) => jobsIn(m.g).map((q) => [m, q])); if (!here.length) return; const own = new Map();
+    for (const p of gx.people.values()) for (const j of p.missions?.jobs ?? []) if (j.paid && !j.done && j.until > now()) own.set(j.id, [...(own.get(j.id) ?? []), j]);
+    for (const [m, q] of here) {
+      const list = own.get(q.job.id); if (!list) { m.g.jobOff(q.job.pid, q.job.id); continue; }
+      if (q.job.tier === 'legend') { const k = Math.round(q.hp / m.g.monHp(q.kind, q) * 1000) / 1000; for (const j of list) if (k < 1 && k > 0 && j.k !== k) { j.k = k; gx.touched(); } }
+    }
+  }
+  // start: pay and call it; call: bring it here (again); join: pay in for one a teammate called into this system
+  function jobAsk(m, token, pid, { do: what, id }, no) {
+    const ms = gx.missionsOf(token), p = m.g.P(pid); if (!ms || !p || typeof id !== 'string') return;
+    let j = ms.jobs.find((q) => q.id === id); const mine = !!j, t = now();
+    if (what === 'join' && !j) {
+      const q = jobsIn(m.g).find((o) => o.job.id === id), from = q && [...gx.people.values()].flatMap((o) => o.missions?.jobs ?? []).find((o) => o.id === id && o.paid && !o.done && o.until > t);
+      if (from) j = { id, tier: from.tier, kind: from.kind, lv: from.lv, until: from.until, ...(from.k && { k: from.k }) };
+    }
+    if (!j || j.done || j.until <= t) { no(WHY.over); return; }
+    if (what !== 'call' && j.paid) { no(WHY.paid); return; }
+    if (what === 'call' && !j.paid) { no(WHY.start); return; }
+    const cost = TIERS[j.tier].cost; if (!j.paid && p.pts.mp < cost) { no(dear(cost, p.pts.mp)); return; }
+    if (what !== 'join') {
+      const at = jobAt(id); if (at === m) { tellMissions(token); return; }
+      if (at) { const r = at.g.jobOff(pid, id); if (!r.ok) { no(r.why); return; } if (j.tier === 'legend' && r.k < 1) j.k = r.k; }
+      const r = m.g.job(pid, { id, tier: j.tier, kind: j.kind, lv: j.lv, ...(j.k && { hp: j.k }) }); if (!r.ok) { no(r.why); return; }
+    }
+    if (!j.paid) { m.g.grant(pid, 'mp', -cost); j.paid = true; if (!mine) ms.jobs.push(j); }
+    gx.touched(); tellMissions(token);
+  }
   function missionDone(m, token, task, n = 1) {
     const ms = gx?.missionsOf(token), pid = m.seats.get(token)?.pid; if (!ms || pid === undefined) return;
     const r = count(ms, task, n, now()); if (!r) return; gx.touched();
-    for (const q of r.gifts) { m.g.grant(pid, 'coins', q.coins); if (q.treasure) m.g.grant(pid, 'treasure', q.treasure, giftKind(token, q.day)); }
+    for (const q of r.gifts) { m.g.grant(pid, 'coins', q.coins); if (q.treasure) m.g.grant(pid, 'treasure', q.treasure, giftKind(token, q.day)); m.g.earn(pid, 'job', q.xp); }
     tellMissions(token, { done: r.done, gifts: r.gifts });
   }
   const counted = new WeakSet();   // events by command have the time of the step before, so each is looked at by itself
   function missionDeeds(m) {
     if (m.sys === null) return; let of = null;
     for (const e of m.g.events) {
-      if (counted.has(e)) continue; counted.add(e); const list = deedsFor(e); if (!list.length) continue;
+      if (counted.has(e)) continue; counted.add(e); if (e.type === 'monsterDown' && e.job) jobDone(e.job); const list = deedsFor(e); if (!list.length) continue;
       of ??= new Map([...m.seats].filter(([, s]) => s.send).map(([token, s]) => [s.pid, token]));
       for (const [pid, task, n] of list) if (of.has(pid)) missionDone(m, of.get(pid), task, n);
     }
@@ -687,7 +733,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (lounge.size && (standIn -= dt) <= 0) { standIn = STAND_S; tellStand(); }
       for (const m of matches) if (m.done) m.stand?.end();
       if (gx) for (const m of matches) if (!m.done && (m.sys !== null || m.mode === 'rift')) trophies(m);
-      if (gx && (dayIn -= dt) <= 0) { dayIn = 20; for (const m of systems()) for (const [token, s] of m.seats) if (s.send) missionDay(token); }   // the next set at 00:00 UTC
+      if (gx && (dayIn -= dt) <= 0) { dayIn = 20; for (const m of systems()) for (const [token, s] of m.seats) if (s.send) missionDay(token); jobsKept(); }   // the next set at 00:00 UTC
       if (gx) { tellWar(dt); upkeep(dt); }
       for (const m of matches) if (m.done && m.sys !== null) gx.sleep(m);   // asleep: its record stays
       matches = matches.filter((m) => !m.done);
@@ -971,6 +1017,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
             default: no('?');
           }
         },
+        job(m) { if (gx && match.sys !== null) { const pid = match.seats.get(token)?.pid; jobAsk(match, token, pid, m, (why) => say({ t: 'no', name: 'job', why })); } },
         // the Market: Ivan's day with your junk (open), and a piece of it sold (sale): counted again here, paid once
         market(m) {
           if (!gx || match.sys === null) return;

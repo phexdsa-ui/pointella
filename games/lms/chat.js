@@ -27,6 +27,7 @@
 // ever go in as text.
 
 import { nameOf } from './commander.js';
+import { titleOf } from './jobs.js';
 import { PIECES, PLACES } from './fittings.js';
 import { RANKS } from './ranks.js';
 import { insets } from './hud.js';
@@ -45,7 +46,7 @@ const YOU = txt('You');
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
-const PLACED = new Set(['guardHelp', 'mark', 'rallyAttack', 'msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'fellApart', 'built', 'mending', 'takenDown']);
+const PLACED = new Set(['guardHelp', 'mark', 'rallyAttack', 'msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'jobHere', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'fellApart', 'built', 'mending', 'takenDown']);
 
 const STRIP = 300;      // px: a page this short on its side has the keyboard up
 const KEEP = 80;        // lines a tab keeps
@@ -86,6 +87,7 @@ export function eventLine(g, me, e) {
       return [txt('{who} beat the {name}: +{pts} points', { who: who(e.pid), name: MONSTERS[e.kind].name, pts: e.pts }), e.team];
     case 'seatIn': return e.pid === me ? null : [txt('{name} is here', { name: g.P(e.pid).name }), e.team];
     case 'seatOut': return [txt('{name} left', { name: g.P(e.pid).name }), e.team];
+    case 'jobHere': return [txt('{who} called a monster here: {title}', { who: who(e.pid), title: titleOf(e) }), e.team];
     case 'monsterBack': return [txt('The {name} is back', { name: MONSTERS[e.kind].name })];
     case 'monsterBeat': return mine ? [txt('Your {fleet} lost to the {name} and comes back whole at home', { fleet: fleet(e.fid), name: MONSTERS[g.M(e.mid).kind].name }), team] : null;
     case 'whole': return mine ? [txn(e.n, 'Your {fleet} is whole again: {n} ship back', 'Your {fleet} is whole again: {n} ships back', { fleet: fleet(e.fid) }), e.team] : null;

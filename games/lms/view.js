@@ -37,6 +37,7 @@ import { drawAerie } from './aerie-art.js';
 import { drawWhales } from './whales.js';
 import { broken, fleetsNow } from './repair.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
+import { titleOf } from './jobs.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { fxPainter } from './fx-gl.js';
 import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from './monster-fx.js';
@@ -363,7 +364,7 @@ export function createView(canvas, g, opts = {}) {
         const was = fell.get(m.id); if (was && was.end == null) was.end = T;
         if (was && T - was.end < 2.6 && r >= 8) realDeath(ctx, m.kind, sx, sy, r, was.dir, T - was.end);
         dottedCircle(m.x, m.y, MON_R * 1.4, C['ink-muted'], { step: 10, size: 1, a: 0.4, spin: T * 0.1 });
-        if (r > 6) {
+        if (r > 6 && !m.job) {
           ctx.font = `500 ${Math.max(10, r * 0.4)}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillStyle = C['ink-muted']; ctx.fillText(String(Math.max(0, Math.ceil(m.back - g.T))), sx, sy);
         }
@@ -405,6 +406,11 @@ export function createView(canvas, g, opts = {}) {
         if (!realAttack(ctx, m.kind, sx, sy - r * 0.3, r, tx, ty, mt)) drawAttack(ctx, m.kind, sx, sy - r * 0.3, r, tx, ty, mt);
       } else realIdle(ctx, m.kind, mx, my, half, dir, clock);
       { const f = (T - fell.get(m.id).from) / 1.8; if (f < 1) realReturn(ctx, m.kind, mx, my, half, f); }
+      // a mission's monster (jobs.js): a ring of dots round it and its name, also while it is whole
+      if (m.job) {
+        const c = C[{ elite: 'mood-lilac', legend: 'mood-amber' }[m.job.tier] ?? 'mood-rose']; dottedCircle(m.x, m.y, MON_R * 2, c, { step: 12, size: 1.8, a: 0.8, spin: T * 0.15 });
+        if (hp >= 0.999 && r >= 8) { ctx.font = `400 ${Math.max(10, Math.min(18, r * 0.3))}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = c; ctx.fillText(titleOf(m.job), sx, sy - r * 2.8); }
+      }
       // its health: a ring of dots under it once it is hurt; in a boss fight its phases marked at 1/3 and 2/3
       if (hp < 0.999) {
         const n = 30, boss = g.mode === 'chill';
@@ -421,7 +427,7 @@ export function createView(canvas, g, opts = {}) {
           if (r >= 8 && BOSS[m.kind]) {
             ctx.font = `400 ${Math.max(10, Math.min(18, r * 0.3))}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillStyle = m.rage ? C.bad : C.ink;
-            ctx.fillText(m.rage ? txt('{name} · RAGE', { name: BOSS[m.kind].name }) : BOSS[m.kind].name, sx, sy - r * 2.8);
+            const name = m.job ? titleOf(m.job) : BOSS[m.kind].name; ctx.fillText(m.rage ? txt('{name} · RAGE', { name }) : name, sx, sy - r * 2.8);
           }
         }
       }

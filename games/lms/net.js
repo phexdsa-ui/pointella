@@ -298,6 +298,7 @@ export function createNet({ url, onTales = () => {}, onMissions = () => {}, onNo
     watch(sys) { say({ t: 'watch', sys }); },
     arena(m) { if (m.do === 'look' || m.do === 'unlook') arenaLook = m.do === 'look'; say({ ...m, t: 'arena' }); },
     market(m) { say({ ...m, t: 'market' }); },
+    job(m) { say({ ...m, t: 'job' }); },
     stand(m) { if (m.do === 'watch') standAsked = m.id; if (m.do === 'look' || m.do === 'unlook') standLook = m.do === 'look'; say({ ...m, t: 'stand' }); },
     race(m) { if (m.do === 'look' || m.do === 'unlook') raceLook = m.do === 'look'; say({ ...m, t: 'race' }); },
     unwatch() { if (net.watched) { net.watched = null; say({ t: 'unwatch' }); onWatch(null); } },

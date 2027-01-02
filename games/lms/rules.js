@@ -55,6 +55,7 @@ import { installMarks } from './marks.js';
 import { installRally } from './rally.js';
 import { installForms, FORM } from './formation.js';
 import { installScan, cleanScans } from './scan.js';
+import { installJobs, strengthOf } from './jobs.js';
 import { installFeed } from './feed.js';
 import { t as txt } from '../../ui/text.js';
 
@@ -102,7 +103,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 52;   // 52: planets and moons can be scanned (scan.js), whales fed (feed.js); 51: discovery costs exploration points, a Warden is back after a day and opens the line for who fought it; 50: flagships with levels, ranks and a way of their own (flagships.js); 49: a command crew, its trees, gear and skills, three months to level 15 (staff.js, fittings.js, levels.js); 48: things of your own to build, three drills a deposit, decay (build.js); 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 52;   // 52: planets and moons can be scanned (scan.js), whales fed (feed.js), missions call monsters (jobs.js); 51: discovery costs exploration points, a Warden is back after a day and opens the line for who fought it; 50: flagships with levels, ranks and a way of their own (flagships.js); 49: a command crew, its trees, gear and skills, three months to level 15 (staff.js, fittings.js, levels.js); 48: things of your own to build, three drills a deposit, decay (build.js); 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -449,7 +450,7 @@ export function createGame(opts = {}) {
 
   // ---------- space monsters: out in the open, away from motherships and rings ----------
   const monOff = Math.floor(rand() * MONSTER_IDS.length);
-  const monHp = (kind, m) => MONSTERS[kind].hp * (chill ? RULES.chillHp : 1) * (play?.monHp ?? 1) * (m?.warden ? WARDEN.hp : 1);
+  const monHp = (kind, m) => m?.job ? MONSTERS[kind].hp * RULES.chillHp * strengthOf(m.job).hp : MONSTERS[kind].hp * (chill ? RULES.chillHp : 1) * (play?.monHp ?? 1) * (m?.warden ? WARDEN.hp : 1);
   g.monHp = monHp;
   for (let k = 0, n = rm ? 0 : Math.round(Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1) * (play?.monN ?? 1)); k < n; k++) {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1300)
@@ -579,7 +580,8 @@ export function createGame(opts = {}) {
     return yes({});
   };
   // the server, when a person discovered a system (not a phone's command): points for their level
-  g.earn = (pid, what) => {
+  g.earn = (pid, what, n = 0) => {   // 'job': a mission's own (jobs.js, missions.js)
+    if (chill && P(pid) && what === 'job' && n > 0) { gain(pid, Math.min(1000, Math.floor(n))); return yes({}); }
     if (!chill || !P(pid) || what !== 'found') return no('?');
     gain(pid, XP.found); addDeed(P(pid), 'pathfinder', 1); g.staffDeed?.(pid, 'pathfinder', 1); return yes({});
   };
@@ -1449,13 +1451,15 @@ export function createGame(opts = {}) {
   function monsters(dt) {
     for (const m of g.monsters) {
       if (!m.alive) {
+        if (m.job) continue;   // a mission's monster comes once (jobs.js takes it away)
         if (g.T >= m.back) { m.alive = true; m.hp = monHp(m.kind, m); m.by = null; calmDown(m); ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
         continue;
       }
       const units = g.fleets.filter((f) => f.state === 'monster' && f.mon === m.id && f.ships > 0 && !f.battle);
       if (!units.length) {   // it heals when left alone; healed whole, its family goes home and it calms down
-        m.hp = Math.min(monHp(m.kind, m), m.hp + monHp(m.kind, m) * 0.02 * dt);
+        if (m.job?.tier !== 'legend') m.hp = Math.min(monHp(m.kind, m), m.hp + monHp(m.kind, m) * 0.02 * dt);   // the week's legend keeps its wounds (jobs.js)
         if (m.hp >= monHp(m.kind, m) && (m.phase || m.kin.length)) { calmDown(m); ev({ type: 'familyGone', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
+        if (m.job && m.kin.length) { m.kin = []; m.rage = false; }   // its family does not wait
         continue;
       }
       const M = MONSTERS[m.kind];
@@ -1492,7 +1496,7 @@ export function createGame(opts = {}) {
         if (!m.rage && left < RULES.rageAt) { m.rage = true; ev({ type: 'rage', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
       }
       if (m.hp <= 0) {
-        m.hp = 0; m.alive = false; m.back = g.T + (m.warden ? WARDEN.backS : RULES.monsterBack);
+        m.hp = 0; m.alive = false; m.back = g.T + (m.job ? 8 : m.warden ? WARDEN.backS : RULES.monsterBack);
         if (m.kin.length || m.phase) ev({ type: 'familyGone', mid: m.id, kind: m.kind, x: m.x, y: m.y });
         calmDown(m);
         const p = P(m.by);
@@ -1501,7 +1505,7 @@ export function createGame(opts = {}) {
           const who = [...new Set(units.map((u) => g.merc ? g.merc.ownerOf(P(u.owner)) : u.owner))];   // a merc's share is its renter's
           for (const id of who) { const q = P(id), n = spend(q, 'diamond') ? 2 : 1; q.treasures += n; q.found[m.kind] = (q.found[m.kind] ?? 0) + n; }
           if (m.warden) g.wardenWins.push({ T: g.T, who: [...who] });
-          ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y, ...(m.warden && { warden: true }) });
+          ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y, ...(m.warden && { warden: true }), ...(m.job && { job: m.job.id }) });
           for (const id of who) g.staffBeast?.(id, units.filter((u) => u.owner === id).flatMap((u) => [u.type, u.flag]), !!m.warden, who.some((q) => q !== id && P(q).team === P(id).team));
         } else {
           p.points += M.pts;
@@ -1515,7 +1519,7 @@ export function createGame(opts = {}) {
       for (const u of units) {
         const share = u === big ? 0.6 : 0.4 / Math.max(1, units.length - 1);
         const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * guardTakes(u, g.T, leadOf(P(u.owner), u));
-        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (play?.monDps ?? 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
+        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (m.job ? strengthOf(m.job).dps : play?.monDps ?? 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
         const hp = TYPES[u.type].hp / g.size[u.type] * factor(P(u.owner), 'hp', u.type);
         while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }
         // beaten (defeatAt): home, whole again there. With none left it is out of reach on its way, as in the Rift (rift.js hurt)
@@ -1578,7 +1582,7 @@ export function createGame(opts = {}) {
     const inB = new Map();
     for (const f of g.fleets) if (f.battle && f.ships > 0) { let a = inB.get(f.battle); if (!a) inB.set(f.battle, (a = [])); a.push(f); }
     for (const b of [...g.battles]) fight(b, dt, inB.get(b.id) ?? []);
-    monsters(dt);
+    monsters(dt); g.jobsTick?.();
     g.rift?.tick(dt);   // anchors, HQs, beaten motherships back, the clock
     // pickups by fleets that fly over a bonus
     bonusGrid.clear();
@@ -1615,7 +1619,7 @@ export function createGame(opts = {}) {
     fleets: g.fleets.map(copyFleet),
     battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
     bonuses: g.bonuses.map((b) => ({ ...b })),
-    monsters: g.monsters.map((m) => ({ ...m, kin: m.kin.map((k) => ({ ...k })) })),
+    monsters: g.monsters.map((m) => ({ ...m, kin: m.kin.map((k) => ({ ...k })), ...(m.job && { job: { ...m.job } }) })),
     deposits: g.deposits.map((d) => ({ ...d })),
     banks: (g.banks ?? []).map((b) => ({ ...b })),
     structs: g.structs.map((x) => ({ ...x })),
@@ -1655,7 +1659,7 @@ export function createGame(opts = {}) {
 
   // the galaxy (opts.galaxy = { gal, here, explore }, travel.js): this chill game is one of its systems, g.jump leaves it
   g.hullMax = RULES.hull;
-  if (chill) { installPoints(g); installStaff(g, { ev, yes, no }); installScan(g, { ev }); installFeed(g, { ev }); }
+  if (chill) { installPoints(g); installStaff(g, { ev, yes, no }); installScan(g, { ev }); installFeed(g, { ev }); installJobs(g, { ev, openSpot, R, newId: () => nextId++ }); }
   if (chill && opts.galaxy) installJump(g, opts.galaxy.gal, opts.galaxy.here, !!opts.galaxy.explore);
   g.guard = chill && galSys ? createGuard(g, { system: galSys, R, ev }) : null;   // where a safe system has patrols
   // mercs: the brain gets the rules' own commands, before the server or a phone wraps them (sync.js)

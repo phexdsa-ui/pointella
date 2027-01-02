@@ -10,7 +10,7 @@
 //        act: { go: {x, y, wide} } look there, as far off as shows that width | { boost: fleet id } | { pick: [fleet ids] } | { ask: id } | { mercs: true }
 //        a group's sub: the tab inside it belongs to; ghost: only there for its none, the words when that tab is empty; fold: a heading that folds
 //        its rows, with crest, kinds (icons while shut), open (at first), keep (shown without rows), star { on, go, word }
-//        missions: the daily missions (missions-host.js); a row's prog: { n, goal } in place of a time, sub: a line under its name, done: with a tick
+//        missions: the daily missions (missions-host.js); a row's prog: { n, goal } in place of a time, life: 0..1, a monster's health as its bar, task: looks like one of them, sub: a line under its name, done: with a tick
 //        war: the War tab's groups { title, sub, none, rows } (war-tab.js), each a tab of its own inside; a row's vs: { own, their, k, a, b }:
 //        both sides' ships, your share of them and the two colours, in place of a time
 //        tab: which of TABS a group is in; none: over them all (help asks)
@@ -104,12 +104,13 @@ export function createOverview({ tab, panel, veil, rows, act, all = () => true }
     const put = (sel, t) => { const q = el.querySelector(sel); if (q.textContent !== t) q.textContent = t; };
     const nm = el.querySelector('.nm'), sign = JSON.stringify(r.bits ?? r.text); if (nm.dataset.k !== sign) { nm.dataset.k = sign; nm.replaceChildren(...(r.bits ?? [{ t: r.text }]).map(bit)); dotIcons(nm); }
     if (el.title !== r.text) { el.title = r.text; nm.setAttribute('role', 'img'); nm.setAttribute('aria-label', r.text); }
-    el.classList.toggle('done', !!r.done); el.classList.toggle('gift', !!r.gift); el.classList.toggle('task', !!r.prog); put('.sb', r.sub ?? ''); el.querySelector('.sb').hidden = !r.sub;
+    el.classList.toggle('done', !!r.done); el.classList.toggle('gift', !!r.gift); el.classList.toggle('task', !!r.prog || r.life != null || !!r.task); put('.sb', r.sub ?? ''); el.querySelector('.sb').hidden = !r.sub;
     put('small', r.done ? '' : r.prog ? `${r.prog.n}/${r.prog.goal}` : r.vs ? `${r.vs.own} : ${r.vs.their}` : r.left == null ? '' : countdown(r.left)); const kb = el.lastChild; kb.hidden = !r.key; const where = r.act?.go ? xyText(r.act.go.x, r.act.go.y) : r.act?.place ? r.at : '';
     if (r.key && kb.dataset.k !== r.ki) { kb.dataset.k = r.ki; kb.title = r.key; kb.innerHTML = `${ti(r.ki)}<span></span>`; dotIcons(kb); }
     if (r.key && kb.lastChild.textContent !== where) { kb.lastChild.textContent = where; kb.setAttribute('aria-label', where ? `${r.key}, ${where}` : r.key); }
     const most = Math.max(first.get(r.id) ?? 0, r.left ?? 0); first.set(r.id, most);
-    const bar = el.querySelector('.bar'); bar.hidden = r.done || (r.left == null && !r.vs && !(r.prog?.goal > 1)); bar.firstChild.style.width = `${r.prog ? Math.round(r.prog.n / r.prog.goal * 100) : r.vs ? Math.round(r.vs.k * 100) : most ? Math.round((1 - r.left / most) * 100) : 0}%`;
+    const bar = el.querySelector('.bar'); bar.hidden = r.done || (r.left == null && r.life == null && !r.vs && !(r.prog?.goal > 1)); bar.firstChild.style.width = `${r.life != null ? Math.round(r.life * 100) : r.prog ? Math.round(r.prog.n / r.prog.goal * 100) : r.vs ? Math.round(r.vs.k * 100) : most ? Math.round((1 - r.left / most) * 100) : 0}%`;
+    if (r.life != null) bar.style.setProperty('--ov-a', 'var(--mood-rose)');
     if (r.vs) { bar.style.setProperty('--ov-a', r.vs.a); bar.style.setProperty('--ov-b', r.vs.b || 'var(--mood-coral)'); }
     return el;
   }

@@ -14,6 +14,7 @@
 //   OWN[id]              { who, piece }: a character's own piece ('gear-amp'): in no treasure, not for dust, won in a monster fight
 //   winOwn(col, who)     that fight won with who as the commander: -> the id when it is new, else null
 //   ownsGear(col, piece) is this piece (gear.js) yours (a `gift` is everyone's); gearFrom(piece) how to get it, in words
+//   SURE[key]            the name of a treasure of a sure rarity: p.found and rollLoot take its key like a monster's
 //   rollLoot(rand, monster)   the look in a treasure of that monster (rand: g.rand in the rules, 0..1)
 //   newCollection()      { owned: { id: copies }, dust, junk: { key: how many }, worn: { mothership, flagship, fleet } }
 //   takeLoot(col, id)    into the collection: the first copy is a look, more copies are dust; junk piles up; -> { id, dust }
@@ -92,9 +93,10 @@ export const lootOf = (id) => (Object.hasOwn(LOOT, id) ? LOOT[id] : Object.hasOw
 export const OWN = Object.freeze(Object.fromEntries(Object.keys(GEAR).filter((k) => GEAR[k].only).map((k) => [`gear-${k}`, Object.freeze({ who: GEAR[k].only[0], piece: k })])));
 const WEAR = { mothership: ['halo', 'pattern', 'sparks'], flagship: ['crown'], fleet: ['trail', 'glow'] };
 
+export const SURE = Object.freeze({ epic: txt('Epic treasure'), legend: txt('Legendary treasure') });   // treasures that say how good they are: an elite or legendary mission's (jobs.js)
 export function rollLoot(rand, monster = '') {
-  let u = rand(), rarity = 'common';
-  for (const r of Object.keys(RARITY)) { if (u < RARITY[r].p) { rarity = r; break; } u -= RARITY[r].p; }
+  let u = rand(), rarity = Object.hasOwn(SURE, monster) ? monster : 'common';
+  if (rarity === 'common') for (const r of Object.keys(RARITY)) { if (u < RARITY[r].p) { rarity = r; break; } u -= RARITY[r].p; }
   if (rarity === 'junk') return JUNK_IDS[Math.min(JUNK_IDS.length - 1, Math.floor(rand() * JUNK_IDS.length))];
   const all = LOOT_IDS.filter((id) => LOOT[id].rarity === rarity), own = all.filter((id) => LOOT[id].theme === monster);
   const pool = own.length && rand() < THEME_SHARE ? own : all;
