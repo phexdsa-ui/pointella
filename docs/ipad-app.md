@@ -90,7 +90,7 @@ On Linux there is only an unofficial AltServer. It gets the Apple ID's password,
 
 ## Adding a game, a film or a tool
 
-A line in `ios/packs.json`:
+A line in `ios/packs.json`. It shows on the iPad and in [Pointella Launcher](launcher.md) on Android:
 
 - `id`: its address, never changed later. `app` and `release`: its web set's name and release, as in `android/tools/game-apps.mjs`. `page`, and `branch`
   (where its files over 1 MB lie).

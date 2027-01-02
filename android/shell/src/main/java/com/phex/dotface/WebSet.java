@@ -347,10 +347,7 @@ final class WebSet {
         if (info == null) return false;
         String file = "web-" + info.optString("app");
         try {
-            byte[] list = get(tag, file + ".json", MAX_LIST, null);
-            String sig = new String(get(tag, file + ".json.sig", 4096, null), StandardCharsets.US_ASCII);
-            if (!signed(list, sig, key(KEY))) throw new IOException("the set's list is not signed by us");
-            String json = new String(list, StandardCharsets.UTF_8);
+            String json = list(tag, file);
             Set s = new Set(json);
             // a branch is tried because somebody asked for it: it may be older than main's set here, not than the APK
             String why = why(s, info, isPreview(tag) && s.build != dropped() ? ReleaseCheck.versionCode(c) : known(c, ReleaseCheck.versionCode(c)));
@@ -371,6 +368,25 @@ final class WebSet {
             return true;
         } catch (Exception e) {
             Log.w(TAG, "no set, the APK then", e);
+            return false;
+        }
+    }
+
+    /** A release's list, its signature checked. */
+    private static String list(String tag, String file) throws IOException, GeneralSecurityException {
+        byte[] list = get(tag, file + ".json", MAX_LIST, null);
+        String sig = new String(get(tag, file + ".json.sig", 4096, null), StandardCharsets.US_ASCII);
+        if (!signed(list, sig, key(KEY))) throw new IOException("the set's list is not signed by us");
+        return new String(list, StandardCharsets.UTF_8);
+    }
+
+    /** Would update() do with the release's pages, or does it take the new APK? Off the main thread. */
+    static boolean fits(Context c, String tag) {
+        active(c);
+        if (info == null) return false;
+        try {
+            return why(new Set(list(tag, "web-" + info.optString("app"))), info, known(c, ReleaseCheck.versionCode(c))) == null;
+        } catch (Exception e) {
             return false;
         }
     }

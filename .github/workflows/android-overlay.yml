@@ -5,6 +5,7 @@
 #               (pointella-tower.apk, the dice flavours)
 #               and release "battle-sim" (pointella-battle.apk, the battle simulator)
 #               and one release a mini-game or tool (android/games): "brawl", "ship-designer" ..., as listed in tools/game-apps.mjs
+#               release "launcher" (pointella-launcher.apk, all of them behind one start screen: android/launcher)
 #               and release "assets" (pointella-assets.apk, the big files once for all our apps: android/store)
 #   live     -> release "lms" only (pointella-lms.apk, Last Man Standing)
 #   branches -> pre-release "preview-<branch>" with the APKs (one per branch,
@@ -25,6 +26,9 @@ on:
       - '**.css'
       - 'src/**'
       - 'media/**'
+      - 'ios/packs.json' # what Pointella Launcher shows
+      - 'ios/tools/home.mjs'
+      - 'thumbs/ipad/**'
       - '.github/workflows/android-overlay.yml'
   workflow_dispatch:
     inputs:
@@ -43,6 +47,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      phone: ${{ steps.phone.outputs.try }}
     # The runner image comes with the Android SDK (ANDROID_HOME).
     steps:
       # The repo uses SHA-256 object ids, which actions/checkout can't fetch
@@ -64,6 +70,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+
+      # A branch that touches Pointella Launcher also tries it in an emulated phone (job "phone").
+      - name: Does it touch Pointella Launcher?
+        id: phone
+        if: github.ref_name != 'main' && github.ref_name != 'live'
+        run: |
+          for n in 1 2 3; do timeout 120 git fetch -q --depth=1 origin main && break; [ "$n" = 3 ] && exit 1; echo "fetch $n failed or hung"; done
+          if git diff --quiet FETCH_HEAD HEAD -- android/launcher android/shell android/tools/launcher-phone.mjs games/ipad.html ios/packs.json ios/tools; then echo "try=no"; else echo "try=yes"; fi | tee -a "$GITHUB_OUTPUT"
 
       # three.js and cannon-es for the dice table, inside the dice APKs (offline).
       - name: Fetch dice libraries
@@ -108,6 +122,10 @@ jobs:
       - name: Check Pointella Assets' page
         run: node android/tools/check-web.mjs android/store/build/generated/web/web games/assets.html
 
+      # And Pointella Launcher (android/launcher).
+      - name: Check Pointella Launcher's page
+        run: node android/tools/check-web.mjs android/launcher/build/generated/web/web games/ipad.html
+
       # The dice tables as a set too: their apps take whole APKs, the iPad app takes this (docs/ipad-app.md).
       - name: The dice tables as a set
         run: node android/tools/web-set.mjs dice android/dice/build/generated/web/web android/dice/build/web-out $((10000 + GITHUB_RUN_NUMBER)) dice
@@ -117,7 +135,7 @@ jobs:
       - name: Sign the sets
         env:
           WEB_SIGN_KEY: ${{ secrets.WEB_SIGN_KEY }}
-        run: node android/tools/sign-sets.mjs android/lms/build/web-out/web-lms.json $(cut -f1 "$RUNNER_TEMP/games.tsv" | sed 's|.*|android/games/build/web-out/&/web-&.json|') android/store/build/web-out/web-store.json android/sim/build/web-out/web-sim.json android/dice/build/web-out/web-dice.json
+        run: node android/tools/sign-sets.mjs android/lms/build/web-out/web-lms.json $(cut -f1 "$RUNNER_TEMP/games.tsv" | sed 's|.*|android/games/build/web-out/&/web-&.json|') android/store/build/web-out/web-store.json android/launcher/build/web-out/web-launcher.json android/sim/build/web-out/web-sim.json android/dice/build/web-out/web-dice.json
 
       - name: Name the APKs
         run: |
@@ -128,6 +146,7 @@ jobs:
           mkdir games-apks
           while IFS=$'\t' read -r id release apk page name text; do cp "android/games/build/outputs/apk/$id/debug/games-$id-debug.apk" "games-apks/$apk"; done < "$RUNNER_TEMP/games.tsv"
           cp android/store/build/outputs/apk/debug/store-debug.apk pointella-assets.apk
+          cp android/launcher/build/outputs/apk/debug/launcher-debug.apk pointella-launcher.apk
 
       # No app grows without anyone noticing: Last Man Standing's went from 6 to 77 MB with one library (docs/lms/translate.md).
       - name: Check the APKs' sizes
@@ -145,6 +164,7 @@ jobs:
             pointella-battle.apk
             games-apks/*.apk
             pointella-assets.apk
+            pointella-launcher.apk
 
       # The big files kept out of the APKs, before an APK that asks for them is out (docs/resources.md).
       - name: Put the big files into the release "res"
@@ -162,6 +182,7 @@ jobs:
           if [ -f android/lms/build/web-out/web-lms.json.sig ]; then WEB_LMS=$(ls android/lms/build/web-out/web-lms.*); fi
           if [ -f android/sim/build/web-out/web-sim.json.sig ]; then WEB_SIM=$(ls android/sim/build/web-out/web-sim.*); fi
           WEB_STORE=""; if [ -f android/store/build/web-out/web-store.json.sig ]; then WEB_STORE=$(ls android/store/build/web-out/web-store.*); fi
+          WEB_LAUNCHER=""; if [ -f android/launcher/build/web-out/web-launcher.json.sig ]; then WEB_LAUNCHER=$(ls android/launcher/build/web-out/web-launcher.*); fi
           WEB_DICE=""; if [ -f android/dice/build/web-out/web-dice.json.sig ]; then WEB_DICE=$(ls android/dice/build/web-out/web-dice.*); fi
           web_game() { if [ -f "android/games/build/web-out/$1/web-$1.json.sig" ]; then ls android/games/build/web-out/$1/web-$1.*; fi; }
           if [ "${GITHUB_REF}" = "refs/heads/live" ]; then
@@ -191,6 +212,10 @@ jobs:
             gh release create assets pointella-assets.apk $WEB_STORE --latest=false \
               --target "$GITHUB_SHA" --title "Pointella Assets" \
               --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). For more than one of our apps on the same phone: it keeps their models and music once for all of them. Download pointella-assets.apk, open it and allow installing from this source, then open the games: they find it by themselves. Each app also works without it."
+            gh release delete launcher --cleanup-tag --yes || true
+            gh release create launcher pointella-launcher.apk $WEB_LAUNCHER --latest=false \
+              --target "$GITHUB_SHA" --title "Pointella Launcher" \
+              --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). All our games, films and tools in one app: each downloads when you want it, and updates by itself. On the phone: download pointella-launcher.apk, open it and allow installing from this source."
             while IFS=$'\t' read -r id release apk page name text <&3; do # the mini-games and tools
               gh release delete "$release" --cleanup-tag --yes || true
               gh release create "$release" "games-apks/$apk" $(web_game "$id") --latest=false \
@@ -198,9 +223,47 @@ jobs:
                 --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). $text On the phone: download $apk, open it and allow installing from this source."
             done 3< "$RUNNER_TEMP/games.tsv"
           else
-            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella-dice.apk pointella-tower.apk pointella-lms.apk pointella-battle.apk pointella-assets.apk $(ls games-apks/*.apk) $WEB_LMS $WEB_SIM $WEB_STORE $WEB_DICE $(for id in $(cut -f1 "$RUNNER_TEMP/games.tsv"); do web_game "$id"; done)"
+            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella-dice.apk pointella-tower.apk pointella-lms.apk pointella-battle.apk pointella-assets.apk pointella-launcher.apk $(ls games-apks/*.apk) $WEB_LMS $WEB_SIM $WEB_STORE $WEB_LAUNCHER $WEB_DICE $(for id in $(cut -f1 "$RUNNER_TEMP/games.tsv"); do web_game "$id"; done)"
             gh release delete "$TAG" --cleanup-tag --yes || true
             gh release create "$TAG" $FILES $PRE --latest=false \
               --target "$GITHUB_SHA" --title "$TITLE" \
               --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (Settings › Update in the app reads this). On the phone: download the app you want to try, open it and allow installing from this source."
           fi
+
+  # Pointella Launcher in an emulated phone, with the games' real releases (docs/launcher.md, "Tests").
+  phone:
+    needs: build
+    if: needs.build.outputs.phone == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out (SHA-256 repo)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          for n in 1 2 3; do timeout 300 git fetch -q --depth=1 origin "$GITHUB_SHA" && break; [ "$n" = 3 ] && exit 1; echo "fetch $n failed or hung"; done
+          git checkout -q FETCH_HEAD
+      - uses: actions/download-artifact@v4
+        with:
+          name: pointella
+      - name: Start an emulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"; IMAGE="system-images;android-35;google_apis;x86_64"
+          yes | "$TOOLS/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$TOOLS/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"; export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 300 adb wait-for-device || { tail -50 emulator.log; exit 1; }
+          for n in $(seq 1 100); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+          adb shell getprop sys.boot_completed; adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true
+      - name: Play
+        run: node android/tools/launcher-phone.mjs "$(find . -name pointella-launcher.apk | head -1)" launcher-phone
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launcher-phone
+          path: launcher-phone

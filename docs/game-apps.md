@@ -1,7 +1,7 @@
 # The mini-games and the tools as apps
 
 Phex, 2026-12-25: "can you make the mini games standalone APKs in that process?" Brawl, Gate Racer and Relic dealer are Android
-apps of their own, each on its page (`games/<game>.html`), like the dice and the battle simulator. *Which three, their names and
+apps of their own, each on its page (`games/<game>.html`), like the dice and the battle simulator. All of them in one app: [Pointella Launcher](launcher.md). *Which three, their names and
 icons are choices made while building.*
 
 | App | Release, file | Downloaded once |
@@ -31,7 +31,7 @@ The battle simulator has its own module (`android/sim`) and was an app before.
 
 They are built like the games below, with these differences:
 
-- **`ToolActivity`** (`android/games`) is their screen: Save puts the file into the phone's downloads (before Android 10 Android asks where), Copy
+- **`ToolActivity`** (`android/shell`, [Pointella Launcher](launcher.md) plays everything on it) is their screen: Save puts the file into the phone's downloads (before Android 10 Android asks where), Copy
   and Paste use the phone's clipboard. A page in an app can do none of that by itself. Back on a second page goes to the first, and out of a film to the shelf. While a film runs (`Tool.watching`) the screen lies sideways, stays on and is as fast as it can.
 - **`toolApp()`** (`games/game-app.js`) is the page's side. The pages' own Save, Open, Copy and Paste stay as they are: it leads them to
   `window.Tool`. Open takes every kind of file, because Android's picker knows no ".json".

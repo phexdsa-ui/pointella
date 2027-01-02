@@ -1,0 +1,69 @@
+// Pointella Launcher in an emulated phone (docs/launcher.md, "Tests"): installs the APK, gets packs from their real releases with taps on the
+// page, starts each, goes back with the phone's own key, restarts without internet. Run by GitHub (android-overlay.yml, job "phone").
+//   node android/tools/launcher-phone.mjs <launcher.apk> <folder for pictures> [key ...]
+// key: a tile of the start screen (lms, dice/crosses ...). Needs adb with one phone or emulator; the app must be a debug build (its pages can be read then).
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const [apk, out, ...only] = process.argv.slice(2), APP = 'com.phex.pointella.launcher', PORT = 9333;
+const KEYS = only.length ? only : ['lms', 'brawl', 'dice/crosses', 'films/opening', 'lips'];
+mkdirSync(out, { recursive: true });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 }).trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let bad = 0; const check = (what, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${!ok && more ? ` (${more})` : ''}`); };
+async function until(f, s) { for (const end = Date.now() + s * 1000; Date.now() < end; await wait(700)) { try { const v = await f(); if (v) return v; } catch { /* not there yet */ } } return null; }
+const shot = (name) => { try { writeFileSync(join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 })); } catch { /* a picture less */ } };
+
+// the app's pages, read through Android's own developer door
+async function pages() {
+  const pid = adb('shell', 'pidof', APP); if (!pid) return [];
+  adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid.split(' ')[0]}`);
+  return (await (await fetch(`http://127.0.0.1:${PORT}/json`, { signal: AbortSignal.timeout(5000) })).json()).filter((p) => p.type === 'page');
+}
+async function js(p, code) {
+  const ws = new WebSocket(p.webSocketDebuggerUrl);
+  try {
+    await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('no door')); setTimeout(() => no(new Error('slow')), 8000); });
+    const answer = new Promise((ok, no) => { ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id === 1) ok(m.result); }; setTimeout(() => no(new Error('slow')), 20000); });
+    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: code, returnByValue: true } }));
+    const r = await answer; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value;
+  } finally { ws.close(); }
+}
+const homeOf = async () => (await pages()).find((p) => p.url.includes('/games/ipad.html'));
+const gameOf = async () => (await pages()).find((p) => p.url.startsWith('https://') && !p.url.includes('/games/ipad.html'));
+const home = async (code) => js(await homeOf(), code);
+const text = (id) => home(`document.getElementById('${id}').textContent`);
+const begin = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/com.phex.dotface.HomeActivity`);
+const tap = (sel) => home(`document.querySelector(${JSON.stringify(sel)}).click()`);
+const pick = async (key) => { // its tab first
+  for (const tab of await home(`[...document.querySelectorAll('#tabs [data-tab]')].map((t) => t.dataset.tab)`)) {
+    await tap(`[data-tab="${tab}"]`); if (await home(`!!document.querySelector('.tile[data-key="${key}"]')`)) { await tap(`.tile[data-key="${key}"]`); return true; }
+  } return false;
+};
+
+adb('install', '-r', '-g', apk); adb('logcat', '-c'); begin();
+check('the start screen runs', await until(() => home('window.__started === true'), 90));
+await wait(3000); shot('start');
+for (const key of KEYS) {
+  const name = key.replace('/', '-');
+  if (!await pick(key)) { check(`${key} is on it`, false); continue; }
+  if (!await home(`!document.getElementById('gone').hidden`)) {
+    await tap('#main'); await until(() => home(`document.getElementById('rail').hidden && (!document.getElementById('gone').hidden || document.getElementById('said').classList.contains('bad'))`), 240);
+    const got = await home(`!document.getElementById('gone').hidden`); check(`${key}: downloaded, signature and files right`, got, await text('said')); if (!got) continue;
+  }
+  await tap('#main');
+  const game = await until(gameOf, 30); check(`${key}: opens`, game); if (!game) continue;
+  const runs = await until(async () => js(await gameOf(), 'window.__started === true'), 120); check(`${key}: its page runs`, runs, game.url); await wait(6000); shot(name);
+  adb('shell', 'input', 'keyevent', '4'); let gone = await until(async () => !await gameOf(), 6);
+  for (let n = 0; !gone && n < 3; n++) { adb('shell', 'input', 'keyevent', '4'); gone = await until(async () => !await gameOf(), 6); } // a page may use Back for itself first
+  check(`${key}: Back leads to the start screen`, gone && await until(() => home('!document.hidden'), 10));
+}
+// without internet, from cold
+adb('shell', 'svc', 'wifi', 'disable'); adb('shell', 'svc', 'data', 'disable'); adb('shell', 'am', 'force-stop', APP); await wait(2000); begin();
+check('without internet: the start screen runs', await until(() => home('window.__started === true'), 60));
+const here = KEYS.find((k) => k.startsWith('dice')) ?? KEYS[0];
+if (await pick(here)) { await tap('#main'); check(`without internet: ${here} plays`, await until(async () => js(await gameOf(), 'window.__started === true'), 90)); await wait(3000); shot('offline'); }
+adb('shell', 'svc', 'wifi', 'enable'); adb('shell', 'svc', 'data', 'enable');
+writeFileSync(join(out, 'log.txt'), adb('logcat', '-d', '-t', '4000'));
+const crash = adb('logcat', '-d', '-b', 'crash'); check('nothing crashed', !crash.includes(APP), crash.slice(0, 1500));
+console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

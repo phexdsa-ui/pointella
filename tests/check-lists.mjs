@@ -473,6 +473,15 @@ for (const f of ['NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
   check('and that list names only what is still there', !gone.length, gone.join('\n'));
 }
 
+// ---- Pointella Launcher (android/launcher, docs/launcher.md): built, checked, signed and published, and its question-and-answer door is the page's ----
+{
+  const text = (f) => readFileSync(join(ROOT, f), 'utf8'), flow = text('.github/workflows/android-overlay.yml'), home = text('android/launcher/src/main/java/com/phex/dotface/HomeActivity.java'), page = text('games/ipad.html');
+  check('Pointella Launcher is built, its page checked, its set signed, and both published', text('android/settings.gradle.kts').includes('":launcher"') && ['check-web.mjs android/launcher/', 'web-launcher.json', 'launcher-debug.apk pointella-launcher.apk', 'gh release create launcher pointella-launcher.apk $WEB_LAUNCHER'].every((x) => flow.includes(x)));
+  check('... and a new list or picture publishes it', ["'ios/packs.json'", "'thumbs/ipad/**'"].every((x) => flow.includes(x)));
+  const asks = [...new Set([...page.matchAll(/(?:ask\(|do: )'(\w+)'/g), ...page.matchAll(/run\([^()]*, '(\w+)'/g)].map((m) => m[1]))], lost = asks.filter((x) => !home.includes(`case "${x}"`));
+  check('... and Android answers all that the page asks', asks.length >= 6 && !lost.length, `${asks} | not: ${lost}`);
+}
+
 // ---- the iPad app (ios/, docs/ipad-app.md) takes the sets of our Android apps: both sides agree on the key, the releases and the names ----
 {
   const swift = ['PackSet', 'PackStore'].map((f) => readFileSync(join(ROOT, `ios/Pointella/${f}.swift`), 'utf8')).join('\n'), up = readFileSync(join(ROOT, 'android/tools/upload-res.sh'), 'utf8'), list = JSON.parse(readFileSync(join(ROOT, 'ios/packs.json'), 'utf8'));

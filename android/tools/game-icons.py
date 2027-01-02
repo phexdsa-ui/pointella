@@ -3,7 +3,8 @@
 # All in dots on the night ground, like Pointella's own: Brawl a fist that hits, Racer a dart flying through its gates,
 # Relic Dealer an old amphora with a crack that glows. The tools stand in a ring of dots with a bright grip on it, like the dial
 # a thing in hand has in a workshop (ui/workshop.js): a ship, a dressed figure, a galaxy, a star system, a captain's chair,
-# two people talking, a face with its points, lips, a piece of film. And Pointella Assets (android/store): a stack of three rounds.
+# two people talking, a face with its points, lips, a piece of film. And Pointella Assets (android/store): a stack of three rounds. And
+# Pointella Launcher (android/launcher): four tiles, one of them lit, with a play sign.
 import math, os, sys
 from PIL import Image, ImageDraw
 root = sys.argv[1]
@@ -244,9 +245,20 @@ def films(p):
         return mix(SKY, BLUE, 0.35 + a * 2)
     p.fill(strip, 0.033, 0.0143)
 
+def launcher(p):
+    dial(p)
+    def tiles(x, y):                         # four things to play, the lit one is on the stage
+        for cx, cy, col in ((-0.145, -0.145, AMBER), (0.145, -0.145, ROSE), (-0.145, 0.145, MINT), (0.145, 0.145, SKY)):
+            a, b = x - cx, y - cy
+            if abs(a) > 0.122 or abs(b) > 0.122 or abs(a) + abs(b) > 0.215: continue
+            if cx < 0 and cy < 0: return NIGHT if -0.045 <= a <= 0.07 and abs(b) <= 0.075 * (0.07 - a) / 0.115 else mix(AMBER, WHITE, 0.25)
+            return mix(col, BLUE, 0.35)
+        return None
+    p.fill(tiles, 0.0315, 0.0138)
+
 dens = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 for game, draw in (('brawl', brawl), ('race', race), ('relic', relic), ('ship', ship), ('character', character), ('galaxy', galaxy), ('system', system),
-        ('interior', interior), ('scene', scene), ('face', face), ('lips', lips), ('films', films), ('../../store/src/main', store)):
+        ('interior', interior), ('scene', scene), ('face', face), ('lips', lips), ('films', films), ('../../store/src/main', store), ('../../launcher/src/main', launcher)):
     for name, m in dens.items():
         at = os.path.join(root, game, 'res', 'mipmap-' + name); os.makedirs(at, exist_ok=True)
         for file, size, disc in (('ic_launcher.png', 48, True), ('ic_launcher_foreground.png', 108, False)):

@@ -28,19 +28,18 @@ import java.nio.charset.StandardCharsets;
  */
 public class ToolActivity extends DiceActivity {
     private static final int ASK_WHERE = 61;
-    private WebView page;
     private String waiting; // the text that waits for Android's answer where to put it (before Android 10)
 
     @Override protected void bridges(WebView web) {
-        page = web;
         web.addJavascriptInterface(new Tool(), "Tool");
     }
 
     /** Back from another page of the app (the Galaxy designer opens a system), or from what a page has opened over itself
      *  (a film in the Films page: its address ends with #open), goes to the one before, else out of the app. */
     @Override public void onBackPressed() {
-        String at = page == null ? null : page.getUrl(), first = WebAssets.ROOT + getString(R.string.dice_page);
-        if (at != null && (at.endsWith("#open") || !at.split("[?#]")[0].equals(first)) && page.canGoBack()) page.goBack();
+        WebView page = page();
+        String at = page == null ? null : page.getUrl(), first = startUrl();
+        if (at != null && (at.endsWith("#open") || !at.split("[?#]")[0].equals(first.split("[?#]")[0])) && page.canGoBack()) page.goBack();
         else super.onBackPressed();
     }
 
@@ -89,7 +88,7 @@ public class ToolActivity extends DiceActivity {
         }
     }
 
-    private final class Tool {
+    protected class Tool {
         /** Puts a file into the phone's downloads. Before Android 10 an app has to ask where. */
         @JavascriptInterface public void save(String name, String text) {
             if (Build.VERSION.SDK_INT < 29) {

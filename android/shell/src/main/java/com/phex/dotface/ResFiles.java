@@ -119,6 +119,8 @@ final class ResFiles {
         return assetPath != null && assetPath.startsWith(ROOT) ? files.get(assetPath.substring(ROOT.length())) : null;
     }
 
+    java.util.Collection<Entry> all() { return files.values(); }
+
     private File place(Entry e) { return new File(dir, e.sha); }
 
     /** Does this app have it itself, whole? (Its hash was checked before it got its name.) */

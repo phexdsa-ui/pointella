@@ -36,7 +36,7 @@ The repo's text of a skill is the one that counts; it changes by pull request. T
 - **Pictures**: `tools/cards/make.sh` (all models and fleet cards: `render.mjs`, `crop.py`, `collage.mjs`, `fleet-cards.mjs`), `tools/youtube/thumbs.mjs`; YouTube `upload.py`, `test-upload.py`, `tools/junk-sheet.mjs` (the junk of Last Man Standing).
 - **What a designer saved**: `tools/ship-check.mjs`, `tools/station/check.mjs`, `tools/studio/check-galaxy.mjs`, `check-system.mjs`, `check-scene.mjs`, `check-battle.mjs`, `check-character.mjs`, `check-face.mjs`, `check-film.mjs`, `put-sky.mjs` (a system's sky, to players), `tools/shots-put.mjs` (cameras), `tools/battle-many.mjs` (who wins how
   often). The studio on the PC: `tools/studio/start.mjs` (runs `terminal.py`).
-- **Apps** (`android/tools/`): `check-web.mjs`, `game-apps.mjs`, `res-bundles.mjs`, `split-res.mjs`, `web-set.mjs`, `sign-sets.mjs`, `upload-res.sh`, `fetch-vendor.sh`, `moved-app.sh`,
+- **Apps** (`android/tools/`): `check-web.mjs`, `game-apps.mjs`, `res-bundles.mjs`, `split-res.mjs`, `web-set.mjs`, `sign-sets.mjs`, `upload-res.sh`, `fetch-vendor.sh`, `moved-app.sh`, `launcher-phone.mjs` (Pointella Launcher in an emulated phone),
   icons `dice-icon.py`, `game-icons.py`, `lms-icon.py`, `sim-icon.py`.
 - **iPad app** (`ios/`, [docs/ipad-app.md](docs/ipad-app.md)): `ios/tools/home.mjs` (its own page and the list of games), `test-packs.mjs` (packs for its tests).
 - **Site and server**, run by GitHub: `tests/stamp-site.mjs`, `res-list.mjs`, `off-site.mjs`, `server/live-site.sh`, `vps-deploy.sh`, `vps-setup.sh`, `discord-deploy.sh`, `translate-check.mjs`.
@@ -166,6 +166,8 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   the release `res` or the ones after it (`res-2` ...: GitHub allows 1000 files in each).
 - The mini-games' and tools' apps (`android/games`, [docs/game-apps.md](docs/game-apps.md)): a page that loads a new kind of file by a name built at run
   time gets it in `android/tools/game-apps.mjs`; imports, style sheets and fonts are found by themselves.
+- Every game, film and tool is in the iPad app and in Pointella Launcher (`android/launcher`, [docs/launcher.md](docs/launcher.md)) through one list, `ios/packs.json`:
+  a new one gets its line there.
 - All our apps share their big files through Pointella Assets when it is installed (`android/store`, [docs/assets-app.md](docs/assets-app.md)): a big file
   is read only through `WebAssets.open`, never from `files/res` by name.
 - Every APK updates the same way ([docs/app-updates.md](docs/app-updates.md)):
