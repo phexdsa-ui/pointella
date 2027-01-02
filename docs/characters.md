@@ -382,7 +382,8 @@ or `?who=femme-fatale&coat=1`. A second look of a character is `looks` in `src/c
   `mesh.userData.stop.into(material)` for it.
 - **`src/chars/arm-room.js`** keeps her arms out of the coat (Phex: "her arms swing through the coat"). The moves are recorded without one, so her hands
   sank into its wide hips, even in Idle. It knows how wide the coat is at every height, adds how far the swinging cloth is out right now, and turns an arm out
-  at the shoulder by just what is missing (`ROOM`). An arm before or behind her is left alone. The green test did not see this: it left her hands out and
+  at the shoulder by just what is missing (`ROOM`). An arm before or behind her is left alone. It runs with the cloth, after the pose: lay what a hand holds into it after
+  that step (`give` in `src/story/concert/concert.js`), or it hangs beside the hand. The green test did not see this: it left her hands out and
   never held a sleeve against the coat. `arms()` in `tests/bleed.js` now counts forearms and hands that lie just behind the coat's outer side: over 97 moves
   47 177 pixels before, about 7 000 after (with the slimmer coat). Left: hip hop, a few kicks and falls.
   How far off the coat each arm hangs is a look's own setting, `arms` in `rigged.js` (Phex on Vesper: "right arm a bit more off").
