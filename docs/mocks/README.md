@@ -198,6 +198,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   they pay for, crew levels, ranks and their colours ([../lms/crew-gear.md](../lms/crew-gear.md)). Built, with smaller numbers.
 - [points-down.jpg](lms/points-down.jpg), [profile-wing.jpg](lms/profile-wing.jpg): the points under the clock and the
   profile with its Wing banner ([../lms/profile.md](../lms/profile.md)). Phex: "under the clock but all going down". Built.
+- [power-plate.jpg](lms/power-plate.jpg): your name, your power and the clock on your frame, three ways ([../lms/hud.md](../lms/hud.md#your-picture-stays-free)).
+  Phex: "B except the name": built without the name.
 - [logo.jpg](lms/logo.jpg), [logo-film.jpg](lms/logo-film.jpg): the logo, and six
   moments of its film ([../lms/logo.md](../lms/logo.md)). Built.
 

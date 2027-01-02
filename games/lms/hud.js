@@ -19,7 +19,7 @@ import { t as txt } from '../../ui/text.js';
 export const HUD_PARTS = [
   ['top', '#clock, #teams > .pt-chip, #top > .pt-fresh'],   // .pt-fresh: Old files · reload (ui/fresh.js)
   ['counter', '#gauges .gg'],
-  ['avatar', '#cam-me'], ['badge', '#avBadge, #avLevel, #avPower'],   // your name lies inside the frame's foot (the HUD page checks it stays there)
+  ['avatar', '#cam-me'], ['badge', '#avBadge, #avLevel, #avPower'],
   ['time of day', '#dayClock'],   // yours and UTC, under your frame (day-clock.js)
   ['points', '#pts'],   // Dot Coins and points, a column under the clock (points-view.js)
   ['avatar disc', '#cam-full, #cam-help'],

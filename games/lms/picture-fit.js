@@ -2,8 +2,7 @@
 // selection need a way to adjust the shown place"). It lies in your own window (#meWin): the whole picture behind the frame.
 // One finger moves it, two fingers, the wheel or the discs make it bigger. Nothing is kept before Keep it.
 //
-//   const f = createPictureFit({ box, name, keep })
-//     name()              your name, shown on the frame's foot as in the game
+//   const f = createPictureFit({ box, keep })
 //     keep(square, kept)  Keep it: the part in the frame as a canvas of OUT px, and { url, x, y, z } to open it again later
 //   f.open({ url, x, y, z })   true once it shows, false: not a picture; f.close() -> was it open; f.isOpen; f.at { x, y, z }
 //   shrink(image)         the picture as a JPEG data URL, at most KEEP px long: small enough to stay on the phone
@@ -24,9 +23,9 @@ export function shrink(im) {
   const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.fillStyle = '#0a0e1f'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0, cv.width, cv.height);   // a see-through one on night, not black
   return cv.toDataURL('image/jpeg', 0.84);
 }
-export function createPictureFit({ box, name = () => '', keep }) {
+export function createPictureFit({ box, keep }) {
   const el = document.createElement('div'); el.className = 'mw-fit'; el.hidden = true;
-  el.innerHTML = '<div class="pf-stage" tabindex="0" role="application"><img alt="" draggable="false"><div class="pf-frame"><span></span></div></div><div class="pf-side"><p></p><div class="pf-zoom"><button type="button" class="pt-disc" data-z="out"></button><button type="button" class="pt-disc" data-z="in"></button></div><div class="pf-keys"><button type="button" class="pt-key" data-do="cancel"></button><button type="button" class="pt-key main" data-do="keep"></button></div></div>';
+  el.innerHTML = '<div class="pf-stage" tabindex="0" role="application"><img alt="" draggable="false"><div class="pf-frame"></div></div><div class="pf-side"><p></p><div class="pf-zoom"><button type="button" class="pt-disc" data-z="out"></button><button type="button" class="pt-disc" data-z="in"></button></div><div class="pf-keys"><button type="button" class="pt-key" data-do="cancel"></button><button type="button" class="pt-key main" data-do="keep"></button></div></div>';
   box.append(el);
   const $ = (q) => el.querySelector(q), stage = $('.pf-stage'), frame = $('.pf-frame'), out = $('[data-z=out]'), more = $('[data-z=in]');
   let img = $('img'), src = '', at = { x: 0.5, y: 0.5, z: 1 }, turn = 0;
@@ -76,7 +75,7 @@ export function createPictureFit({ box, name = () => '', keep }) {
       try { await next.decode(); } catch { return false; }
       if (mine !== turn) return true;   // another one was opened meanwhile, or this one closed
       img.replaceWith(next); img = next; src = url; at = { x, y, z }; down.clear();
-      $('.pf-frame span').textContent = name(); el.hidden = false; box.classList.add('fitting'); draw(); return true;
+      el.hidden = false; box.classList.add('fitting'); draw(); return true;
     },
     close() { turn++; if (el.hidden) return false; el.hidden = true; box.classList.remove('fitting'); img.removeAttribute('src'); src = ''; return true; },
   };

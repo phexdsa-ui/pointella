@@ -104,7 +104,6 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 .pf-stage:active { cursor: grabbing; } .pf-stage:focus-visible { outline: 2px dotted var(--dot); outline-offset: 2px; }
 .pf-stage img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
 .pf-frame { position: absolute; left: 50%; top: 50%; --f: min(calc(100cqw - 48px), calc(100cqh - 32px), 320px); width: var(--f); height: var(--f); transform: translate(-50%, -50%); border-radius: calc(var(--f) * .27); overflow: visible; pointer-events: none; outline: 2.5px solid var(--dot); box-shadow: var(--glow-dot), 0 0 0 2000px rgba(5, 7, 15, .68); }
-.pf-frame span { position: absolute; inset: auto 0 0; height: 27%; display: grid; place-items: center; padding: 0 12%; border-radius: 0 0 calc(var(--f) * .27) calc(var(--f) * .27); background: linear-gradient(rgba(10, 14, 31, 0), rgba(10, 14, 31, .9) 40%); color: var(--ink); font: 600 calc(var(--f) * .1)/1.1 var(--font-text); white-space: nowrap; overflow: hidden; }
 .pf-side { flex: none; display: flex; flex-direction: column; align-items: center; gap: 12px; } .pf-side p { margin: 0; text-align: center; color: var(--ink-soft); font: 500 14px/1.35 var(--font-text); }
 .pf-zoom { display: flex; gap: 28px; padding-bottom: 14px; } .pf-zoom .pt-disc { position: relative; width: 48px; height: 48px; display: grid; place-items: center; } .pf-zoom canvas.di { width: 28px; height: 28px; } .pf-zoom .pt-disc:disabled { opacity: .4; }
 .pf-keys { display: flex; gap: 10px; width: 100%; } .pf-keys .pt-key { flex: 1; min-height: 46px; justify-content: center; text-align: center; }
@@ -319,7 +318,7 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #compass.col { flex-direction: column; gap: 18px; }
 #compass .pt-disc { position: relative; width: var(--big); height: var(--big); padding: 0; pointer-events: auto; background: rgba(10, 14, 31, .88); border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
 #compass .pt-disc[hidden] { display: none; }
-/* you: a rounded tile the size of the minimap in the top left corner, your name on a pill across its foot, ⛶ and ? on
+/* you: a rounded tile the size of the minimap in the top left corner, ⛶ and ? on
    one over the other right of it (Phex picked A, "Avatar frame" mock; then "two thumbs"). JS puts its top level with the minimap's. */
 #avatar { --av: 112px; position: fixed; left: max(8px, var(--in-l)); top: max(6px, var(--in-t)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
 @media (max-width: 560px), (max-height: 420px) { #avatar { --av: 96px; } }
@@ -340,22 +339,14 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #avLevel b { position: relative; font: 400 13px/1 var(--font-display); color: var(--ink); }
 #avLevel[hidden] { display: none; }
 #chat .ti.tester, #roomTeams .ti.tester { width: 1.1em; height: 1.1em; vertical-align: -0.2em; margin-right: 2px; }
-/* your name on the frame's foot, inside it (Phex: the pill across the foot "looks dumb"): a dark fade over the
-   picture, the name in the middle; a long one gets smaller, then two lines (fitName in ui.js), cut with … only past that */
-#avName { position: absolute; left: 2.5px; right: 2.5px; bottom: 2.5px; min-height: 30px; box-sizing: border-box; padding: 8px 7px 4px; display: block; border-radius: 0 0 27.5px 27.5px;
-  background: linear-gradient(rgba(10, 14, 31, 0), rgba(10, 14, 31, .9) 40%); color: var(--ink); font: 600 12px/18px var(--font-text); text-align: center;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
-#avName.two { white-space: normal; overflow-wrap: anywhere; line-height: 13px; padding-top: 10px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 /* your power on a plate of its own on the frame's lower edge, as your level is on its corner (Chill; points.js powerOf) */
 #avPower { position: absolute; left: 50%; bottom: -11px; transform: translateX(-50%); height: 22px; box-sizing: border-box; padding: 0 10px 0 7px; border: 2px solid var(--dot); border-radius: 11px; background: var(--night-900); display: flex; align-items: center; gap: 4px; pointer-events: none; color: var(--ink); white-space: nowrap; }
 #avPower[hidden] { display: none; } #avPower .ti { width: 14px; height: 14px; } #avPower b { font: 400 13px/1 var(--font-display); font-variant-numeric: tabular-nums; }
-/* the name ends over the plate; the fade is one piece down to the edge: without background-origin it began again in the border, a hard line across the picture */
-#avatar.pow #avName { min-height: 52px; padding: 18px 7px 0; border: 0 solid transparent; border-bottom-width: 14px; background: linear-gradient(rgba(10, 14, 31, 0), rgba(10, 14, 31, .55) 35%, rgba(10, 14, 31, .94) 75%) border-box; }
-#avatar.pow #avName.two { padding-top: 7px; }   /* two lines: under half the picture */
 /* Dot Coins and points, going down under the clock (points-view.js) */
 #pts { position: absolute; left: var(--pl, 10px); top: calc(100% + 35px); display: grid; grid-template-columns: auto; gap: var(--pg, 5px) 12px; justify-content: start; justify-items: start; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; }
 #pts[hidden] { display: none; } #pts.side { left: calc(100% + 12px); top: calc(100% + 1px); padding: 6px 0; grid-template-columns: repeat(4, auto); }
 @media (max-aspect-ratio: 1/1) { #pts { transition: opacity .2s; } body:has(#hint.on) #pts { opacity: .1; } }   /* upright the toast lies there for a moment */
+#pts.side { transition: opacity .2s; } body:has(#hint.on) #pts.side { opacity: .1; }   /* and over the row on a very low screen */
  #pts.two { grid-template-columns: auto auto; } #pts:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; }
 #pts .pv { display: flex; align-items: center; gap: 5px; } #pts .pv-r { position: relative; width: var(--pr, 30px); height: var(--pr, 30px); flex: none; }
 #pts .pv-r canvas:first-child { position: absolute; inset: 0; width: 100%; height: 100%; } #pts .pv-i { position: absolute; inset: 22%; } #pts .pv-i canvas { width: 100%; height: 100%; display: block; }

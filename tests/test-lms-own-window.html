@@ -56,9 +56,9 @@ try {
   await tap($('meMenu')); await wait(120); check('Menu: the menu opens, the window closes', !W.isOpen && !$('start').hidden); L.closeMenu(); await wait(60);
 
   section('your name, and closing it');
-  await open1('you'); $('meName').value = 'Nova'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(60); check('Enter keeps the name and closes', !W.isOpen && $('avName').textContent === 'Nova', $('avName').textContent);
-  await open1('you'); $('meName').value = 'Vega'; await tap($('meClose')); await wait(60); check('the ✕ keeps it too', !W.isOpen && $('avName').textContent === 'Vega', $('avName').textContent);
-  await open1('you'); $('meName').value = '?'; await tap($('meVeil')); await wait(60); check('a tap beside it closes; a name too short changes nothing', !W.isOpen && $('avName').textContent === 'Vega', $('avName').textContent);
+  await open1('you'); $('meName').value = 'Nova'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(60); check('Enter keeps the name and closes', !W.isOpen && $('cam-me').getAttribute('aria-label') === 'Nova', $('cam-me').getAttribute('aria-label'));
+  await open1('you'); $('meName').value = 'Vega'; await tap($('meClose')); await wait(60); check('the ✕ keeps it too', !W.isOpen && $('cam-me').getAttribute('aria-label') === 'Vega', $('cam-me').getAttribute('aria-label'));
+  await open1('you'); $('meName').value = '?'; await tap($('meVeil')); await wait(60); check('a tap beside it closes; a name too short changes nothing', !W.isOpen && $('cam-me').getAttribute('aria-label') === 'Vega', $('cam-me').getAttribute('aria-label'));
   await open1(); w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' })); await wait(30); check('Escape closes it', !W.isOpen);
 
   section('your picture: which part of it shows');
