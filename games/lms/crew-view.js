@@ -5,7 +5,7 @@
 //   const cv = createCrewView({ before, host, ready, online, ask, voice, store })
 //     ready()       you are in Chill with nothing over the map: somebody may speak up
 //     online()      a server is there; ask(have, tell) sends what this phone knows to it, tell: is it the day's first time?
-//     go()          the card's key: into the mothership, to them
+//     go()          the card's key: into the mothership, to them; who is not aboard in 3D (Jade: not in SMALL) talks on the Crew page instead
 //     voice()       src/chars/voice.js, or null
 //   cv.tick()       now and then (ui.js): the first time a day it asks who tells something
 //   cv.take(m)      the server's answer { kept, tales, fresh }
@@ -15,14 +15,16 @@ import { CREW_STORIES, TELLERS } from '../../src/story/crew-stories.js';
 import { futureCall } from '../../src/story/future-calls.js';
 import { cleanTales, mergeTales, contactToday, talkedTo, dayOf, levelOf, waiting } from './tales.js';
 import { drawPortrait, CAST, PW, PH } from './cast-dots.js';
+import { SMALL } from '../../src/chars/cast/rigged.js';
 import { createWindow, keepTouches } from '../../ui/window.js';
 import { t as txt } from '../../ui/text.js';
 
 export const TALES_KEY = 'lms.tales';
 const AI = 'future'; // who brings the word
+const aboard = (id) => SMALL.includes(id);   // they stand in the rooms (src/station/people.js)
 const GAP_MS = 700, READ_MS = (s) => 1400 + s.length * 45;   // between two lines; how long one without a voice stays before the next
 
-export function createCrewView({ before, host = document.body, ready = () => false, online = () => false, ask = () => {}, go = () => {}, voice = () => null, onChange = () => {}, store = globalThis.localStorage, today = () => dayOf(), rand = Math.random } = {}) {
+export function createCrewView({ before, host = document.body, ready = () => false, online = () => false, ask = () => {}, go = () => {}, voice = () => null, onChange = () => {}, store = globalThis.localStorage, today = () => dayOf(), rand = () => Math.random() } = {}) {
   const doc = host.ownerDocument, view = doc.defaultView;
   const win = createWindow({ id: 'crew', before, doc, html: `<div class="cw-in pt-panel">
   <div class="cw-top"><i class="ti" data-ic="team"></i><b class="cw-title">Crew</b><button class="pt-key cw-close" data-ic="close" title="Close" aria-label="Close"></button></div>
@@ -44,13 +46,13 @@ export function createCrewView({ before, host = document.body, ready = () => fal
   function showCard(waited) {
     quiet(); call = futureCall(offer, levelOf(tales, offer) + 1, waited, today()) ?? ''; card.hidden = false;
     card.querySelector('b').textContent = CAST[AI].name; card.querySelector('b').style.color = CAST[AI].tint; card.querySelector('span').textContent = call ? txt(call) : txt('{name} wants to talk to you', { name: name(offer) });
-    $id('taleGo').textContent = txt('Go inside'); $id('taleLater').textContent = txt('Later'); draw();
+    $id('taleGo').textContent = aboard(offer) ? txt('Go inside') : txt('Talk'); $id('taleLater').textContent = txt('Later'); draw();
     const mine = ++spoke; if (call) Promise.resolve(voice()?.play(AI, call)).then((l) => { if (mine !== spoke) { l?.stop(); return; } spoken = l ?? null; if (spoken) speak(); }).catch(() => {});
   }
   function speak() { if (!spoken) return; const talks = !spoken.done(); face(card.querySelector('.tc-ai'), AI, talks ? 1 : 0, talks ? spoken.level() : null); if (talks) view.requestAnimationFrame(speak); else spoken = null; }
   const quiet = () => { spoke++; spoken?.stop?.(); spoken = null; };
   const $id = (id) => card.querySelector(`#${id}`), shut = () => { quiet(); offer = null; card.hidden = true; };
-  $id('taleGo').addEventListener('click', () => { shut(); go(); });
+  $id('taleGo').addEventListener('click', () => { const id = offer; shut(); if (aboard(id)) go(); else api.talk(id); });
   $id('taleLater').addEventListener('click', shut);
 
   // ---------- the page ----------
@@ -59,6 +61,7 @@ export function createCrewView({ before, host = document.body, ready = () => fal
     $('.cw-list').hidden = TELLERS.length < 2;
     $('.cw-list').replaceChildren(...TELLERS.map((id) => { const b = tag('button', `cw-it${id === who ? ' on' : ''}`); b.type = 'button'; b.dataset.who = id; b.setAttribute('aria-pressed', String(id === who)); const c = doc.createElement('canvas'); c.dataset.who = id; const d = tag('span', 'cw-dots'); dots(d, id);
       b.append(c, tag('span', 'nm', name(id)), d); if (waiting(tales).includes(id)) b.append(tag('i', 'new')); b.addEventListener('click', () => { hush(); who = id; fill(); }); return b; }));
+    { const list = $('.cw-list'), on = list.querySelector('.cw-it.on'); if (on && list.clientHeight) list.scrollTop = Math.max(0, on.offsetTop - list.offsetTop + on.offsetHeight - list.clientHeight + 4); }   // on a low screen the list rolls: who is shown stays in sight
     const n = levelOf(tales, who), all = CREW_STORIES[who].length, side = $('.cw-side'); side.dataset.on = telling ? 'tell' : 'list'; side.querySelector('canvas').dataset.who = who;
     $('.cw-who .nm').textContent = name(who); $('.cw-who .nm').style.color = CAST[who].tint; $('.lv').textContent = telling ? title(who, telling.n) : n ? txt('Friend level {n} of {all}', { n, all }) : txt('Has not told you anything yet'); dots($('.cw-who .cw-dots'), who);
     $('.cw-chapters').hidden = !!telling; $('.cw-lines').hidden = $('.cw-keys').hidden = !telling;
