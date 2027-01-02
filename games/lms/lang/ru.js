@@ -3325,8 +3325,6 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Full damage": "Полный урон",
 "Fleet damage": "Урон флота",
 "Flagship level": "Уровень флагмана",
-"Your {a} at {b} falls apart in a few hours: repair it": "Развалится через несколько часов, почини: {a}, {b}",
-"Your {a} at {b} is below half its health: repair it": "Меньше половины прочности, почини: {a}, {b}",
 "Trading post": "Обменный пункт",
 "Ivan sells it": "Иван это продаст",
 "At least {n}": "Не меньше {n}",
