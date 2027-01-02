@@ -73,7 +73,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/people.md](lms/people.md) | Last Man Standing: who the players are for the server: name and number, keys, the recovery code, what is kept on the server's disk and its backups. |
 | [lms/google.md](lms/google.md) | Last Man Standing: signing in with Google: one account a player, the page in the browser, why there is a number, signing out other phones, how it was switched on. |
 | [lms/friends.md](lms/friends.md) | Last Man Standing: friends (who sees what of you), the blacklist and reporting a player. |
-| [lms/mail.md](lms/mail.md) | Last Man Standing: mail (players, the Wing, what happened while you were away, news), its limits, what the server keeps of a player and Delete my data. |
+| [lms/mail.md](lms/mail.md) | Last Man Standing: mail (one chain a player, the Wing, cards with keys, what happened while you were away, news), its limits, what the server keeps of a player and Delete my data. |
 | [lms/translate.md](lms/translate.md) | Last Man Standing: the chat in your language: Microsoft Translator on the server, the phone itself when that can't, the free amount, the key. |
 | [lms/languages.md](lms/languages.md) | Last Man Standing in seven languages: which one a player gets, how a new text or language goes in, letters, does it fit, voice packs later. Read before adding any text to the game |
 | [lms/events.md](lms/events.md) | Last Man Standing: events for everybody and for a Wing: yes, maybe, no, invitations, the countdown and the mail when one starts. |

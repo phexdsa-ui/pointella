@@ -1274,6 +1274,17 @@ body:is([data-fight], [data-space]) #hint { position: fixed; left: 50%; right: a
 #people .pp-re { padding-left: 10px; border-left: 3px dotted var(--rim-strong); overflow-wrap: anywhere; }
 #cam-mail.new::after { content: ''; position: absolute; right: 0; top: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--mood-rose); box-shadow: 0 0 8px var(--mood-rose); }
 #people .at { padding: 7px 12px; }
+/* a mail you can use (docs/lms/mail.md, mail-cards.js) */
+#people .mc { display: flex; flex-direction: column; gap: 10px; flex: none; padding: 14px; border-radius: 18px; border: 1px solid var(--rim-strong); background: var(--night-800); } #people .mc p { margin: 0; }
+#people .mc small { color: var(--ink-muted); font-size: 13px; } #people .mc-top { display: flex; align-items: center; gap: 12px; } #people .mc-top > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; } #people .mc-top .ti { width: 40px; height: 40px; flex: none; }
+#people .mc-face { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none; } #people .mc-rows { display: flex; flex-direction: column; gap: 7px; }
+#people .mc-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 12px; border-radius: 13px; background: var(--night-900); } #people .mc-row > .ti { width: 30px; height: 30px; flex: none; }
+#people .mc-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; } #people .mc-bar { height: 5px; margin-top: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--c) calc(var(--f) * 100%), var(--rim) 0); }
+#people .mc-pay { --c: var(--dot); } #people .mc .no { opacity: .55; } #people .mc-keys { display: flex; flex-wrap: wrap; gap: 8px; } #people .mc-keys .pt-key { flex: 1 1 130px; justify-content: center; }
+#people .mc-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; } #people .pp-goes { margin: 0; color: var(--ink-muted); font-size: 13px; }
+/* letters with one player (chain-list.js): a chain among the mails, and the chat-like page */
+#people .pp-item > .pt-mood { width: 24px; height: 24px; flex: none; align-self: center; box-sizing: border-box; border: 1.5px solid; border-radius: 8px; background: var(--night-900); box-shadow: none; display: grid; place-items: center; } #people .pp-item > .pt-mood::after { content: attr(data-ini); font: 400 12px/1 var(--font-display); }
+#people .gl-write textarea { flex: 1; min-width: 0; width: auto; min-height: 44px; max-height: 120px; resize: none; } #people .pp-chain .cl-older { align-self: center; margin: 0 auto 6px; display: flex; } #people .cl-re { display: block; margin-bottom: 3px; padding-left: 8px; border-left: 3px dotted var(--rim-strong); color: var(--ink-muted); font-size: 12px; }
 /* the group chats (docs/lms/mail.md, group-list.js); a line looks as in the chat panel */
 #chat #chatGroups { margin-top: auto; } #chat #chatGroups[hidden] + #chatTranslate { margin-top: auto; }
 #chat #chatTranslate em { position: absolute; right: 2px; top: 0; padding: 0 5px; border-radius: 9px; background: var(--night-900); color: var(--ink-muted); font: 400 10px/16px var(--font-display); }

@@ -473,7 +473,7 @@ $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
 // the People page (docs/lms/people.md): your number for others and the recovery code, also from the start screen
-const peopleView = createPeopleView({ before: $('hud'), dress: translate.dress, send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'groups' ? conn.groups(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : m.t === 'google' ? conn.google(m) : m.t === 'others' ? conn.others() : conn.recover(m.code)) : false), onCopy: copyText, onGoogle: openSignIn, players: () => conn?.players?.() ?? [], onPlay: (id) => { if (!conn?.play(id)) peopleView.say(txt('That player is not on this phone any more')); }, onForget: (id) => conn?.forget(id),
+const peopleView = createPeopleView({ before: $('hud'), dress: translate.dress, send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'chains' ? conn.chains(m) : m.t === 'groups' ? conn.groups(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : m.t === 'google' ? conn.google(m) : m.t === 'others' ? conn.others() : conn.recover(m.code)) : false), onCopy: copyText, bank: () => g?.P(ME) ?? {}, onMend: (t) => conn?.mend?.(t), onShow: (t) => goPlace({ sys: t.sys, x: t.x, y: t.y }), onGoogle: openSignIn, players: () => conn?.players?.() ?? [], onPlay: (id) => { if (!conn?.play(id)) peopleView.say(txt('That player is not on this phone any more')); }, onForget: (id) => conn?.forget(id),
   here: () => { const c = view?.cam; return c ? shortText(placeOf({ sys: hereSys(), x: c.x, y: c.y })) : ''; }, onAerie: () => { const s = galaxy?.aeries?.[g?.P(ME)?.team]; if (s != null) goPlace({ sys: s, x: null, y: null }); },
   pills: (node) => chat.pills(node), leads: () => ['founder', 'steward'].includes(net?.wingState?.mine?.role),
   sysText: (sys) => (galaxy ? sysInfo(sys).name ? numbered(galaxy.systems[sys]) : sysInfo(sys).code : ''), onGo: (sys) => goPlace({ sys, x: null, y: null }), colorOf: (team) => (team === null || team === undefined ? '' : teamColor(team)) });
@@ -1029,7 +1029,7 @@ function openNet() {
     // the walls: your team opened one (walls.js), told in the Team chat
     onOpened(m) { if (!net) return; const w = { veil: txt('the ion veil'), warden: txt('the Warden line'), rift: txt('the gravity rift') }[m.wall]; chat.news(m.by ? txt('{by} opened {w} for your team', { by: m.by, w }) : txt('Your team opened {w}', { w }), m.team); hint(txt('{w} is open for your team', { w: w[0].toUpperCase() + w.slice(1) }), 3000); },
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
-    onMended(m) { mended(m); },
+    onMended(m) { mended(m); if (peopleView.isOpen) peopleView.say($('hintText').textContent); },
     onBuilt(m) { builtOnline = (m.systems ?? []).reduce((n, s) => n + s.mine, 0); builtView.take(m); },
     onWing: (st) => wingGot(st),
     onMe(m) { peopleView.me(m); if (m.kept) showWho({ name: m.name, no: m.no, code: m.code, google: !!m.google?.linked }, !!m.google); },
@@ -1045,7 +1045,9 @@ function openNet() {
     onGroup: (m) => peopleView.group(m),
     onGroupLine(m) { const g = peopleView.groupLine(m); mailShow(); if (g) hint(txt(':people: {name} in {g}', { name: m.line.name, g }), 3000); },
     onCalendar(m) { peopleView.calendar(m); mailShow(); },
-    onMailed: (to) => peopleView.mailed(to),
+    onMailed: (to, who) => peopleView.mailed(to, who),
+    onChains(m) { peopleView.chains(m); mailShow(); if (m.got && !peopleView.isOpen) hint(txt(':mail: Mail from {name}', { name: m.got.name }), 3000); },
+    onChain: (m) => peopleView.chain(m),
     onErased() { conn = null; lobby = null; if (net) leaveMatch(); peopleView.close(); peopleView.mail({ list: [], unread: 0 }); peopleView.calendar({ list: [] }); peopleView.noGroups(); mailShow(); openNet(); showLobby(); hint(txt('Your data is deleted: you are new here'), 4000); },
     onReported(n) { if (peopleView.isOpen) peopleView.say(txt('Thank you: the report is sent')); },
     onCode: (code) => peopleView.code(code),

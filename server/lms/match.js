@@ -71,7 +71,7 @@ import { createGroups } from './groups.js';
 import { createEvents } from './events.js';
 import { NEWS, EVENTS as CALENDAR } from '../../games/lms/calendar.js';
 import { sectorCodes, longText, findPlaces } from '../../games/lms/places.js';
-import { STRUCT, kOf, mendCost, ownKind } from '../../games/lms/build.js';
+import { STRUCT, kOf, lastsFor, mendCost, ownKind, worn } from '../../games/lms/build.js';
 import { rollLoot, takeLoot, buyLoot, wear, cleanCollection, winOwn, lootOf, RARITY } from '../../games/lms/treasure.js';
 import { nearHall } from '../../games/lms/hall.js';
 import { TESTER_CODE, REPORT_MAX } from '../../games/lms/tester.js';
@@ -351,7 +351,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const who = { tester, leads, idOf: (t) => people?.of(t)?.id ?? null, mutes: (token, from) => !!social?.blocks(token, from), heard: (text) => translate?.heard(text) };
   const tellPeople = (token, more = {}) => socks.get(token)?.({ t: 'people', kept: !!people, ...social?.view(token), ...more });
   // the mail (mail.js, docs/lms/mail.md)
-  const mail = people && createMail({ disk, people, social, now, news });
+  const mail = people && createMail({ disk, people, social, now, news, things: (token) => needs(token) });
+  const tellChains = (token, more = {}) => socks.get(token)?.({ t: 'chains', kept: !!people, list: mail?.chains.list(people.of(token)?.id) ?? [], ...more });
   const tellMail = (token, more = {}) => socks.get(token)?.({ t: 'mail', kept: !!people, ...mail?.view(token), ...more });
   // the group chats (groups.js, docs/lms/mail.md): a list for everyone in them, the open one for who looks at it
   const groups = people && createGroups({ disk, people, social, now, mates: (t) => { const id = gx?.wings.of(t); return id == null ? [] : gx.wings.members(id); } });
@@ -502,14 +503,16 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       wearIn = 60;
       for (const id of [...gx.records.keys()]) if (!awake(id)) gx.wear(id);
       for (const w of gx.warnings(matches)) {
-        const name = STRUCT[w.s.kind].name.toLowerCase(), at = sysName(w.sys, w.s.x, w.s.y);
-if (w.what === 'soon') tellThing(w.token, w.sys, `Your ${name} at ${at} falls apart in a few hours: repair it`);
-        else tellThing(w.token, w.sys, `Your ${name} at ${at} is below half its health: repair it`);
+        if (!mail || matches.some((m) => m.sys === w.sys && m.seats.get(w.token)?.send)) continue;   // they are there and see it
+        if (mail.worn(w.token)) tellMail(w.token);
       }
     }
     for (const f of gx.fellApart()) tellThing(f.token, f.sys, `Your ${STRUCT[f.kind].name.toLowerCase()} at ${sysName(f.sys, f.x, f.y)} fell apart: nobody repaired it`);
     if ((farIn -= dt) <= 0) { farIn = 5; for (const m of systems()) for (const [token, s] of m.seats) if (s.send) setFar(m, token); }
   }
+  // the card of a 'worn' mail: everything of yours under half its health, what goes first on top
+  const needs = (token) => (gx ? gx.thingsOf(token, matches) : []).filter(({ s }) => s.built && worn(s) !== 'fine' && Number.isFinite(lastsFor(s))).sort((a, b) => lastsFor(a.s) - lastsFor(b.s)).slice(0, 30)
+    .map(({ sys, s }) => ({ sys, id: s.id, kind: s.kind, place: sysName(sys, s.x, s.y), x: s.x, y: s.y, hp: Math.round((s.hp / kOf(s).hp) * 100), worn: worn(s), left: Math.round(lastsFor(s)), cost: mendCost(s), own: ownKind(s.kind), rep: s.rep > 0 }));
   const wornOf = (token) => gx.thingsOf(token, matches).filter(({ s }) => ownKind(s.kind) && s.built && !(s.rep > 0) && s.hp < kOf(s).hp * MEND_UNDER);
   function setFar(m, token) {
     const p = m.g.P(m.seats.get(token)?.pid); if (!p || p.away) return;
@@ -754,10 +757,11 @@ if (w.what === 'soon') tellThing(w.token, w.sys, `Your ${name} at ${at} falls ap
           say({ t: 'built', worn: wornOf(token).length, ...gx.builtOf(p.team, token, matches, sys) });
         },
         // everything of your own that is worn, in every system, as far as your bank pays: the worst first (own-things.md)
-        mend() {
+        mend(m) {
           if (!gx || match.sys === null) return;
           const p = match.g.P(match.seats.get(token)?.pid); if (!p || p.away) return;
-          const list = wornOf(token).sort((a, b) => a.s.hp / kOf(a.s).hp - b.s.hp / kOf(b.s).hp);
+          const one = Number.isInteger(m.id) ? { sys: m.sys, id: m.id } : null;   // only this one (a mail's card), else all
+          const list = wornOf(token).filter((x) => !one || (x.sys === one.sys && x.s.id === one.id)).sort((a, b) => a.s.hp / kOf(a.s).hp - b.s.hp / kOf(b.s).hp);
           const sum = {}, go = [];
           for (const x of list) {
             const cost = Object.entries(mendCost(x.s)); if (cost.some(([k, n]) => (p[k] ?? 0) < (sum[k] ?? 0) + n)) continue;
@@ -765,7 +769,7 @@ if (w.what === 'soon') tellThing(w.token, w.sys, `Your ${name} at ${at} falls ap
           }
           if (!go.length || !match.g.payMend(p.id, sum).ok) { say({ t: 'mended', n: 0, left: list.length }); return; }
           for (const { sys, s, m } of go) if (m) m.g.mendFree(s.owner, s.id); else gx.mendAsleep(sys, s.id);
-          say({ t: 'mended', n: go.length, left: list.length - go.length, cost: sum });
+          say({ t: 'mended', n: go.length, left: list.length - go.length, cost: sum }); tellMail(token);
         },
         // the Overview's War tab (docs/lms/hud.md): your team's fights in every system that is awake, your Wing's marked
         fights() {
@@ -964,8 +968,9 @@ if (w.what === 'soon') tellThing(w.token, w.sys, `Your ${name} at ${at} falls ap
             if (!them) { no(m.name !== undefined ? 'Nobody has that name and number' : 'That player is gone'); return; }
             const wing = gx?.wings.of(token), r = mail.send(token, them.id, m.text, { re: m.re, near: wing != null && wing === gx.wings.of(them.token) });
             if (!r.ok) { no(r.why); return; }
-            if (r.to) tellMail(r.to, { got: { name: people.of(token).name } });
-            say({ t: 'mailed', to: them.name }); return;
+            const me = people.of(token).id;
+            if (r.to) { translate?.heard(m.text); tellChains(r.to, { who: me, got: { name: people.of(token).name } }); }
+            tellChains(token, { who: them.id }); say({ t: 'mailed', to: them.name, who: them.id }); return;
           }
           if (m.do === 'wing') {
             const id = gx?.wings.of(token), role = gx?.wings.roleOf(token);
@@ -976,6 +981,17 @@ if (w.what === 'soon') tellThing(w.token, w.sys, `Your ${name} at ${at} falls ap
             say({ t: 'mailed', to: `your Wing (${r.to.length})` }); return;
           }
           const r = mail.act(token, m); if (!r.ok) no(r.why); tellMail(token);
+        },
+        // letters between two players (chains.js): do undefined asks for the list, open { who, before } for one, seen, del
+        chains(m) {
+          if (!people) { say({ t: 'chains', kept: false }); return; }
+          const id = people.touch(token).id, who = String(m.who ?? '');
+          if (m.do === 'open') {
+            const chain = mail.chains.open(id, who, Number.isInteger(m.before) ? m.before : undefined);
+            for (const l of chain?.lines ?? []) if (!l.me) translate?.heard(l.text);
+            say({ t: 'chain', who, chain, before: m.before ?? null }); if (!mail.chains.seen(id, who)) return;
+          } else if (m.do === 'seen') { if (!mail.chains.seen(id, who)) return; } else if (m.do === 'del') mail.chains.del(id, who); else if (m.do !== undefined) return;
+          tellChains(token);
         },
         // the group chats (groups.js): do undefined asks for the list, open { g } for one, else make, set, say, seen, leave
         groups(m) {
@@ -1060,7 +1076,7 @@ if (w.what === 'soon') tellThing(w.token, w.sys, `Your ${name} at ${at} falls ap
         testerCheck(m.tester, true);   // before the match: its start already carries the badge
         if (gx) homers.set(token, sendHome);
         socks.set(token, say);
-        if (people?.of(token)) { tellPeople(token); tellMail(token); tellEvents(token); }   // who waits for an answer
+        if (people?.of(token)) { tellPeople(token); tellMail(token); tellChains(token); tellEvents(token); }   // who waits for an answer
         // this phone holds a newer copy of the galaxy than this server knows (it restarted): ask for it
         if (gx && unseal && m.gal === gx.seed && typeof m.galAt === 'number' && m.galAt > gx.at) { galWant = true; say({ t: 'want', galaxy: gx.seed }); }
         const was = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in
