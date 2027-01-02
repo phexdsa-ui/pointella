@@ -86,7 +86,7 @@ import { light } from '../src/engine/lights.js';
 import { MONSTERS, MONSTER_IDS } from './lms/rules.js';
 import { drawMonster } from './lms/monsters.js';
 import { dotIcon, drawIcon } from '../ui/icons.js';
-import { BRAND } from '../ui/brand.js';
+import { moodFace } from '../ui/mood-face.js';
 import { createPictures, createTools, disc, tile } from '../ui/workshop.js';
 import { dressKeys, lit } from '../ui/viewer.js';
 import { CANT_COPY, copyText, createUndos, onFile, saveText } from '../ui/desk.js';
@@ -97,7 +97,6 @@ const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.
 const BOSSES = MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), CAST = Object.keys(RIGGED), copyOf = (x) => JSON.parse(JSON.stringify(x));
 const FLEET = ['ward', 'lance', 'lance', 'darts', 'darts', 'darts', 'darts', 'darts'].map((w) => Object.keys(SHIPS).find((id) => SHIPS[id].weapon === w)); // a side, as in the generator's page
 const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['thorn', 'Thorn', 'spikes'], ['dusk', 'Dusk', 'wing'], ['orb', 'Orb', 'planet'], ['aexes', 'Aexes', 'axe'], ['reef', 'Reef', 'jelly'], ['regal', 'Regal', 'treasure'], ['relic', 'Relic', 'relic'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']].filter(([s]) => Object.values(SHIPS).some((S) => S.set === s));
-const MOOD = { neutral: '--ink-muted', joy: '--mood-amber', sadness: '--mood-peri', anger: '--mood-coral', surprise: '--mood-sky', fear: '--mood-lilac' };
 const STUDIO = q.get('in') === 'studio'; let studio = null; // what the studio works with, only in it
 const state = window.__editor = { scene: null, file: null, found: [], tab: 'script', ring: null, sel: 0, side: 'left', ship: null, fleet: SETS[0][0], ready: false, error: null, playing: false, before: null };
 const player = () => $('view').contentWindow?.__scene, fresh = (mode, seed = 1 + Math.floor(Math.random() * 1e6)) => ({ seed, scene: tidyScene(makeScene({ seed, mode, cast: CAST, ships: Object.keys(SHIPS), bosses: BOSSES, teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET }), { bosses: BOSSES }) });
@@ -105,12 +104,6 @@ const player = () => $('view').contentWindow?.__scene, fresh = (mode, seed = 1 +
 // ---- small pictures: faces from the portraits, moods as dots, ships by an engine view of their own
 const face = (cv, who) => { cv.width = cv.height = 120; sketch(cv, 'face'); if (!canDress(who)) return cv; const i = new Image(); i.onload = () => { const k = Math.min(i.width, i.height), g = cv.getContext('2d'); g.clearRect(0, 0, 120, 120); g.drawImage(i, (i.width - k) / 2, 0, k, k, 0, 0, 120, 120); }; i.src = new URL(`../src/chars/gear/portraits/${who}.jpg`, import.meta.url).href; return cv; }; // the raiders have no portrait: the icon stays
 const sketch = (cv, icon) => { cv.width = cv.height = 120; drawIcon(cv.getContext('2d'), icon, 60, 60, 76, 0); };
-function moodFace(cv, id) { // a face of dots: brows, eyes, mouth as the mood has them
-  cv.width = cv.height = 120; const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement), dot = (x, y, r = 4) => { g.beginPath(); g.arc(x, y, r * 1.3, 0, 7); g.fill(); }; g.fillStyle = css.getPropertyValue(MOOD[id]).trim() || BRAND.color.dot;
-  const M = { neutral: [0, 0, 6], joy: [14, -3, 6], sadness: [-11, 7, 5], anger: [-7, -8, 5], surprise: [null, -9, 8], fear: [-5, 6, 7] }[id]; // the mouth's bend, the brows' slant, the eyes
-  for (const s of [-1, 1]) { dot(60 + s * 20, 52, M[2]); for (let k = 0; k < 4; k++) dot(60 + s * (11 + k * 7), 32 + (id === 'surprise' ? -4 : 0) - (k - 1.5) * -M[1] * 0.5, 2.6); }
-  if (M[0] === null) for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; dot(60 + Math.cos(a) * 10, 84 + Math.sin(a) * 12, 3); } else for (let k = -4; k <= 4; k++) dot(60 + k * 6, 82 + M[0] * (1 - (k / 4) ** 2) - M[0] / 2, 3.2);
-}
 let pics = null; const MESH = new Map(), NO_COPY = new Set(['frigate', 'miner']); // these two have no small copy (src/ships/game/): their icon stays
 function shipPics() { // made when the ships are first looked at
   const host = document.createElement('div'), cv = document.createElement('canvas'); host.style.cssText = 'position:fixed;left:0;top:0;width:184px;height:184px;opacity:0;pointer-events:none;z-index:-1'; host.append(cv); document.body.append(host);
