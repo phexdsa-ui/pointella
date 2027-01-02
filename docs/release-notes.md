@@ -5,6 +5,46 @@ from `main` to `live` ([lms-render.md](lms-render.md)) and brings Last Man
 Standing: the game on the web, its server and its app. The Pointella site and
 the Pointella app follow `main` by themselves, so their news is listed apart.
 
+## 2027-01-02, PR 748
+
+Since the release of 30 December (PR 692). New rules (47): running matches end, and everybody **reloads the page once** or takes the app's
+update. Your levels, resources and buildings stay.
+
+**Last Man Standing**
+
+- **Four fairs at the edge of the galaxy**: Arena, Racing, Market and Stadium. A free ferry goes there from every Aerie, and nobody fights or
+  builds there. The mini-games are at the fairs now, Brawl too (PR 708).
+- **A race for everybody, every five minutes.** Fly in it with up to five others, or watch the fleets jump through the three systems of the Racing
+  fair, also as lights on the galaxy map (PR 735).
+- **Brawl against other people** at the Arena. Pick a fighter and wait for a challenger, or watch a running fight (PR 737).
+- **Rift Breach to watch** at the Stadium, 30 seconds late so nobody can give a player away. When nobody plays, two computer teams do (PR 740).
+- **The Market**: Ivan sells the junk from your treasures for Dot Coins, and a trading post swaps ore, ice, gas and energy, 60 for 100 (PR 744).
+- **Dot Coins and points** stand under the clock: Dot Coins from treasures and the Market, mission, exploration and team points for what comes next.
+  Mission and exploration points have no use yet (PR 743).
+- **Your profile**: your Wing's banner, your power, and eleven badges with five levels. Pick three for others to see. They count from today (PR 743).
+- **The crew tells its stories.** Once a day Future, your ship's AI, says who wants to talk. Nine of the crew have five chapters each, spoken in
+  English, with the words in all seven languages (PRs 703, 715, 738).
+- **The Depot** shows everything you own: resources, treasures, looks, gear and junk. About every third treasure holds junk now; rare, epic
+  and legendary finds are as likely as before (PR 695).
+- **Play in 3D.** The 3D view of your system takes every order the flat map takes. Planets throw their shadow on belts, ships and buildings
+  (PR 702).
+- **Belts of seven kinds and ten shapes**: ice, ember, crystal, wrecks and more, as rings, spirals, waves or clumps (PR 706).
+- **Less work for your phone**: while a full screen view covers the map, the map is not drawn (PR 707).
+- A long press no longer marks texts and rooms blue (PR 732).
+
+**On the site** (it follows `main`, no release needed)
+
+- **Two new films**, played live: the New Year party, where you dance as Ivan at the end, and the New Year's concert, where the triangle is
+  yours to hit (PRs 698 to 701, 705, 709, 712 to 714, 716 to 727, 742).
+- **All films on one shelf**, as a page, an app for Android and a tool in the studio (PR 711).
+- **Future**, the queen of the Aerie, with three looks; New Year looks for Nova, Delinda and Nyx; eleven party moves (PRs 696, 704, 710).
+- The Character designer measures what a character costs your device (PR 701), and has a Story tab where the characters' stories are written (PR 745).
+
+**Apps**
+
+- **Pointella for iPad**: one app that holds our games, films and tools as downloads (PRs 730, 731, 733, 736, 739). Last Man Standing plays
+  online in it from this release on.
+
 ## 2026-12-30, PR 692
 
 Since the release of 29 December in the afternoon (PR 652). New rules (44): running matches end, and everybody **reloads
