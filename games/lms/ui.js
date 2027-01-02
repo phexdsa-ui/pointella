@@ -573,7 +573,7 @@ const profile = createProfile({ before: $('hud'), ask: () => builtAsk(5000),
       level: levelNews(p.xp ?? 0), power: p.pts ? myPower() : powerOf({}), pts: p.pts ?? cleanPoints(null), deeds: p.deeds ?? {}, show: p.show ?? [] }; } });
 function pointsShow(on) {
   const p = on ? g.P(ME) : null, here = !!p?.pts && !broken(p), room = $('repairCard')?.hidden !== false && !(document.body.dataset.galaxy !== undefined && innerHeight < 340);   // that card, and a very low galaxy map, need the place
-  pointsView.show(here && room ? p.pts : null); $('avPower').hidden = !here; $('avatar').classList.toggle('pow', here);
+  pointsView.show(here && room && !watchView.isOn ? p.pts : null); $('avPower').hidden = !here; $('avatar').classList.toggle('pow', here);
   if (!p?.pts) return; keepPoints(p); builtAsk(); if (here) { const t = num(myPower().total); if ($('avPower').lastElementChild.textContent !== t) $('avPower').lastElementChild.textContent = t; }
 }
 function shipShow() {
