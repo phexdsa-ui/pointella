@@ -19,7 +19,7 @@ five chapters. Once a day Future, your ship's AI, says which of them wants to ta
    time you are on the map in Chill that day, Future says who on a card. The day is UTC, the same for everybody (a choice).
 2. **You go and talk.** Phex: "you still have to manually talk to them. its just limited to one per day who contacts you". *Go inside* leads into
    your mothership ([inside.md](inside.md)): a bubble of three dots hangs over the one who waits, clear of names and keys (above, below or beside them), and a tap on it starts the talk. They are
-   aboard for it even while the chair of their own is still missing. The Crew page (your own window, tab You) has a *Talk* key too (a choice).
+   aboard for it even while the chair of their own is still missing. Jade is not aboard in 3D: the card's key says *Talk* for him and opens the Crew page (a choice). The Crew page (your own window, tab You) has a *Talk* key too (a choice).
 3. **They tell the chapter**: line by line, spoken, the words under each other. The next line comes by itself, or with *Next*.
 4. **At its end the friend level rises.** The level is the number of chapters they have told you, 0 to 5. It never falls and gives no strength.
    Leaving before the end doesn't count, and they still wait.
@@ -53,7 +53,24 @@ to its end. An old chapter counts too, so the mission can still be done once all
 | --- | --- |
 | Ivan | five chapters: The dealer, The second son, Sold, The raid, Doctor Ivan. The story is Phex's ([relic.md](../relic.md)); Phex: "Yes Ivan can tell the slave part". The lamp, the light behind the hills and the school are choices |
 | Delinda, Bärchen | none. Phex: "We have to work without Bärchen and Delindas story. I may add it later" |
-| The others | not written yet; until then only Ivan can contact you |
+| Jade | Made of dots, The day the power ran dry, Halfway, What the dots hear, Whole |
+| Nova | Moods, The wrecks, The Wren, The box, The newest piece |
+| Marek | A heavy word, The Patience, A good order, Hold the line, The count |
+| Rook | What is missing, The high seat, My word, The back door, In time |
+| Nyx | Forty-two, The window, The night they came close, They follow me, Look back |
+| Spike | The biggest one, The name, First in, The other reason, Half a step behind |
+| Vesper | Never ask the price, The house, Small white numbers, Piece by piece, Line forty |
+| Doge | Three rules, How Doge plays, The click, The accident, Throw the ball |
+
+The eight are built on a core for each (what they value, what they never do), which Phex agreed on 2027-01-02 with "yes". The chapters
+themselves and everything told in them are choices, for Phex to confirm. What ties them together:
+
+- Rook's *The back door* is Ivan's *The raid* from the other side. Neither knows; the player can.
+- Marek, Nova and Nyx each tell of the night of the opening ([opening.md](opening.md), the 400 ships): the order, the lamp that came back on, the whales that waited.
+- Spike's fear is seen by Nyx; Jade stays in dots because he chose to; Vesper's shopping at Ivan's is a search.
+- Marek and Rook are women, as they look and sound in the game.
+
+All nine are seen at once on the Crew page when it stands upright; while one tells, the others make room. On a low, wide screen the list rolls.
 
 ## A new teller or chapter
 

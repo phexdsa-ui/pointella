@@ -1,5 +1,6 @@
 // Who the players are, kept by the server (docs/lms/people.md): people.js, disk.js and the messages through the
 // lobby: a restart keeps players, Wings and the galaxy; a new key for an old one; recovery codes; the backups.
+import { TELLERS } from '../../src/story/crew-stories.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -153,11 +154,11 @@ test('the OVH service: the setup and the deploys put the same one there, with th
 test('the crew\'s stories: one of them contacts you a day, what you heard is kept with the player, on another phone too', async (t) => {
   let now = Date.UTC(2026, 0, 5, 12); const file = join(folder(t), 'lms.db'), lobby = createLobby({ seed: () => 5, disk: await openDisk(file), ...seal, now: () => now });
   const a = phone(lobby); await soon(); const none = { called: {}, told: {} };
-  a.say({ t: 'tales', have: none, ask: true }); let m = a.last('tales');
-  assert.equal(m.kept, true); assert.equal(m.fresh, 'warrior'); assert.deepEqual(m.tales, { day: '2026-01-05', called: { warrior: 1 }, told: {}, talked: null });
+  a.say({ t: 'tales', have: none, ask: true }); let m = a.last('tales'); const who = m.fresh;   // by chance
+  assert.equal(m.kept, true); assert.ok(TELLERS.includes(who)); assert.deepEqual(m.tales, { day: '2026-01-05', called: { [who]: 1 }, told: {}, talked: null });
   a.say({ t: 'tales', have: none, ask: true }); assert.equal(a.last('tales').fresh, null, 'once a day');
-  a.say({ t: 'tales', have: { ...m.tales, told: { warrior: 1 }, talked: '2026-01-05' }, ask: false }); assert.deepEqual(a.last('tales').tales.told, { warrior: 1 });
+  a.say({ t: 'tales', have: { ...m.tales, told: { [who]: 1 }, talked: '2026-01-05' }, ask: false }); assert.deepEqual(a.last('tales').tales.told, { [who]: 1 });
   now += 864e5; const b = phone(lobby, { token: a.next ?? a.token }); await soon(); b.say({ t: 'tales', have: null, ask: true }); m = b.last('tales');
-  assert.equal(m.fresh, 'warrior', 'the next day'); assert.equal(m.tales.called.warrior, 2); assert.equal(m.tales.told.warrior, 1); assert.equal(m.tales.talked, '2026-01-05');
+  assert.ok(TELLERS.includes(m.fresh), 'the next day'); assert.equal(m.tales.called[m.fresh], m.fresh === who ? 2 : 1); assert.equal(m.tales.told[who], 1); assert.equal(m.tales.talked, '2026-01-05');
   b.say({ t: 'tales', have: { day: '2099-01-01', called: 'x', told: { warrior: -3 }, talked: '2099-01-01' }, ask: 'yes' }); assert.equal(b.last('tales').tales.day, '2026-01-06', 'no day that has not come');
 });

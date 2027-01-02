@@ -1366,4 +1366,9 @@ body[data-inside] #crew { z-index: 47; }   /* talking to someone in the rooms: o
 #crew .cw-keys { flex: none; display: flex; gap: 8px; } #crew .cw-keys .pt-btn { flex: 1; min-height: 46px; justify-content: center; text-align: center; }
 #crew :is(button):focus-visible { outline: 2px dotted var(--dot); outline-offset: -4px; }
 @media (max-height: 460px) { #crew .cw-in { gap: 6px; padding: 8px; } #crew .cw-side { gap: 6px; padding: 8px; } #crew .cw-who canvas { width: 50px; height: 60px; } #crew .cw-side[data-on=tell] { display: grid; grid-template-columns: 130px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } #crew .cw-side[data-on=tell] .cw-who { flex-direction: column; align-items: flex-start; gap: 4px; } #crew .cw-side[data-on=tell] .cw-who canvas { width: 90px; height: 108px; } #crew .cw-side[data-on=tell] .cw-keys { grid-column: 1 / -1; } }
-@media (max-aspect-ratio: 1/1) { #crew .cw-body { flex-direction: column; } #crew .cw-list { flex: none; max-height: 42%; } #crew .cw-side { flex: 1; } }
+@media (max-aspect-ratio: 1/1) { #crew .cw-body { flex-direction: column; } #crew .cw-side { flex: 1; }
+  /* upright: all nine at a glance, in two rows; they make room while one tells */
+  #crew .cw-list { flex: none; max-height: 42%; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } #crew .cw-body:has(.cw-side[data-on=tell]) .cw-list { display: none; }
+  #crew .cw-it { padding: 5px 0; gap: 3px; border-radius: 12px; font-size: 12px; line-height: 1.15; } #crew .cw-it canvas { width: 40px; height: 48px; } #crew .cw-it .cw-dots { gap: 3px; } #crew .cw-it .cw-dots i { width: 5px; height: 5px; } #crew .cw-it .new { right: 4px; top: 4px; } }
+@media (max-aspect-ratio: 1/1) and (min-width: 600px) { #crew .cw-it { font-size: 15px; } #crew .cw-it canvas { width: 70px; height: 84px; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 620px) { #crew .cw-side[data-on=list] .cw-who canvas { width: 50px; height: 60px; } }
