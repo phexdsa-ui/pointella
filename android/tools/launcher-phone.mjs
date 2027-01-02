@@ -45,6 +45,10 @@ const pick = async (key) => { // its tab first
   } return false;
 };
 
+// a phone that has just started: its first look at the internet can fail, and it asks again only much later
+const online = () => /&VALIDATED/.test(adb('shell', 'dumpsys', 'connectivity'));
+for (let n = 0; n < 4 && !await until(online, 40); n++) { adb('shell', 'svc', 'wifi', 'disable'); await wait(3000); adb('shell', 'svc', 'wifi', 'enable'); }
+if (!await until(online, 10)) { console.log('FAIL this phone has no internet, so nothing was tried'); process.exit(1); }
 adb('install', '-r', '-g', apk); adb('logcat', '-c');
 adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // Android's own "Viewing full screen" panel lies over the app and takes the first Back
 begin();
