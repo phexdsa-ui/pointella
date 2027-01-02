@@ -7,6 +7,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The flat squares round monsters and other wide glows on Last Man Standing's map ([engine.md](engine.md#a-phone-counts-less-exactly-than-a-computer), PR 754): the fix was seen only with a phone's limit copied on a computer. After the next release: zoom in close on a monster on the phone.
 - Last Man Standing's command crew, gear and flagships ([lms/crew-gear.md](lms/crew-gear.md)): not tried on a phone or the real server. Confirm what is marked there as a choice. A Legend of the crew has the gold card, but no golden suit yet.
 - Last Man Standing's own things to build ([lms/own-things.md](lms/own-things.md)): not tried on a phone. Confirm the numbers marked there as a choice (own command 3 and logistics 2, one more with a rank, points for helping).
 

@@ -161,6 +161,18 @@ browser tests, so a change that makes a page dearer turns its pull request red. 
 file and say in the pull request why it is worth it. `?table` prints the numbers as they are, `?only=ships,dice` just some pages.
 Script time is only a rough guard, since GitHub's machines are slow and uneven. How smooth a page is, only a phone shows.
 
+### A phone counts less exactly than a computer
+
+Phex, 2027-01-02, with a spider on a flat green square: "i see those squares around things occassionally". Found and fixed in PR 754.
+
+- **What it was.** The shader for the map's dots and glows said `precision mediump float`. A phone works that out in 16 bits, where nothing is above 65504: past about 255 px a
+  squared distance stops growing. So a glow wider than that never faded out and filled its whole square, only close in, only on a phone. A computer uses 32 bits for `mediump` too.
+- **The rule.** A fragment shader that measures in pixels (or in anything that can pass 255) says `precision highp float`. `mediump` is fine where all of it stays small, as `gl_PointCoord`
+  from -1 to 1 (`src/chars/render.js`, `games/lms/hall-models.js`).
+- **The other way to get a square**: an effect that still shines where its rectangle ends. It has to have faded out before that (`boxOf` in `games/lms/fx-gl.js`).
+- **Seeing it on a computer**: put the limit into the shader, `length(v)` becomes `sqrt(min(dot(v, v), 65504.0))`. `tests/test-lms-gl.html` ("wide glows on a phone") does that;
+  `tests/test-monster-fx.html` looks at the edges of every effect.
+
 ### What runs where
 
 Phex, 2026-12-31, about the New Year film on a phone: "its horrible slow. like 1 frame every 3 seconds", and "ensure such things are rendered in gpu".
