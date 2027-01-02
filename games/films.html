@@ -53,7 +53,7 @@ const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.
 const SITE = 'https://phexdsa-ui.github.io/pointella/', WANT = 'pointella.films.want', own = readList(await (await fetch(new URL('films.json', location.href))).json()), usable = (f) => canPlay(f) || (S.app && f.branch && window.Tool?.branch); let list = own.filter(canPlay);
 const kept = recall(KEEP), S = window.__films = { light: kept ? kept.on : matchMedia('(pointer: coarse)').matches, fell: createHeavy(window).fell(), asApp: () => { S.app = toolApp(); return S.app; }, wanted: () => wanted(), getting: null, ready: false, get door() { return door; } };
 if (S.fell) { S.light = true; store(KEEP, { on: true }); } // the last film went down in Max detail, and took this page with it: from here on the lighter characters
-const poster = (f) => `${f.fresh && !f.here ? SITE : '../'}thumbs/films/${f.id}.webp`, size = (f) => `${S.light && f.lightMb || f.mb} MB the first time`;
+const poster = (f) => `${f.fresh && !f.here ? SITE : '../'}thumbs/films/${f.id}.webp`, coarse = matchMedia('(pointer: coarse)').matches, size = (f) => `${S.light && f.lightMb || coarse && f.moreMb || f.mb} MB the first time`;
 const urlOf = (id, how) => `film.html?${new URLSearchParams({ in: 'films', film: id, light: S.light ? '1' : '0', ...how, ...more })}`;
 
 // ---- the shelf: games/films.json, and in the app the site's one too (src/story/film-list.js)
@@ -72,7 +72,7 @@ function draw() {
   const is = list.map((f) => f.id).join(); if (is !== $('shelf').dataset.is) { $('shelf').dataset.is = is; $('shelf').replaceChildren(...regular(), ...list.map(cardOf)); }
   for (const f of list) card(f.id).querySelector('small').textContent = words(f);
 }
-if (S.fell) for (const f of list) if (f.lightMb) f.said = 'Max detail was too much for this device. Lighter characters are on';
+if (S.fell) for (const f of list) if (f.lightMb) f.said = 'That was too much for this device. Lighter characters are on';
 $('light').onclick = () => { for (const f of list) if (S.fell) delete f.said; S.fell = false; S.light = !S.light; store(KEEP, { on: S.light }); draw(); };
 // what the site has by now. No net, or nonsense: the shelf stays as it is
 let looked = 0; S.look = async () => {

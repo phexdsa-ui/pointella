@@ -1,5 +1,5 @@
 // The intro's people (docs/intro.md): our crew and the pirates, whole for whoever the camera comes close to, small models for the rest.
-//   const P = await createPeople(scene, { step, around })
+//   const P = await createPeople(scene, { step, around, ready })      ready(id, one): one of them is there, before the next is loaded
 //     P.who[id]                          { c (buildTextured), actor, size, eyes }
 //     P.put(id, { x, z, yaw, y })        where one stands      P.pose(id, pose, extra)    how; then its eyes follow
 //     P.walk(id, move, way)              the pose of a walk after `way` units: the feet stay where they touch the ground
@@ -17,11 +17,11 @@ import { SIZES } from '../fight.js';
 export const CAST = [['grimm', { jaw: true }], ['warrior', { jaw: true, look: dayLook('warrior'), phone: true }], ['echo', { small: true }], ['viktor', { small: true }], ['rivet', { small: true }], ['punk-man', { small: true }], ['punk-woman', { small: true, look: dayLook('punk-woman') }]];
 const TALL = { ...SIZES, grimm: 1.12, viktor: 1, echo: 0.94, rivet: 0.95 }, DEAD = ['grimm', 'echo', 'viktor', 'rivet'];
 
-export async function createPeople(scene, { step = async () => {}, around, cast = CAST }) {
+export async function createPeople(scene, { step = async () => {}, around, cast = CAST, ready = null }) {
   await loadMore(); const who = {}, v = new THREE.Vector3(), m = new THREE.Matrix4();
   for (const [i, [id, how]] of cast.entries()) {
     const home = new THREE.Group(), c = await buildTextured(home, id, { ...how, step: (at, text) => step((i + at) / cast.length, text) }); c.highlights.removeFromParent();
-    const one = who[id] = { c, home, actor: createActor(c), size: TALL[id] ?? 1, eyes: null }; scene.add(home); home.visible = false;
+    const one = who[id] = { c, home, actor: createActor(c), size: TALL[id] ?? 1, eyes: null }; scene.add(home); home.visible = false; ready?.(id, one);
     home.traverse((o) => { if (!o.isMesh || !o.visible) return; o.receiveShadow = !how.small; o.castShadow = false; o.material.envMap = around; o.material.envMapIntensity = 0.7; if (!c.worn?.meshes.includes(o)) o.material.side = THREE.FrontSide; if (how.small) o.material.emissiveIntensity = 0; else o.material.emissiveIntensity = id === 'grimm' ? 7 : 1; });
     if (how.small && DEAD.includes(id)) { // the small models have no picture of their glowing eyes: two sparks, tied to the head
       const T = RIGGED[id].tune?.marks?.eyes, head = c.rest.order.find((b) => b.name === 'Head'); head.updateWorldMatrix(true, false); m.copy(head.matrixWorld).invert();

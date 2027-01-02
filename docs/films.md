@@ -15,7 +15,8 @@ downloads the first time. One tap and it plays, no second question. At its end, 
   again. It began by itself again, for ever (Phex, 2027-01-02: "it loaded. shortly showed the start buttons. and loaded again. in an infinite loop"). Now `src/story/heavy.js` remembers that Max detail was tried until the page
   is left the usual way; a page that comes back without that waits for a tap, offers the lighter characters first and says why, and the shelf turns its switch to them. A start without a tap (`play=1`) counts once.
 - **Max detail** is the same switch in the film itself, on the card while it loads and beside the keys a tap shows (Phex, 2027-01-02, on the iPad, whose start page skips the shelf: "i miss at the films
-  the high res button"). It says what it downloads. The film loads again and goes on from the same second. Only the films that have two sets of characters have it: New Year, the dance, the concert.
+  the high res button"). It says what it downloads. The film loads again and goes on from the same second. Only the films that have two sets of characters have it: New Year, the dance, the concert. On a phone or tablet the New Year
+  film and the dance have "More detail" in its place (`moreMb`; [new-year-film.md](new-year-film.md), "Three sizes").
 - A film plays in a frame of `games/film.html?in=films` (its parameters are written at the top of its script). The shelf shows what `games/films.json` says.
 - **A new film**: its entry in `FILMS`, its line in `games/films.json` (`node tests/check-lists.mjs` prints the line that is missing), its picture `thumbs/films/<id>.webp` (960 x 480, taken from the film).
 

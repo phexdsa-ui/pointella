@@ -10,4 +10,4 @@ export function createHeavy(win, { store = win.Android || win.webkit?.messageHan
   win.addEventListener('pagehide', () => { if (on) put(false); }); win.document.addEventListener('visibilitychange', () => { if (on) put(!win.document.hidden); }); // a page put away may be dropped for other reasons
   return { on() { on = true; put(true); }, off() { if (on) put(false); on = false; }, fell() { let was = false; try { was = store.getItem(KEY) === '1'; } catch { /* as above */ } if (was && !on) put(false); return was && !on; } };
 }
-export const TOO_MUCH = 'Max detail needs more memory than this device could give. The lighter characters run here.';
+export const tooMuch = (what) => `${what} needs more memory than this device could give. The lighter characters run here.`;

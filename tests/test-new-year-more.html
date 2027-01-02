@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: New Year film, more detail</title>
+<!--
+  The step between the lighter characters and max detail (docs/new-year-film.md, "Three sizes"): what a phone or tablet gets for its second start. Who is whole in it, what they wear,
+  and that it stays in the memory a phone gives. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 440px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 420px; height: 210px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="film"></iframe>
+<script type="module">
+import { createChecks, frameErrors, keepStorage, tap, until } from './test-touch.js';
+import { FILMS } from '../src/story/shots.js';
+const t = createChecks(document.getElementById('out')), { check } = t, frame = document.getElementById('stage'), back = keepStorage();
+const W = () => frame.contentWindow, S = () => W().__cut, el = (id) => frame.contentDocument.getElementById(id);
+try {
+  frame.src = '../games/film.html?px=0.2&film=newyear&mute=1&warm=0&light=more'; await until(() => S() && el('play')?.onclick, 20000);
+  const full = () => [el('play'), el('other')].find((b) => !/^Lighter/.test(b.textContent)); check('two starts: the lighter characters and more detail, each with what it downloads', /^More detail/.test(full().textContent) && full().textContent.includes(`${FILMS.newyear.moreMb} MB`) && !el('other').hidden, full().textContent);
+  await tap(full(), { win: W() }); check('it plays', await until(() => S().ready && S().frames > 2 || S().error, 300000) && !S().error, S().error);
+  const P = S().intro.party.people.who, whole = ['delinda', 'femme-fatale', 'future', 'mechanic', 'punk-woman', 'warrior'], is = Object.keys(P).filter((id) => P[id].c.worn).sort();
+  check('the six in New Year clothes are whole, nobody else', is.join() === whole.join(), is.join());
+  const files = W().performance.getEntriesByType('resource').map((r) => r.name.split('?')[0]).filter((u) => /\/cast\/models\/.*\/coat\/.*\.glb$/.test(u)), heavy = [...new Set(files)].filter((u) => !/-phone\.glb$|\/body[a-z-]*\.glb$/.test(u)).map((u) => u.split('/models/')[1]);
+  check('their cloth and hair are the phone\'s; only Nova\'s curls are whole', files.length >= 8 && heavy.join() === 'mechanic/coat/hair.glb', `${files.length}: ${heavy.join()}`);
+  const big = []; for (const id of whole) P[id].home.traverse((o) => { for (const m of [o.material].flat()) for (const k of ['map', 'normalMap']) { const i = m?.[k]?.image; if (i?.width > 2048) big.push(`${id} ${k} ${i.width}`); } }); check('no picture of theirs is larger than 2048', !big.length, big.join());
+  let most = 0, where = ''; for (const s of S().cut.shots) { const I = S().stage.three.info; I.reset(); S().paint(s.from + s.secs / 2, 0.016); if (I.render.triangles > most) { most = I.render.triangles; where = s.id; } } check('at most two million triangles in a picture (max detail: four)', most > 1e5 && most < 2e6, `${most} in ${where}`);
+  const c = S().stage.cost, mb = (c.textures + c.models) / 1e6; check('with every scene drawn it stays under 750 MB on the graphics card (max detail: 1650)', mb > 300 && mb < 750, mb.toFixed(0)); // after the scenes: what was never drawn is not on the card
+  check('the cameras go close to them, as in max detail', S().intro.party.people.light === false);
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check(`stopped: ${e.message}`, false, e.stack); }
+back(); frame.src = 'about:blank'; t.done();
+</script>
