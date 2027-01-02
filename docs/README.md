@@ -60,6 +60,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/built.md](lms/built.md) | Last Man Standing: draft of the 🏗 page: what you or your team built, one system at a time with a picker for the others, 3D dot models, numbers, actions, Watch and Jump. Built (all four steps): the system you are in, Repair, Defend, Take down, the sheet of your team's systems online, Watch. |
 | [lms/rift-breach.md](lms/rift-breach.md) | Last Man Standing: Rift Breach, a third mode (playable offline, online next): two teams left against right on a long mirrored map, rift anchors to take, motherships teleport to them, the goal is the other HQ. |
 | [lms/crew.md](lms/crew.md) | Last Man Standing: the stories of nine of the crew, Future says once a day who wants to talk, friend levels, how to add a story. |
+| [lms/market.md](lms/market.md) | Last Man Standing: the Market: Ivan sells your junk for Dot Coins, counted by the server, and the trading post. |
 | [lms/fairs.md](lms/fairs.md) | Last Man Standing: the four fairs at the galaxy's edge where the mini-games are, the ferry, their boards, how to add a game, the race for real, the Arena online, Rift Breach to watch. |
 | [lms/profile.md](lms/profile.md) | Last Man Standing: Dot Coins and points under the clock, badges, power, the profile page; how the server gives and takes coins. |
 | [lms/depot.md](lms/depot.md) | Last Man Standing: the Depot, one page with a tab for every kind of thing you own, how to add a kind, and the junk in treasures. |

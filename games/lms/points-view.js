@@ -13,7 +13,7 @@ import { num, short, t as txt } from '../../ui/text.js';
 const C = BRAND.color;
 // in order; icon, colour and name are also the profile page's
 export const POINT_LOOK = Object.freeze({
-  coins: { icon: 'credit', col: C['mood-amber'], name: txt('Dot Coins'), from: txt('Out of treasures, and later from selling to Ivan') },
+  coins: { icon: 'credit', col: C['mood-amber'], name: txt('Dot Coins'), from: txt('Out of treasures, and from the junk Ivan sells for you') },
   mp: { icon: 'mp', col: C['mood-rose'], name: txt('Mission points'), from: txt('For missions: special monster fights and pirate hunts') },
   ep: { icon: 'ep', col: C['mood-peri'], name: txt('Exploration points'), from: txt('For discovering systems and scanning planets') },
   tp: { icon: 'tp', col: C['mood-mint'], name: txt('Team points'), from: txt('Out of events, by the event of the day') },

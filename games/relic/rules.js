@@ -12,6 +12,8 @@
 //     .offer()         -> { result: 'sold' | 'high' | 'walk', price, limit, best }
 //     .tick(dt)        -> 'silent' or 'walk' when the patience is gone in that moment
 //     .face()          how they look at the price now: { mood, k }
+//   plan(rand, count, have)   who comes; have: { key: how many } of the player's own junk, used first (c.own), Ivan's stock fills the rest
+//   coinsFor(price)   the Dot Coins Last Man Standing's market pays for a piece of junk sold at that price
 //     .total, .sales   credits so far; [{ who, good, price, limit, sold, best }]
 import { GOODS, PEOPLE, FIRST } from './words.js';
 
@@ -31,6 +33,9 @@ export const RULE = {
   back: 0.35,          // going down looks guilty: half the price down costs this much of a half
   think: 14, haggle: 16, again: 10, // seconds: for an answer, for the price, for another price
 };
+// The market in Last Man Standing (docs/lms/market.md; choice): a piece of junk out of a treasure brings so many Dot Coins
+export const PAY = { per: 200, least: 3, most: 15 };
+export const coinsFor = (price) => Math.max(PAY.least, Math.min(PAY.most, Math.round(price / PAY.per)));
 export const RANKS = [[0, 'Junk man'], [2500, 'Market crier'], [4500, 'Antique dealer'], [6500, 'Professor of prices'], [8500, 'Silver tongue'], [10500, 'Legend of the trade']];
 export const rankOf = (total) => RANKS.findLast(([from]) => total >= from)[1];
 
@@ -56,21 +61,23 @@ export function tryOut(key, rand = Math.random) {
 
 // Things made in the workshop are for the second and the fourth customer, and a customer made there comes every day (one of them, by chance).
 // Who comes and what Ivan has for them: always FIRST first, then by chance; no thing and no person twice, each thing with a tale they love, and with one they know better if there is one left
-export function plan(rand, count = RULE.count) {
-  let best = null;
+export function plan(rand, count = RULE.count, have = null) {
+  let best = null; const full = have ? Math.min(count, Object.keys(GOODS).filter((g) => have[g] > 0).length) : 0;
   for (let go = 0; go < 60; go++) {
-    const used = new Set(), out = []; let traps = 0;
+    const used = new Set(), out = []; let traps = 0, owns = 0;
     const rest = shuffled(Object.keys(PEOPLE).filter((id) => id !== FIRST), rand), own = rest.findIndex((id) => PEOPLE[id].mine); if (own >= count - 1) rest.unshift(...rest.splice(own, 1));
     for (const [i, who] of [FIRST, ...rest].slice(0, count).entries()) {
       const p = PEOPLE[who]; let ask = p.asks[Math.floor(rand() * p.asks.length)];
       const mine = i % 2 ? p.asks.flatMap((a) => Object.keys(GOODS).filter((g) => GOODS[g].mine && !used.has(g) && GOODS[g].tales[a.topic]).map((good) => ({ ask: a, good }))) : [];
       if (mine.length) { const m = mine[Math.floor(rand() * mine.length)]; ask = m.ask; if (GOODS[m.good].tales[p.cold]) traps++; used.add(m.good); out.push({ who, ...m }); continue; }
+      const yours = full ? shuffled(p.asks.flatMap((a) => Object.keys(GOODS).filter((g) => have[g] > 0 && !used.has(g) && GOODS[g].tales[a.topic]).map((good) => ({ ask: a, good }))), rand)[0] : null;
+      if (yours) { if (GOODS[yours.good].tales[p.cold]) traps++; owns++; used.add(yours.good); out.push({ who, ...yours, own: true }); continue; }
       const fit = shuffled(Object.keys(GOODS).filter((g) => !used.has(g) && GOODS[g].tales[ask.topic]), rand), trap = fit.find((g) => GOODS[g].tales[p.cold]), good = trap ?? fit[0];
       if (!good) break;
       if (trap) traps++; used.add(good); out.push({ who, ask, good });
     }
-    if (out.length === count && (!best || traps > best.traps)) best = { traps, out };
-    if (best?.traps === count) break;
+    if (out.length === count && (!best || owns > best.owns || (owns === best.owns && traps > best.traps))) best = { traps, owns, out };
+    if (best?.traps === count && best.owns === full) break;
   }
   return best.out;
 }

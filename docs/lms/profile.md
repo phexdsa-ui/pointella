@@ -12,7 +12,7 @@ that tells something for a moment lies over them: they fade meanwhile.
 
 | Points | Where from | What for |
 | --- | --- | --- |
-| Dot Coins | opening a treasure: 10 common, 25 rare, 60 epic, 150 legendary, none for junk. Later Ivan's sales | the market, later |
+| Dot Coins | opening a treasure: 10 common, 25 rare, 60 epic, 150 legendary, none for junk; 3 to 15 for a piece of junk Ivan sells ([market.md](market.md)) | the market, later |
 | Mission | 24 to begin with, full at 48, one comes back every 60 minutes | missions, roadmap step 4 |
 | Exploration | the same | scanning planets, later |
 | Team | events of the day, roadmap step 4 | later |
