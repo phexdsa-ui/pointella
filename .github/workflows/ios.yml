@@ -83,7 +83,7 @@ jobs:
     if: needs.what.outputs.app == 'true'
     # GitHub has too few of its newer Macs (a job there is thrown away after 15 minutes in the queue, 2027-01-01); an Intel one comes at once
     runs-on: ${{ inputs.mac || 'macos-26-intel' }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       # The repo uses SHA-256 object ids, which actions/checkout can't fetch yet, so check out by hand.
       - name: Check out (SHA-256 repo)
@@ -146,14 +146,16 @@ jobs:
           for WHAT in $(node -p 'JSON.parse(require("fs").readFileSync("ios/packs.json")).packs.flatMap((p) => p.items ? [p.items[0], p.items.at(-1)].map((i) => `${p.id}/${i.id}`) : [p.id]).join(" ")'); do
             ID="${WHAT%/*}"; ITEM=""; [ "$ID" = "$WHAT" ] || ITEM="-item ${WHAT#*/}"
             [ ! -f "$DATA/$ID/state.json" ] || sed -i '' 's/"ok":true/"ok":false/' "$DATA/$ID/state.json"   # the second one of a pack has to say it too
-            xcrun simctl launch "$SIM" $APP -pack "$ID" $ITEM $FROM > /dev/null
+            xcrun simctl launch --stderr="$RUNNER_TEMP/app.txt" "$SIM" $APP -pack "$ID" $ITEM $FROM > /dev/null
             for n in $(seq 1 50); do grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null && break; sleep 3; done
             [ "$ID" = films ] && sleep 30   # its models come first
             sleep 12; xcrun simctl io "$SIM" screenshot "shots/$(echo "$WHAT" | tr / -).png" 2> /dev/null
-            if grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null; then echo "ok   $WHAT"; else echo "FAIL $WHAT $(cat "$DATA/$ID/state.json" 2>/dev/null)"; BAD="$BAD $WHAT"; fi
+            if grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null; then echo "ok   $WHAT"; else echo "FAIL $WHAT $(cat "$DATA/$ID/state.json" 2>/dev/null)"; BAD="$BAD $WHAT"
+              grep "PACK FAILED" "$RUNNER_TEMP/app.txt" || tail -5 "$RUNNER_TEMP/app.txt" || true; fi
             xcrun simctl terminate "$SIM" $APP || true
           done
           xcrun simctl launch "$SIM" $APP; sleep 12; xcrun simctl io "$SIM" screenshot shots/home-full.png
+          xcrun simctl shutdown "$SIM" || true   # it slowed the next step down to 37 minutes
           [ -z "$BAD" ] || { echo "did not start:$BAD"; exit 1; }
 
       - name: The app file (AltStore signs it)
