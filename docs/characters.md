@@ -334,7 +334,8 @@ ordinary day, and `dayLook(id)` gives it. A new place that shows a character ask
 - The places: the ship's rooms (`src/station/people.js`), the chill opening, the Relic dealer, the talking frame, the story scenes, Brawl and the staged fight, the
   commander in the Hangar with the small portraits, the pirates' intro, and the Characters page, where they come up in it first. The parties and the concert dress their stars themselves.
 - **Gear** is measured on the body without the coat: with a piece or a colour on, someone comes in that one (`firstLook`, and `bare` in `gear.js`), and back when the last comes off.
-- Still as before: the portraits in dots (`games/lms/cast-dots.js`), the promo pictures, and the guests in the party's and the concert's crowd.
+- Still as before: the promo pictures, and the guests in the party's and the concert's crowd.
+- The portraits in dots (`games/lms/cast-dots.js`) of Vesper, Nyx and Ivan are drawn from these looks in 3D, 30 x 36 dots, each mouth read off a grid again.
 
 ### Cloth and hair for a phone
 
