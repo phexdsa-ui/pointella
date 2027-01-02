@@ -71,9 +71,12 @@ try {
   toStart(9); check('the clock brings everybody to the grid', await until(() => S().mode === 'race' && S().race === S().meet.race, 15000), S().mode);
   check('six ships, yours first, the others by name', S().race.all.length === 6 && S().meet.crew[0].person && S().meet.crew.slice(1).every((c) => c.name && !c.person));
   check('it starts by the clock, all go', await until(() => S().race.t > 1.5 && S().race.all.every((r) => r.v > 5), 20000), S().race.t);
-  const mine = () => lobby.meet.race.all[0], stage = el('stage'); { const x = S().race.me.tx; await drag(stage, { x: 150, y: 500 }, { x: 230, y: 500 }); check('a thumb steers it', await until(() => S().race.me.x > x + 2 || S().race.me.x > 6, 3000), `${x} ${S().race.me.x}`); }
+  const mine = () => lobby.meet.race.all[0], stage = el('stage'); { const r = S().race.me, x = r.tx, was = r.x, to = x > 0 ? -1 : 1;   // away from the wall: in a bend a ship nobody steers is thrown against it
+    await drag(stage, { x: 200, y: 500 }, { x: 200 + to * 120, y: 500 }); const now = r.tx;   // read at once: the bend pulls at it again
+    check('a thumb steers it', (now - x) * to > 1.5 && await until(() => (r.x - was) * to > 0.5, 3000), `${x} to ${now}, ship ${was} to ${r.x}`); }
   check('the server hears where your ship is', await until(() => mine().far && Math.abs(lobby.meet.race.along(mine()) - S().race.along(S().race.me)) < 80 && mine().s > 60, 5000), `${mine().s} ${S().race.me.s}`);
-  check('the others are where the server has them', [1, 2, 3, 4, 5].every((i) => Math.abs(lobby.meet.race.along(lobby.meet.race.all[i]) - S().race.along(S().race.all[i])) < 80));
+  { const A = lobby.meet.race, B = S().race, late = Math.abs(A.t - B.t), off = [1, 2, 3, 4, 5].map((i) => Math.round(Math.abs(A.along(A.all[i]) - B.along(B.all[i])) - late * A.all[i].v));   // a slow machine draws an older moment: what they fly in that time does not count
+    check('the others are where the server has them', off.every((d) => d < 80), `${off.join()} at ${late.toFixed(1)} s`); }
   await tap(el('leave')); check('its key leaves the race: the computer flies on', await until(() => mine().bot && S().mode === 'start', 5000), S().mode); check('…and you have a place in the next one', await until(() => lobby.meet.line.length === 1, 3000), lobby.meet.line.length);
   await tap(el('out')); check('closed: back on the board, your place is free again', await until(() => !D.isOpen && lobby.meet.line.length === 0, 4000) && L.fairView.isOpen);
 
