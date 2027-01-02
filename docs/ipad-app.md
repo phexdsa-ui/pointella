@@ -26,7 +26,7 @@ Nothing is built twice. *Choice made while building.*
 1. **Signed.** The list's signature is checked with our key before the list is read. Anything else is refused. The key is the Android apps' one
    ([resources.md](resources.md), "The key"); `tests/check-lists.mjs` compares the two.
 2. **All or nothing.** The bundle is unpacked beside the pack in use, and every file is checked by its hash. Only then the pack changes.
-3. **A way back.** A new build whose page does not say `window.__started` in 40 seconds, or in three starts, gives way to the one before and is
+3. **A way back.** A new build whose page does not say `window.__started` within 40 seconds of being loaded, or in three starts, gives way to the one before and is
    not offered again. Once it has started it is trusted.
 
 - **A dropped connection**: the list and the bundle are asked for twice more, after one and three seconds. Without the internet it says so at once.

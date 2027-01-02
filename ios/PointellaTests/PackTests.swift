@@ -175,7 +175,7 @@ final class PackTests: XCTestCase {
         let w = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
         w.rootViewController = v; w.makeKeyAndVisible(); return w
     }
-    @MainActor private func wait(_ web: WKWebView, _ js: String, _ seconds: Int = 60) async -> Bool { // GitHub's Macs can need half a minute for a web view
+    @MainActor private func wait(_ web: WKWebView, _ js: String, _ seconds: Int = 110) async -> Bool { // GitHub's Macs can need over a minute for a web view
         for _ in 0..<(seconds * 5) {
             if (try? await web.evaluateJavaScript(js)) as? Bool == true { return true }
             try? await Task.sleep(nanoseconds: 200_000_000)
