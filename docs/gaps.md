@@ -318,6 +318,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   tried. Choices for Phex to confirm in [lms/galaxy.md](lms/galaxy.md#online-step-2)
   (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
   jump cost once exploring ends, discovery per team and its looks).
+- Brawl online at the Arena ([brawl.md](brawl.md#online)): only tried with made-up lines and computer players; not on a phone, not between two people (how it feels from Europe to the server in Canada, about 0.1 s there and back). Confirm the choices there. No tournament yet.
 - Last Man Standing's race for real ([lms/fairs.md](lms/fairs.md#the-race-for-real)): not tried on a phone, with several phones or over a slow line (how smooth the others fly, how fair a start with lag is). Confirm the choices there. The galaxy map's 3D step does not show it; Gate Racer's page speaks English only.
 - Last Man Standing's four fairs ([lms/fairs.md](lms/fairs.md)): not tried on a phone or in the built app (the three games' pages are in its APK now: size and first start). On the server 40 people at each of the four stations, standing still, took 0.8 ms a step (3 ms in one of twenty); how a phone draws that many ships at one station is not measured.
 - Last Man Standing's Depot and junk ([lms/depot.md](lms/depot.md)): not tried on a phone. Phex to confirm that 35% of the treasures hold junk, and the tabs. The keys to the trading post and Ivan's market and the Dot Coins at its top come with those.

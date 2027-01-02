@@ -43,6 +43,7 @@
 //   net.fights()        asks for your team's fights in all systems; net.fought: { at, winged (you are in a Wing), list: [{ sys, ...warOf (fights.js) }] }
 //   net.watch(sys)      👁 Watch: a copy of another system's game that follows it, without moving; onWatch(w)
 //   net.watched         { g, rep, sys } while watching, else null; net.unwatch() stops
+//   net.arena(m)        Brawl for two (games/brawl/net.js): { do: 'look' | 'unlook' | 'seek' (who, wear) | 'leave' | 'ready' | 'in' (m) | 'watch' (id) }; onArena(m)
 //   net.race(m)         the race for everybody (games/race/meet.js, docs/lms/fairs.md): { do: 'look' | 'unlook' | 'join' (fleet, colour) | 'leave' | 'at' (r) };
 //                       onRace(m): { do: 'grid' | 'go' | 'at', ... }, for a follower of meet.js
 //   net.stepWatch()     every frame while watching: plays its ticks
@@ -100,7 +101,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onTales = () => {}, onRace = () => {}, onOther = () => {}, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, onTales = () => {}, onRace = () => {}, onArena = () => {}, onOther = () => {}, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -156,12 +157,13 @@ export function createNet({ url, onTales = () => {}, onRace = () => {}, onOther 
     net.g = g;
     tellShips();
     if (raceLook) say({ t: 'race', do: 'look' });   // a new connection
+    if (arenaLook) say({ t: 'arena', do: 'look' });
     onStart(net);
   }
   // the ships you fly in your team here (fleets.js): the server keeps them only while you sit in this match
   function tellShips() { const p = net.g?.P(net.pid), fleet = p && myShips(p.team); if (fleet) say({ t: 'ships', fleet }); }
 
-  let raceLook = false;
+  let raceLook = false, arenaLook = false;
   const on = {
     newkey(m) { try { localStorage.setItem(NEXT, m.token); } catch { /* private mode: it stays with the old one */ } say({ t: 'keyed', ok: next() === m.token }); },
     me(m) { if (m.kept) players.note(m, token()); onMe(m); },
@@ -202,6 +204,7 @@ export function createNet({ url, onTales = () => {}, onRace = () => {}, onOther 
       onWatch(net.watched);
     },
     race: (m) => onRace(m),
+    arena: (m) => onArena(m.m),
     wtick(m) { if (net.watched?.match === m.match) net.watched.rep.take(m); },
     opened(m) { if (!net.opened || net.g?.P(net.pid)?.team !== m.team || net.opened.has(m.wall)) return; net.opened.add(m.wall); onOpened(m); },
     tales: (m) => onTales(m),
@@ -262,6 +265,7 @@ export function createNet({ url, onTales = () => {}, onRace = () => {}, onOther 
     chill(name) { say({ t: 'chill', name }); },
     galaxy(name, team = null) { say({ t: 'galaxy', name, ...(team !== null && { team }) }); },
     watch(sys) { say({ t: 'watch', sys }); },
+    arena(m) { if (m.do === 'look' || m.do === 'unlook') arenaLook = m.do === 'look'; say({ ...m, t: 'arena' }); },
     race(m) { if (m.do === 'look' || m.do === 'unlook') raceLook = m.do === 'look'; say({ ...m, t: 'race' }); },
     unwatch() { if (net.watched) { net.watched = null; say({ t: 'unwatch' }); onWatch(null); } },
     stepWatch() { const w = net.watched; if (!w) return; let k = 0; while (k++ < 40 && w.rep.step()); },

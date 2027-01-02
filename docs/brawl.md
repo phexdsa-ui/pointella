@@ -14,7 +14,7 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | 3 | Two specials for each fighter | |
 | 4 | Hypers: "a multi charge bar", "simple hyper uses one charge. ultra hyper all 3" (Phex): three small ships for one, the mothership for three | built |
 | 5 | The arcade: a ladder, a boss, music | |
-| 6 | Online for two, if wanted | |
+| 6 | Online for two, at the Arena in Last Man Standing ([Online](#online)) | built |
 
 ## Files
 
@@ -25,8 +25,10 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | `foe.js` | the computer's fighter: `LEVELS`, `PLANS` |
 | `coach.js` | training: `LESSONS` (every move, the fingers that make it, what has to happen), what went wrong, what comes next |
 | `match.js` | rounds: who has won how many, what is called out, when the next one starts |
+| `duel.js` | a whole fight of two people by ticks alone, kept and put back; seen from either side |
+| `net.js` | online: the server's side (who waits, the fights, the week's wins) and a phone's |
 | `art/` | the fighters' pictures on the select screen, made by `tools/brawl-art.mjs` |
-| `roster.js` | who stands where on the select screen's roster, Random in the middle |
+| `roster.js` | who stands where on the select screen's roster, Random in the middle; how thick each fighter is, for online (`WIDE`: a new fighter needs a line) |
 | `room.js` | the dressing room: the fighter or the fleet on a stand, and the camera |
 | `picture.js` | one picture of a fighter, for `art/` and of a dressed one on the phone |
 | `fleet.js` | the eleven fleets and their colors |
@@ -200,6 +202,31 @@ Phex: "in the end seperate mode page and put it in the game in the aerie".
 - The app downloads fighters and ships the first time they are needed, like the Hangar does.
 - Choices made while building, for Phex to confirm: any fighter can be picked, a win gives nothing yet.
 
+## Online
+
+Against people, at the Arena of Last Man Standing ([lms/fairs.md](lms/fairs.md#the-arena-online)). Everything here is a choice made while building, for Phex to confirm.
+
+- **You pick a fighter and wait.** Meanwhile the computer (Normal) fights you, as in an arcade. When somebody comes, "Challenger!" breaks into that fight, then VS
+  with both names, and the fight begins when both phones have loaded. The first two who wait fight each other; both may have the same fighter.
+- You are always on the left of your own screen. Your commander wears the gear they own, and the other one sees it. The ships are each phone's own.
+- The same rules as against the computer: three rounds of 60 s, one charge at the start. No slow key, no Looks, no pause.
+- **The end**: the winner poses; a tap waits for the next one, a swipe goes to the select screen. No "Continue?".
+- Leaving, or 10 s without a line, gives the other one the win. If one does not load within 60 s, or nobody moves for 60 s, it is called off.
+- **Looking on**: a fight on the Arena's board opens for up to 40 people, a third of a second behind. Touches do nothing there.
+- **The week's wins**: the five with the most, from Monday (UTC), kept on the server's disk. Only five wins a week against the same person count.
+
+How it works: both phones and the server work out the same fight from the same gestures, each stamped with a tick.
+
+- Your own gesture counts after 2 ticks on your phone. The other one's arrives later: the phone goes back to its tick and plays on from there in one picture
+  (`back`). What moved by that slides to its place in a tenth of a second, and a move heard late starts in the middle.
+- The server plays 10 ticks (0.17 s) behind. A gesture that comes later than that counts from the next tick it has not played, for everybody. On a line of more than
+  about 0.2 s there and back your own moves can therefore shift a little, and a hit you saw can turn out blocked.
+- Once a second the server sends the whole fight; a phone that worked something out differently is set right. Only the server says who won.
+- A phone can only send gestures, at most 60 a second. Nothing of it touches the galaxy's rules. A server restart ends running fights with no winner.
+- Messages: `arena` in `server/lms/match.js` and `games/lms/net.js`; the page speaks to the game over it (`&net=fight`, `&net=watch`).
+
+Not there yet: a tournament, a rematch key, calling a friend to a fight.
+
 ## The select screen
 
 Phex on the first menu, two lists under each other: "thats not how an arcade game selection screen usually works :)", "and random".
@@ -251,4 +278,4 @@ Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends
 - The camera stands side-on to the two and stays on its side when they change places.
 - It is on the site, an app of its own ([game-apps.md](game-apps.md)) and in Last Man Standing's app (from the Aerie), not in the Pointella app: the models are not in there.
 - Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe (the launcher moved from up to down, then up).
-- Tests: `tests/test-brawl.html` (controls, every lesson of the training, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu, the dressing room, the ending). How it feels and how fast it is, only a phone can say.
+- Tests: `tests/test-brawl.html` (controls, every lesson of the training, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu, the dressing room, the ending), `tests/test-lms-arena.html` and `server/test/brawl.test.js` (online). How it feels and how fast it is, only a phone can say.

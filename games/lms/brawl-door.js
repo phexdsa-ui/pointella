@@ -8,7 +8,8 @@ export function brawlUrl({ who = null, outfit = null } = {}) {
   const q = new URLSearchParams({ in: 'lms' }); if (who) { q.set('me', who); if (outfit) q.set('wear', JSON.stringify({ gear: outfit.gear, scheme: outfit.scheme, glow: outfit.glow })); }
   return `${new URL('../brawl.html', import.meta.url).href.split('?')[0]}?${q}`;
 }
-export const createBrawlDoor = ({ me = () => ({}), ...more } = {}) => createDoor({ id: 'brawl', title: 'Brawl', url: () => brawlUrl(me()), said: 'brawl', ...more });
+//   also(): more for its address ('&net=fight': against people, arena-host.js)
+export const createBrawlDoor = ({ me = () => ({}), also = () => '', ...more } = {}) => createDoor({ id: 'brawl', title: 'Brawl', url: () => brawlUrl(me()) + also(), said: 'brawl', ...more });
 // any page of ours over the game: it leaves by sending its parent { [said]: 'leave' } (the battle simulator too, sim-door.js)
 export function createDoor({ id, title, url, said, onClose = () => {}, onSaid = () => {}, doc = document }) {
   let frame = null;

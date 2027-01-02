@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the Arena online</title>
+<!--
+  Brawl for two at the Arena (docs/brawl.md "Online", docs/lms/fairs.md "The Arena online"; games/brawl/net.js, games/lms/arena-host.js), with
+  touches in a real galaxy (the server's own code on a made-up socket): the board, waiting while the computer fights you, a challenger comes,
+  a fight on the server's word, seen from either side, the other one leaves, then looking on at two who fight. The others are followers
+  (net.js) played by the computer.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; margin-right: 420px; }
+  iframe.t { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { createFollower } from '../games/brawl/net.js';
+import { WIDE } from '../games/brawl/roster.js';
+import { createFoe } from '../games/brawl/foe.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+for (const k of ['lms.token.arenalive.test', 'lms.galaxy.arenalive.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.arenalive.test');
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+class FakeSocket {
+  constructor(url) { this.url = url; this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10)); this.onopen?.(); }, 10); }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now(), fr = null;
+const clock = setInterval(() => { const at = performance.now(); lobby.step((at - last) / 1000); last = at; for (const o of others) o.go(); }, 50), others = [];
+// somebody else at the Arena: 30 ms away, played by the computer (level) or standing still
+function other(id, who, level) {
+  const A = lobby.arena, later = (fn) => setTimeout(fn, 30), foe = level && createFoe(level, { seed: 5 }); let was = 0;
+  const f = createFollower({ send: (m) => later(() => A.input(id, JSON.parse(JSON.stringify(m)))) }), o = { f, id, seek: () => A.seek(id, { name: id, who }),
+    go() { f.run(0.05); if (foe && f.on && f.match.phase === 'fight' && f.duel.t !== was) { was = f.duel.t; foe.think(Object.assign(Object.create(f.bout), { input: (e) => f.put(e) }), 0); } } };
+  A.look(id, (m) => { const c = JSON.parse(JSON.stringify(m)); later(() => { f.take(c); if (c.do === 'pair') later(() => A.ready(id)); }); }); others.push(o); return o;
+}
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+try {
+  section('the board');
+  fr = document.createElement('iframe'); fr.className = 't'; fr.src = '../games/lms.html?test&galaxy&film=0&server=ws://arenalive.test/lms'; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.galView, 20000);
+  const w = fr.contentWindow, d = fr.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)], L = w.__lms, H = L.arenaHost, A = lobby.arena;
+  w.WebSocket = FakeSocket; w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(w);
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000), `sys ${L.net?.sys}`);
+  const gx = lobby.galaxy, token = w.localStorage.getItem('lms.token.arenalive.test'), team = gx.person(token).team, hub = gx.gal.fairs[0][0], at = (sys) => until(() => L.net.sys === sys && L.running, 15000), disc = $('cam-aerie');
+  if (L.galView.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  L.g.jump(L.ME, gx.gal.aeries[team]); await at(gx.gal.aeries[team]); L.g.jump(L.ME, hub); check('at the Arena', await at(hub));
+  await until(() => vis(disc) && disc.dataset.icon === 'punch', 3000); await tap(disc); await wait(300);
+  const row = (id) => q(`#fairBoard .wg-row[data-game="${id}"]`), says = (id) => row(id)?.textContent ?? '';
+  check('the board: fight somebody, watch, and the computer as before', await until(() => /Nobody waits/.test(says('fight')), 3000) && /Nobody fights/.test(says('watch')) && vis(row('brawl')) && !vis(row('wins')), says('fight'));
+  const bea = other('Bea', 'polar-bear', null); bea.seek(); check('who waits stands on it', await until(() => /Waiting: Bea/.test(says('fight')), 3000), says('fight')); A.leave('Bea'); await until(() => /Nobody waits/.test(says('fight')), 3000);
+  const neat = (name) => { const keys = qa('#fairBoard .pt-key').filter(vis).map((b) => b.getBoundingClientRect()); check(`${name}: keys big enough, on the screen, none over another`, keys.length > 5 && keys.every((a, i) => a.height >= 36 && a.left >= 0 && a.right <= w.innerWidth && keys.every((b, k) => k <= i || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)), keys.length); }; neat('the board');
+
+  section('waiting');
+  const D = H.door, P = () => D.frame?.contentWindow, S = () => P()?.__brawl, el = (id) => D.frame.contentDocument.getElementById(id), side = () => { const v = S().bodies.map((B) => { const p = B.spot('Hip'); const c = S().cam.matrixWorldInverse.elements; return c[0] * p[0] + c[4] * p[1] + c[8] * p[2]; }); return v[0] < v[1]; };
+  await tap(row('fight').querySelector('.fr-play')); check('a tap opens Brawl, with your fighter to pick and no levels', D.isOpen && await until(() => S()?.menu && vis(el('roster')), 30000) && !vis(el('levels')) && el('go').textContent === 'Fight'); safeCapture(P());
+  await tap(el('roster').querySelector('[data-who="captain"]')); await tap(el('go')); check('you wait at the Arena with that one', await until(() => A.line[0]?.id === token && A.line[0].who === 'captain', 4000), JSON.stringify(A.line));
+  check('the computer fights you meanwhile, and it says that you wait', await until(() => S().foe && !S().menu && !S().loading && vis(el('wait')), 60000) && el('wait').textContent === 'Waiting for a challenger', S()?.error);
+
+  section('a challenger');
+  bea.seek(); check('the challenger comes into that fight, then VS with the name', await until(() => S().called === 'Challenger!', 5000) && await until(() => S().turn === 2 && D.frame.contentDocument.querySelector('.fig.theirs .tag').textContent.includes('Bea'), 8000));
+  check('loaded on both sides: the fight online begins', await until(() => S().live && bea.f.on, 60000), S().error); const F = A.fights[0]; check('you on the left, both names over it', side() && [...D.frame.contentDocument.querySelectorAll('.man b')].map((b) => b.textContent)[1] === 'Bea' && S().ids.join() === 'captain,polar-bear' && !vis(el('again')) && !vis(el('wait')));
+  const quick = () => { S().view.draw = () => {}; }; quick(); check('the round is called',   // no pixels from here on: a machine without a graphics card would show two pictures a second
+     await until(() => S().match.phase === 'fight', 8000)); const me = F.crew.findIndex((c) => c.id === token), stage = el('stage');
+  for (let i = 0; i < 6 && !S().seen.some((e) => e.type === 'tap'); i++) { await tap(stage); await wait(200); } check('your tap is a punch, on the server too', S().seen.some((e) => e.type === 'tap') && await until(() => F.duel.bout.who[me].last === 'jab', 3000), S().seen.map((e) => e.type).join());
+  await wait(900); bea.f.put({ type: 'swipe', dir: 'u', power: 1, lean: 0 }); check('the other one jumps on your screen', await until(() => S().happened.some((e) => e.kind === 'jump' && e.who === 1), 4000), JSON.stringify(F.duel.bout.who[1 - me])); await wait(1200);
+  { const a = F.duel.bout.who[me], b = S().bout.me; check('both have the same fight', Math.abs(a.x - b.x) < 0.5 && a.hp === b.hp && !S().net.fixed, `${a.x} ${b.x} ${S().net.fixed}`); }
+  A.leave('Bea'); await wait(100); check('the other one leaves: you have won, and it says why', await until(() => S().end && vis(el('ending')), 5000) && /left/.test(el('ending').textContent) && S().match.won === 0, el('ending').textContent);
+  await wait(1000); { const f = el('ending').querySelector('footer').getBoundingClientRect(); check('its words fit on the screen', [...el('ending').querySelectorAll('footer > *')].every((x) => x.getBoundingClientRect().right <= P().innerWidth) && f.bottom <= P().innerHeight); } await tap(el('ending')); check('a tap: you wait for the next one', await until(() => A.line[0]?.id === token && !S().live, 5000));
+  await until(() => !S().loading && !S().menu, 60000); await tap(el('back')); check('Menu: no longer waiting', await until(() => A.line.length === 0 && S().menu, 4000));
+
+  section('from the other side');
+  bea.seek(); await wait(200); await tap(el('go')); check('somebody waits already: the two of you at once', await until(() => S().live, 90000) && S().net.seat === 1, S().error); await until(() => S().frames > 0 && S().match.phase === 'fight', 8000); await wait(300);
+  check('you are on the left here too, and it is your fighter', side() && S().bout.me === A.fights.at(-1).duel.bout.who[1] === false && S().ids[0] === 'captain' && S().bout.me.id === 1);
+  await tap(el('back')); check('Menu gives the fight away', await until(() => bea.f.ended?.won === 0 && S().menu, 4000), JSON.stringify(bea.f.ended)); await tap(el('leave')); check('closed: back on the board', await until(() => !D.isOpen && L.fairView.isOpen, 3000));
+  check('the week\'s wins are on it', await until(() => vis(row('wins')) && /Bea 1/.test(says('wins')), 4000), says('wins'));
+
+  section('looking on');
+  const cy = other('Cy', 'doge', 'hard'), di = other('Di', 'mechanic', 'hard'); cy.seek(); di.seek(); check('their fight is on the board', await until(() => vis(row('duel')) && /Cy 0 : 0 Di/.test(says('duel')), 6000), says('duel')); neat('with a fight');
+  await tap(row('duel').querySelector('.ar-see')); check('a tap shows it', await until(() => S()?.live, 90000), S()?.error); safeCapture(P()); quick(); check('the two of them, live, as thick as the server has them, nothing to play', Math.abs(S().wide[0] - WIDE.doge) < 0.05 && Math.abs(S().wide[1] - WIDE.mechanic) < 0.05 && S().net.seat === -1 && S().ids.join() === 'doge,mechanic' && el('wait').textContent === 'Looking on');
+  check('blows are seen', await until(() => S().happened.some((e) => e.kind === 'hit'), 20000)); { const n = A.fights.at(-1).todo.length; await tap(el('stage')); check('your touches do nothing', !S().seen.length, n); }
+  A.leave('Di'); check('it ends with the winner', await until(() => S().end && /Cy/.test(el('ending').textContent), 6000)); await wait(1000); await tap(el('ending')); check('a tap leads back to the board', await until(() => !D.isOpen && L.fairView.isOpen, 4000));
+  await tap(q('#fairBoard .fr-home')); await at(gx.gal.aeries[team]); check('away from the Arena nothing more is sent', await until(() => H.list.fights.length === 0 && !H.list.line.length, 3000));
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); } finally { clearInterval(clock);  fr?.remove(); restore(); t.done(); }
+</script>
