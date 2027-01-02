@@ -30,8 +30,9 @@ const restore = keepStorage();
 for (const k of ['lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
 sessionStorage.removeItem('lms.copy.game.test');
 
+let rush = false;   // the server's clock runs on by itself: for an analysis that is over before this page looks
 let wclock = Date.UTC(2026, 11, 21, 1);   // the Wings' clock: a hall's build takes hours (step 3b)
-const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s), now: () => wclock });
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s), now: () => (rush ? (wclock += 200 * 1000) : wclock) });
 class FakeSocket {
   constructor(url) {
     this.url = url; this.readyState = 0;
@@ -209,8 +210,9 @@ try {
   wclock += 200 * 1000;   // the server's clock past its time (the bar here runs on its own)
   check('the bar full: the server spends the treasure and keeps the look (step 4b)', await until(() => !L.hallView.job && gx.looksOf(token).owned[jid] >= 1, 5000) && sme.found.kraken === 1, `${jid}`);
   check('…this phone has it too, and the Wing chat says so', await until(() => L.looks.owned[jid] >= 1, 2000) && /opened a treasure/.test(q('#chat .lines.wing').textContent));
-  both((p) => { p.x = spot.x; p.y = spot.y; }); check('the next one is junk', await draw(0.999) && L.hallView.job.id === 'junk-meter', L.hallView.job?.id); wclock += 200 * 1000;
-  check('…the server keeps it, this phone has it, the Wing chat names it', await until(() => gx.looksOf(token).junk.meter === 1 && L.looks.junk.meter === 1, 5000) && await until(() => /Parking meter · junk/.test(q('#chat .lines.wing').textContent), 2000), JSON.stringify(gx.looksOf(token).junk));
+  both((p) => { p.x = spot.x; p.y = spot.y; }); // its bar takes a tenth of a second here: one slow picture, and it is over before anybody sees it. So: what came of it
+  rush = true; await draw(0.999); check('the next one is junk', await until(() => /Parking meter · junk/.test(q('#hall .hl-why').textContent), 5000), q('#hall .hl-why').textContent);
+  check('…the server keeps it, this phone has it, the Wing chat names it', await until(() => gx.looksOf(token).junk.meter === 1 && L.looks.junk.meter === 1, 5000) && await until(() => /Parking meter · junk/.test(q('#chat .lines.wing').textContent), 2000), JSON.stringify(gx.looksOf(token).junk)); rush = false;
   L.hallView.close(); await wait(50);
   // wearing it: the Hangar online sends the change, the server keeps it
   gx.looksOf(token).owned['halo-soft'] = 1; L.net.treasure();   // one look surely to wear (the treasure may have held a hall piece)
