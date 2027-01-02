@@ -209,6 +209,7 @@ tablet they stand side by side, on a phone one above the other. In the [studio](
 | Scene | Flyby, Boss fight (which monster), Core boss, Battle story (the two fleets' colours). People and words stay |
 | People | Who sits left and right. Tapping a person in the picture does the same |
 | Ships | The ships in the scene, and a shelf of all fleets. Tap one to add it. With one in hand another takes its place, and in a flyby its height, distance and speed change in the picture at once |
+| Story | The chapters of the two, to take into the script, and what this scene shows ([below](#chapters-in-a-scene)) |
 | Play | From the first line to the last, then it stops |
 | Menu | Its name, what happens (the story), Save, Open, Copy for AI, Paste, New (another scene from the generator) |
 
@@ -222,6 +223,19 @@ tablet they stand side by side, on a phone one above the other. In the [studio](
   A battle story's clock and who is blasted are in it, but cannot be changed on the page yet.
 - `src/story/script.js`: what a scene may hold (`tidyScene`), the check, the file and the text for an AI. The scene is played by
   `games/scene.html?edit=1` in a frame, so it looks as it will. The ships' pictures are drawn from their small copies for the battle map.
+
+### Chapters in a scene
+
+Phex, 2027-01-02, asked for a story tab here and in the Character designer and picked "Write with the character, use in scenes": a story is written once,
+with its character ([designer.md](designer.md#the-story)), and a scene takes lines from it. How it works is a choice.
+
+- **Story** lists the chapters of the person at the left or the right, as they stand in the designer on this device, else as in the game. **Use as lines** puts a
+  chapter's lines at the end of the script with their moods; a tap on the chapter shows its lines, to take one alone. In the studio the shelf has **Chapters**.
+- Such a line stays linked: it says which chapter it is from. When the chapter gets other words, the line says "new words": **New words** on its ring, or on the
+  chapter, takes them over. Nothing changes by itself. A line written on here, or given to the other person, is the scene's own.
+- **This scene**: what happens, and the chapter it shows. The designer names the scene under that chapter.
+- In the file: `from: { who, chapter, line, text }` on a line, `shows: { who, chapter }` beside the scene. Code: `src/story/borrow.js`.
+- The two tools as Android apps of their own do not share what they keep: there the scene editor has the game's stories.
 
 ### The camera points at a place
 
