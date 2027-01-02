@@ -101,6 +101,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - `tests/test-lms-battles.html` fails now and then in the 3D fight's follow camera: "for as long as you like, always in the picture" (the followed fleet was outside it in 3 of 40 looks).
   The fight there runs on unseeded chance; 8 of 9 runs passed on a computer (2026-12-26). Not looked into: the camera may really lose a fleet at times.
 - Compressed pictures on the graphics card ([engine.md](engine.md)): Phex saw Bärchen on the phone (2026-12-27: "it looks fine"), but could not zoom in on him yet; how they look close up and how long the packing takes is open (Phone check, "Compressed pictures").
+- The Character designer's Story ([designer.md](designer.md#the-story)) is not tried on a phone: writing with the keyboard open, Copy for AI and Paste with a real answer. Phex to confirm the choices there. Jade's story is not in
+  the studio. The scene editor does not take chapters yet (next step); scenes as chapters in the game wait for Phex's yes.
 - The buffers in the Character designer ([designer.md](designer.md#buffers)) are not tried on a phone (dragging a dot at the edge, how fast the cloth runs there); the studio has no view of them; a buffer can't be added.
 - The Character designer ([designer.md](designer.md)) is not tried on a phone: its ring and dial, dragging a piece on the body and off the shelf, the plan, how long Check all takes there. No piece has been set with it yet: the worst
   finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.
