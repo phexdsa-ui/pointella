@@ -22,6 +22,30 @@ mock's page and its 3D dot models are in the project files,
   somewhere and they either be wing or mothership or flagship or fleet
   visual upgrades".
 
+## A bigger Wing is always a little better (a must)
+
+**Phex** (2027-01-02): "wing size shall always give a small advantage over many smaller wings. thats a must be design
+criteria for wings and must be checked".
+
+It holds for everything a Wing gives its members that counts in play, in fights above all. Looks are free of it.
+
+- **The question to ask of every new Wing benefit**: would the same players get more out of it in several smaller Wings?
+  Anything fixed for each Wing (a fixed number of points, one Hero each) fails: three Wings of 10 get it three times.
+- **The check**: one Wing of n members against every split of them into smaller Wings (3 members or more each), for
+  each size from 6 to 30 and each Wing level 1 to 10, and full Wings of 30 against any mix of smaller ones. The bigger
+  Wing is never worse, and a full Wing is always better. It is a test, in the same pull request as the benefit.
+
+**The elite badges** ([roadmap.md](roadmap.md), feature 11; planned, not built) share their points by size:
+
+- A full Wing of 30 has two points for each Wing level from Dot Coins and up to 8 permanent ones from buildings at its
+  hall (**Phex**), so 28 at level 10.
+- A smaller Wing gets its share by members, rounded down, and one point less (**choice**): 10 members 8 points,
+  20 members 17, 30 members 28, at level 10. Only members who played in the last 7 days count (**choice**).
+- Checked on 2027-01-02 for the Hero and Champion strength of 1560 cases (sizes, levels, buildings built): no split is
+  stronger, and full Wings are at least 4% stronger than any mix of smaller ones. Among Wings under 30, some splits are equal;
+  there the badges for the whole Wing, which reach more members, make the difference. Without the one point less, 29
+  cases failed. The check becomes a test when the badges are built.
+
 ## Numbers first
 
 | What | Number | |
