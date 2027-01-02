@@ -85,7 +85,7 @@ try {
     const audit = L.hudAudit(d);
     check('the badge keeps the HUD apart (no overlaps, on screen)', !audit.overlap.length && !audit.off.length, JSON.stringify(audit.overlap.concat(audit.off)));
     const fb = $('avBadge').getBoundingClientRect(), fm = $('cam-me').getBoundingClientRect();
-    check('…on the frame\'s top left corner', Math.abs(fb.left + fb.width / 2 - fm.left) < 12 && Math.abs(fb.top + fb.height / 2 - fm.top) < 12);
+    check('…on the frame\'s top right corner', Math.abs(fb.left + fb.width / 2 - fm.right) < 12 && Math.abs(fb.top + fb.height / 2 - fm.top) < 12);
     // your chat lines carry it too
     L.chat.toggle(true); await wait(30);
     const input = d.querySelector('#chat form input'); input.value = 'hello';

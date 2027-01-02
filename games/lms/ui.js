@@ -310,7 +310,7 @@ const bar = createFleetBar(ui), { buildSide, boostFleets, toggle, updateSide, se
 const skills = createSkills(ui), { setMode, foldBuild, openBuild, updateBuild, openBrk, closeBrk, updateBrk, fightItems, updateSkills } = skills;
 
 // ---------- top bar ----------
-let avReady = false;   // the avatar frame (below) is set up
+let avReady = false, ownName = '';   // the avatar frame (below) is set up; your name as it is now
 const hud = createHud(), gauges = hud.gauges;
 const dayClock = createDayClock($('dayClock')), pointsView = createPointsView({ el: $('pts'), onTap: () => profile.open('points') });
 // a battle's time left races down in hundredths, so it is never taken for the time of day under your frame (docs/lms/hud.md)
@@ -592,7 +592,7 @@ function myPower() {
 const profile = createProfile({ before: $('hud'), ask: () => builtAsk(5000),
   onWing: () => wingToggle(true), onShow: (ids) => { g.showBadges?.(ME, ids); },
   state: () => { const p = g.P(ME), m = wingView.state?.mine;
-    return { name: $('avName').textContent, pic: document.querySelector('.mw-pic').style.backgroundImage, wing: m ? { name: m.name, tag: `[${longTag(m.team, m.tag)}]`, crest: m.crest, role: m.role } : null,
+    return { name: ownName, pic: document.querySelector('.mw-pic').style.backgroundImage, wing: m ? { name: m.name, tag: `[${longTag(m.team, m.tag)}]`, crest: m.crest, role: m.role } : null,
       level: levelNews(p.xp ?? 0), power: p.pts ? myPower() : powerOf({}), pts: p.pts ?? cleanPoints(null), deeds: p.deeds ?? {}, show: p.show ?? [], staff: p.staff ? p : null }; },
   staff: (kit, redraw, up) => createStaffView({ kit, redraw: () => { redraw(); if (net) setTimeout(redraw, 400); }, up, state: () => (g?.mode === 'chill' && g.P(ME)?.staff && !g.P(ME).away ? g.P(ME) : null), ask: (m) => g.crew(ME, m), docks: dockNear,
     talk: (who) => { Promise.resolve(theVoice()?.play(who, HELLO)).catch(() => {}); hint(txt('{name}: {line}', { name: nameOf(who), line: txt(HELLO) }), 4200); } }) });
@@ -1217,7 +1217,7 @@ const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/
 const myName = () => (g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value);
 const ownWin = createOwnWindow({ box: $('meWin'), veil: $('meVeil'),
   inner: () => pictureFit.close(),
-  onClose(keep) { $('meName').blur(); if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); } fitName(); },
+  onClose(keep) { $('meName').blur(); if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); } },
   tell: () => ({ ship: shipShow(), treasures: g.mode === 'chill' ? g.P(ME)?.treasures ?? 0 : null, wing: !$('meWing').hidden, online: !!conn, asks: peopleView.asks, unread: peopleView.unread, tester: isTester(), inside: g.mode === 'chill', tale: crew.news.length ? CAST[crew.news[0]].name : null, power: g.mode === 'chill' && g.P(ME)?.pts ? myPower().total : null }) });
 const meOpen = () => ownWin.isOpen;
 function openProfile() {
@@ -1228,15 +1228,6 @@ function openProfile() {
   sh.title = g.mode === 'chill' ? txt('Share the link: friends come straight into the chill world') : g.mode === 'rift' ? txt('Share the link: friends come straight into a Rift Breach match of {n} a team', { n: g.teamSize }) : txt('Share the link: friends come straight into an online match of {n} a team', { n: matchSize(teamSize) });
   sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
   ownWin.open();
-}
-// the name on the frame's foot: a long one gets smaller (down to 11 px), then two lines, so it is read whole where it can be
-function fitName() {
-  const el = $('avName'); el.style.fontSize = ''; el.classList.remove('two');
-  if (!el.clientWidth) return;
-  let s = parseFloat(getComputedStyle(el).fontSize);
-  const over = () => el.scrollWidth > el.clientWidth - 2;   // a pixel to spare: a name that just fits still got its … on screen
-  while (over() && s > 11) { s -= 0.5; el.style.fontSize = s + 'px'; }
-  if (over()) { el.style.fontSize = '11px'; el.classList.add('two'); }
 }
 function closeProfile(keep = true) { ownWin.close(keep); }
 $('cam-me').addEventListener('click', () => (meOpen() ? closeProfile() : openProfile()));
@@ -1261,12 +1252,12 @@ function showAvatar() {
   const own = !!pic && !commander.picture, b = $('meFit'), say = own ? txt('Move or zoom your picture') : pic ? txt('Your commander') : txt('A picture from the phone');
   if (b.title !== say) { b.title = say; b.setAttribute('aria-label', say); b.disabled = !!pic && !own; b.querySelector('.ti').hidden = !own; }
   const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || txt('Player'));
-  if ($('avName').textContent !== n) $('avName').textContent = n;
-  hud.place(); fitName();   // the frame level with the minimap, the camera discs under it (hud.js)
+  if (ownName !== n) { ownName = n; $('cam-me').setAttribute('aria-label', n); }   // not on the picture: in your own window
+  hud.place();   // the frame level with the minimap, the camera discs under it (hud.js)
 }
 // a picture or photo: first which part of it shows (Phex: "a way to adjust the shown place"), then a small square of that
 const notOne = () => hint(txt('That file is not a picture'), 2200);
-const pictureFit = createPictureFit({ box: $('meWin'), name: () => $('avName').textContent, keep(square, whole) {
+const pictureFit = createPictureFit({ box: $('meWin'), keep(square, whole) {
   try { localStorage.removeItem(PIC_WHOLE); localStorage.setItem(PIC_KEY, square.toDataURL('image/jpeg', 0.84)); commanderOff(); hint(txt('Your picture is in your frame'), 2000); } catch { hint(txt('This phone would not keep the picture'), 2400); }
   try { localStorage.setItem(PIC_WHOLE, JSON.stringify(whole)); } catch { /* no room: it can be moved within the square */ }
   showAvatar(); } });
@@ -1300,7 +1291,6 @@ $('meNoPic').addEventListener('click', () => { commanderOff(); try { localStorag
 // ?: the guide, in the menu over the running game
 $('cam-help').addEventListener('click', () => { if (!running) return; closeProfile(); openMenu(); });   // ? is the menu too (☰ went, Phex): online it opens on who is in, offline on the guide
 avDots(); avReady = true; showAvatar();
-document.fonts?.ready.then(fitName);   // measured again in the frame's own font
 addEventListener('resize', () => setTimeout(showAvatar, 50));
 function saveName() {
   const n = cleanName($('meName').value);

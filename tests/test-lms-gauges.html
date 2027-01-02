@@ -67,7 +67,7 @@ try {
   const room = () => {
     const box = $('gauges').getBoundingClientRect(), its = [...d.querySelectorAll('#gauges .gg')].filter((el) => el.offsetParent).map((el) => el.getBoundingClientRect());
     const bad = [];
-    for (const id of ['cam-me', 'cam-full', 'cam-help', 'avName', 'minimap', 'homeAll', 'boostAll', 'all', 'top']) for (const r of its) if (!apart(r, $(id).getBoundingClientRect())) bad.push(id);
+    for (const id of ['cam-me', 'cam-full', 'cam-help', 'minimap', 'homeAll', 'boostAll', 'all', 'top']) for (const r of its) if (!apart(r, $(id).getBoundingClientRect())) bad.push(id);
     for (const r of its) if (!inside(r, box)) bad.push('outside');
     const tops = new Set(its.map((r) => Math.round(r.top / 4)));
     return { bad: [...new Set(bad)], lines: L.gauges.layout.lines, rows: tops.size, scale: L.gauges.layout.scale, box };

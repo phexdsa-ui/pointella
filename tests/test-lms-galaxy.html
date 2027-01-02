@@ -360,7 +360,7 @@ try {
       check('upright the system card shows all of a busy system: its picture, nothing cut off, the numbers from its left edge on', Object.values(cut).every(([n, out, left, more, pic]) => n >= 4 && out === 0 && left < 20 && more <= 2 && pic >= 54), JSON.stringify(cut)); fr.style.height = high; fr.style.width = '412px'; G.pick(was); await wait(200); }
     const me = $('cam-me').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), others = [...$('skills').children, ...$('cams').children].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getBoundingClientRect());
     check('👤 is your avatar frame on the left, level with the minimap (Phex: "the profile button becomes an avatar frame", picked A)', me.left < 20 && Math.abs(me.top - mm.top) < 3 && Math.abs(me.width - mm.width) < 3 && others.every((r) => r.top > me.bottom + 12), `${me.left},${me.top} vs ${mm.top}`);
-    check('…your name on it, Menu and ⛶ right beside it', $('avName').textContent === 'Player' && ['cam-full', 'cam-help'].every((id) => $('avatar').contains($(id)) && $(id).getBoundingClientRect().left > me.right && $(id).getBoundingClientRect().top >= me.top && $(id).getBoundingClientRect().bottom <= me.bottom), $('avName').textContent);
+    check('…no name on it (Phex: "go for good"), Menu and ⛶ right beside it', !$('avatar').textContent.includes('Player') && $('cam-me').getAttribute('aria-label') === 'Player' && ['cam-full', 'cam-help'].every((id) => $('avatar').contains($(id)) && $(id).getBoundingClientRect().left > me.right && $(id).getBoundingClientRect().top >= me.top && $(id).getBoundingClientRect().bottom <= me.bottom), $('cam-me').getAttribute('aria-label'));
     check('…no picture yet: your outline in dots', $('avDots').getBoundingClientRect().width > 0 && !$('avPic').getAttribute('src'));
     const oldName = w.localStorage.getItem('lms.name'), oldPic = w.localStorage.getItem('lms.picture');
     $('cam-me').click(); await wait(250);
@@ -379,10 +379,7 @@ try {
     $('meNoPic').click();
     check('…and "No picture" takes it out again', !$('avPic').getAttribute('src') && !w.localStorage.getItem('lms.picture'));
     $('meName').value = 'Nova'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(50);
-    check('a new name shows on the frame', $('avName').textContent === 'Nova', $('avName').textContent);
-    $('cam-me').click(); await wait(50); $('meName').value = 'Phex aka Demonstrator'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(80);
-    { const n = $('avName').getBoundingClientRect(), q = $('cam-help').getBoundingClientRect();
-      check('a long name lies inside the frame\'s foot (the frame is clear of ?), on two lines (Phex: the pill across the foot "looks dumb")', n.left >= me.left - 1 && n.right <= me.right + 1 && n.bottom <= me.bottom + 1 && $('avName').classList.contains('two'), `${n.right | 0} ${q.left | 0} ${$('avName').className}`); }
+    check('a new name is yours', $('cam-me').getAttribute('aria-label') === 'Nova', $('cam-me').getAttribute('aria-label'));
     if (oldName == null) w.localStorage.removeItem('lms.name'); else w.localStorage.setItem('lms.name', oldName);
     if (oldPic != null) w.localStorage.setItem('lms.picture', oldPic);
     const help = $('cam-help'); help.click(); await wait(100);

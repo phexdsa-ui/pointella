@@ -19,7 +19,7 @@ import { t as txt } from '../../ui/text.js';
 export const HUD_PARTS = [
   ['top', '#clock, #teams > .pt-chip, #top > .pt-fresh'],   // .pt-fresh: Old files · reload (ui/fresh.js)
   ['counter', '#gauges .gg'],
-  ['avatar', '#cam-me'], ['badge', '#avBadge, #avLevel'],   // your name lies inside the frame's foot (the HUD page checks it stays there)
+  ['avatar', '#cam-me'], ['badge', '#avBadge, #avLevel, #avPower'],
   ['time of day', '#dayClock'],   // yours and UTC, under your frame (day-clock.js)
   ['points', '#pts'],   // Dot Coins and points, a column under the clock (points-view.js)
   ['avatar disc', '#cam-full, #cam-help'],
@@ -168,7 +168,7 @@ export function createHud(doc = document) {
     const at = $('skills'), H = window.innerHeight, up = upright(), n = shown('#skills > .pt-disc').length, narrow = !up && window.innerWidth < 700, s = up ? 42 : narrow ? 40 : 44, pitch = s + 16;
     const clock = (box($('dayClock')) ?? box($('cam-me'))).bottom, foot = chatTop() - 10 - LABEL;
     // Dot Coins and points going down under the clock (Phex); two by two where a column has no room over what you do (choice)
-    const pts = $('pts'), tight = low() && !up, most = foot - pitch - 14 - clock;
+    const pts = $('pts'), tight = low() && !up, most = foot - pitch - 14 - clock - (inGalaxy() ? 22 : 0);   // on the galaxy map a line of text stands over what you do (notesNow in galaxy-view.js)
     let under = clock + 12;
     if (!pts.hidden) {
       const size = tight ? [24, 1] : [30, 5], tall = 4 * size[0] + 3 * size[1], two = tall > most, side = two && 2 * size[0] + size[1] + 12 > most;   // not even two rows: one row beside the clock

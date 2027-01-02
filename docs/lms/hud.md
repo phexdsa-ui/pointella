@@ -39,8 +39,8 @@ for by its job, the names themselves are choices for Phex to confirm.
 
 | Name | What stands in it | In the code |
 | --- | --- | --- |
-| **Frame** | your picture, name, power (Chill) and ship's level, Menu, Full | `#avatar` |
-| **Time of day** | your own time, UTC under it ([below](#the-time-of-day)) | `#dayClock` |
+| **Frame** | your picture, power (Chill) and ship's level on its edge, Menu, Full | `#avatar` |
+| **Time of day** | your own time, UTC beside it ([below](#the-time-of-day)) | `#dayClock` |
 | **Points** | Dot Coins, mission, exploration and team points, one under the other ([profile.md](profile.md)); Chill only | `#pts` |
 | **Counters** | what you have: command, resources | `#gauges` |
 | **Minimap** | the small map, Map and 3D (in Chill, [system-3d.md](system-3d.md)) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
@@ -75,10 +75,17 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 - It steps aside while you furnish a room (a shelf, the plan or a thing in hand is open), with the fight's controls hidden and under its camera menu (choice).
 - Pages with a title and a ✕ of their own (Built, Mail, Wing, Hangar ...) are menus, not places: no Compass there (choice).
 
+## Your picture stays free
+
+Phex, 2027-01-02, on your name lying over the picture: "it seriously needs to go elsewhere or go for good". It went for good: your name is in
+[your own window](#your-own-window), a tap on the picture, and on your [profile](profile.md); others still see it at your mothership. On the
+picture's edge stand only your ship's level (top left, clear of Menu; testers have their badge top right) and your power ([mock-up](../mocks/lms/power-plate.jpg), B).
+
 ## The time of day
 
 Phex, 2026-12-29: "the game needs a UTC+local time clock too" ([mock-up](../mocks/lms/flags-clock.jpg), "Build it all"). Right under your frame, in
-every view and at every size: your own time large, UTC small under it (events and the Wing ranking go by UTC). `games/lms/day-clock.js`, test
+every view and at every size: one small line, your own time and UTC beside it (Phex, 2027-01-02, about the big one before: "you can make the clock
+way smaller. its too huge"; events and the Wing ranking go by UTC). `games/lms/day-clock.js`, test
 `tests/test-lms-clock.html`.
 
 - Both are 24 hours, whatever the phone is set to (**choice**).
@@ -172,7 +179,7 @@ used to"; [mock-up](../mocks/lms/hud-own-window.jpg), "do it all"). It took the 
 | Settings | full screen, music, the language, how the galaxy map looks (Neon or Realistic, [galaxy.md](galaxy.md#neon-and-realistic)), the tester code, the menu |
 
 - **Your picture** (Phex: "picture / photo selection need a way to adjust the shown place"): after Photo or Picture the whole picture lies behind
-  the frame, dimmed beside it, your name on its foot as in the game. One finger moves it, two fingers, the wheel or the discs zoom (up to 6 times);
+  the frame, dimmed beside it. One finger moves it, two fingers, the wheel or the discs zoom (up to 6 times);
   it never leaves the frame empty. **Keep it** puts that part in your frame; Cancel, a tab, ✕ or Escape change nothing. Later a tap on your
   picture in the window (the small sign on its corner) opens it again as you left it. `games/lms/picture-fit.js`. Choices: the picture is kept
   on this phone at up to 1024 px (`lms.pictureWhole`), the frame's part at 320 px (`lms.picture`); without a picture the tap opens the phone's
@@ -201,7 +208,7 @@ test `tests/test-lms-chat-panel.html`.
 
 For twelve sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390, 752×302,
 915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and six states (battle,
-chill, chill with the chat open, chill with your own window open, chill with a long name and big numbers, the
+chill, chill with the chat open, chill with your own window open, chill with big numbers, the
 galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard
 (the window short, then tall again, the HUD played stuck at the short height) the HUD is as tall as the
 window and the skills sit at the bottom again:

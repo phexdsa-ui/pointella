@@ -257,12 +257,7 @@ try {
     section('chill, a long name and big numbers');
     const p = L.g.P(L.ME), keep = { name: p.name, ore: p.ore, ice: p.ice, gas: p.gas, energy: p.energy, reserve: p.reserve };
     p.name = 'Phex aka Demonstrator of Dots';
-    await sweep(fr, 'chill, long name and big numbers', async () => { Object.assign(p, { ore: 123456, ice: 98765, gas: 45678, energy: 9999, reserve: 1234 }); await wait(200); L.gauges.fit(); await wait(450); });
-    for (const nm of ['Phex aka Demonst', 'MMMMMMMMMMMMMMMM']) {   // 16 letters: the longest name the game keeps
-      p.name = nm; w.dispatchEvent(new w.Event('resize')); await wait(150);
-      const n = d.getElementById('avName'), f = d.getElementById('cam-me').getBoundingClientRect(), r = n.getBoundingClientRect();
-      check(`a 16 letter name (${nm}) sits in the frame's foot, on two lines, not cut short`, n.textContent === nm && n.classList.contains('two') && n.scrollHeight <= n.clientHeight + 1 && r.left >= f.left && r.right <= f.right && r.bottom <= f.bottom + 1 && r.height < f.height / 2, `${n.textContent} ${n.className} ${n.scrollHeight}/${n.clientHeight}`);
-    }
+    await sweep(fr, 'chill, big numbers', async () => { Object.assign(p, { ore: 123456, ice: 98765, gas: 45678, energy: 9999, reserve: 1234 }); await wait(200); L.gauges.fit(); await wait(450); });
     Object.assign(p, keep);
     fr.remove(); }
 
