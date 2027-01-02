@@ -2476,5 +2476,16 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Nine years later they called me Doctor. Doctor of Archaeology. I still like how it sounds.": "구 년 뒤에 저를 박사라고 부르더군요. 고고학 박사요. 지금도 듣기 좋아요.",
 "Yes, a doctor who sells rubber ducks. But a man has to live, and ducks pay better than digging.": "네, 고무 오리를 파는 박사죠. 하지만 먹고는 살아야 하고, 발굴보다 오리가 돈이 되거든요.",
 "You want to know what I save for? A school, on the world where I was born.": "무엇을 위해 저축하는지 궁금해요? 학교예요. 제가 태어난 세계에 지을 학교요.",
-"With letters on every wall, and a place for every second son. Now you know me, Commander.": "벽마다 글자가 있고, 모든 둘째 아들을 위한 자리가 있는 학교요. 이제 저를 아시겠네요, 지휘관님."
+"With letters on every wall, and a place for every second son. Now you know me, Commander.": "벽마다 글자가 있고, 모든 둘째 아들을 위한 자리가 있는 학교요. 이제 저를 아시겠네요, 지휘관님.",
+"Next race in {time}": "다음 경주까지 {time}",
+"Six ships, {n} laps": "함선 6척, {n}바퀴",
+"Last winner: {name}, {time}": "지난 우승: {name}, {time}",
+"See the fleets jump": "함대가 점프하는 모습을 보세요",
+"Fly in the next race": "다음 경주에 참가",
+"Watch at {name}": "관전: {name}",
+"Practise alone": "혼자 연습",
+"Best times this week": "이번 주 최고 기록",
+"{name} wins the race": "{name} 우승",
+"Lap {n} of {of} · {name} leads": "{of}바퀴 중 {n}바퀴 · 선두 {name}",
+"The race starts at the Racing fair": "경주는 레이싱 축제장에서 시작해요"
 } };

@@ -2476,5 +2476,16 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Nine years later they called me Doctor. Doctor of Archaeology. I still like how it sounds.": "Через девять лет меня назвали доктором. Доктором археологии. Мне до сих пор нравится, как это звучит.",
 "Yes, a doctor who sells rubber ducks. But a man has to live, and ducks pay better than digging.": "Да, доктор, который продаёт резиновых уток. Но жить на что-то надо, а утки приносят больше, чем раскопки.",
 "You want to know what I save for? A school, on the world where I was born.": "Хочешь знать, на что я коплю? На школу в том мире, где я родился.",
-"With letters on every wall, and a place for every second son. Now you know me, Commander.": "С буквами на каждой стене и местом для каждого второго сына. Теперь ты меня знаешь, командир."
+"With letters on every wall, and a place for every second son. Now you know me, Commander.": "С буквами на каждой стене и местом для каждого второго сына. Теперь ты меня знаешь, командир.",
+"Next race in {time}": "Следующая гонка через {time}",
+"Six ships, {n} laps": "Шесть кораблей, кругов: {n}",
+"Last winner: {name}, {time}": "Последняя победа: {name}, {time}",
+"See the fleets jump": "Смотри, как прыгают флоты",
+"Fly in the next race": "Лететь в следующей гонке",
+"Watch at {name}": "Смотреть: {name}",
+"Practise alone": "Тренироваться в одиночку",
+"Best times this week": "Лучшее время недели",
+"{name} wins the race": "{name} выигрывает гонку",
+"Lap {n} of {of} · {name} leads": "Круг {n} из {of} · впереди {name}",
+"The race starts at the Racing fair": "Гонка стартует на ярмарке «Гонки»"
 } };

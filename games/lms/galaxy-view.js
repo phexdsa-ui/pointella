@@ -62,7 +62,7 @@ const WALL_COLOUR = { veil: C['mood-sky'], warden: C['mood-amber'], rift: C['moo
 const ZONE_NAME = Object.fromEntries(ZONES.map((z) => [z.id, z.name]));
 
 export function createGalaxyView(host, gal, { team: team0 = 0, before = null, onPick, onShare = () => {}, onLayer = () => {}, onFail = () => {}, gl: onGpu = false } = {}) {
-  let team = team0;
+  let team = team0, race = null;
   const el = document.createElement('div'); el.id = 'galaxy'; el.hidden = true;
   el.innerHTML = '<canvas></canvas>';
   host.insertBefore(el, before);   // before the HUD, so the HUD stays on top
@@ -321,6 +321,11 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       // a fair's hub: a ring of its lights
       if (s.fair != null && s.spot === 0) { const n = Math.max(12, Math.min(40, Math.round(hr * 1.1))); drawBulbs(dot, Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * TAU) * hr * 1.1, y + Math.sin(i / n * TAU) * hr * 1.1]), t, R > 40 ? 2.2 : 1.3); }
       if (s.id === picked) for (let i = 0, n = Math.round(16 + pr / 4); i < n; i++) { const a = i / n * TAU + t * 0.6; dot(x + Math.cos(a) * pr, y + Math.sin(a) * pr, 1.6, C.dot, 1); } }
+    // the race for everybody (race-live.js): its course in the three systems, each racer a light on it, and its jumps between them
+    if (race?.looks) { layer = 2; dim = 1; const on = (id, p) => { const [x, y] = at(id), q = Math.max(R * 0.9, 7); return [x + p.x * q, y + p.y * q]; };
+      if (R > 22) race.ids.forEach((id, i) => { const c = [C.dot, C['mood-mint'], C['mood-coral']][i]; for (const p of race.course(i, R > 60 ? 90 : 40)) { const [x, y] = on(id, p); dot(x, y, R > 60 ? 1.3 : 0.9, c, 0.5); } });
+      for (const j of race.jumps()) { const a = at(j.from), b = at(j.to); for (let i = 0; i <= 14; i++) { const q = i / 14, near = Math.max(0, 1 - Math.abs(q - j.k * 1.2) * 3); dot(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, 1 + 2.4 * near, j.colour, (1 - j.k) * (0.35 + 0.65 * near)); } }
+      for (const m of race.marks()) { const [x, y] = on(m.sys, m), s = Math.max(1.7, Math.min(5, R / 16)); dot(x, y, s * 1.9, m.colour, 0.3); dot(x, y, s, m.colour, 1); } }
     dim = 1; flush(); if (slabs) sectors.labels(cx, seen(), { isKnown, all: !known, war, you: at(here) });
     cx.globalAlpha = 1; cx.font = `400 ${12}px ${BRAND.font.text}`; cx.textAlign = 'center';
     // where people are (online): a ring of mint dots round the system and how many (choice: mint, the brand's "people" mood)
@@ -573,6 +578,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     setLayer, get layer() { return tact; }, get flat() { return flat; }, get deep() { return up3 ? g3 : null; }, get region() { return tact === 'stars' || tact === '3d' ? null : sectors.region; }, enter(id) { if (tact === '3d') setLayer(flat); enter(id); }, get room() { return { ...room, goal, notes }; }, get sectors() { return sectors; }, seen,
     setKnown(set) { known = set ?? null; },
     setOpened(set) { opened = set ?? null; },
+    setRace(r) { race = r; },   // the race for everybody (race-live.js)
     setWar(w) { war = w ?? null; warKey++; },
     setHalls(list) { warKey++; halls = new Map((list ?? []).filter((e) => Array.isArray(e) && gal.systems[e[0]]?.hall != null).map(([id, tag, name]) => [id, { tag: String(tag), name: String(name) }])); },
     get halls() { return halls; },

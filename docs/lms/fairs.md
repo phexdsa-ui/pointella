@@ -43,10 +43,43 @@ Phex saw the names, hosts and looks in pictures on 2026-12-31: "fine". All of it
   `{ <id>: 'leave' }` to its parent. For the app: the page's files (`android/lms/build.gradle.kts`, [game-apps.md](../game-apps.md)).
 - A thing to look at: its dots in `M` in `fair-art.js`, its place in `places`.
 
+## The race for real
+
+Phex: "yes i want that racing game being visible for real. each color a system and the fleets jumping", and "go" to the plan's step 3. Everything below
+that Phex did not say is a choice.
+
+- **One race for everybody, every five minutes** by the clock (`EVERY` in `games/race/meet.js`), three laps, about a minute and a half. Up to six people
+  fly; the computer's pilots take the empty places, so it also runs with nobody in it. More than six: the rest have a place in the one after.
+- **Each part of the track is a system of the Racing fair**: the Rim goes round its star and starts in the big gate, Whale Road and the Maw pass theirs
+  and lead through the gate half way. A rift is a jump between two of them. The two side parts are shortcuts, so not every racer passes through them.
+- **In a system** its course is a dotted line in its colour with gates and rifts, and each racer is a small fleet: its Dart and four that fly along, in
+  the racer's colour, with the name. A ring of light opens where one jumps, at both ends. In the 3D view, too. Near the star stands the lap
+  and who leads, or when the next race starts.
+- **On the galaxy map** each racer is a light that runs round in its system, and a row of lights between two systems when it jumps. Not in the map's 3D step.
+- **Racing's board**: Fly (the next race), Watch (the ferry to each of the three), Practise alone (the race as it was), the week's five best times.
+- **Flying**: Gate Racer's page with `&meet=1`. You pick ship and colour and wait for the clock; a colour that is taken becomes another one. Eight seconds
+  before the start all stand on the grid, people last. No pause: with the phone asleep or the line lost for three seconds the computer flies your ship until you are
+  back. A race the computer helped in counts for no best time. Your own steps of the rivals stay with practice; here they always fly at their best.
+- **The week's best times**: five people, each their best, from Monday (UTC), kept on the server's disk.
+
+How it works: each phone flies its own ship and says eight times a second where it is; the server flies the computer's pilots, by the same rules, and sends all
+six places ten times a second to who flies and twice a second to who looks (the fair's systems and the open galaxy map; nobody else gets anything). It runs
+beside the galaxy's rules: nothing of it is in a match's state. A report that no ship could make (faster than the best flight, a lap too many) is not taken.
+
+| File | What |
+| --- | --- |
+| `games/race/meet.js` | the race for everybody (server), and the follower of it (phones) |
+| `games/race/crew.js` | the pilots, colours and ships |
+| `games/lms/race-live.js` | the course laid into the systems, the fleets on it, the lights on the galaxy map |
+| `games/lms/race-host.js` | when this phone listens, the board's rows, the door to the page |
+
+With no server (Chill offline) the same race of the clock runs on the phone. Messages: `race` in `server/lms/match.js` and `net.js`.
+
 ## Later
 
-In the plan's order: the race for real ("yes i want that racing game being visible for real. each color a system and the fleets jumping"), the market
+In the plan's order: the market
 (needs Dot Coins, [roadmap.md](roadmap.md)), the arena online, Rift Breach to watch ("maybe we can even host rift there to watch").
 
 Tests: `tests/test-lms-fairs.html` (touches, a real galaxy on a made-up socket), `server/test/fairs.test.js` (where they lie, the ferry, the
-takeover of an older galaxy).
+takeover of an older galaxy), `tests/test-lms-race.html` and
+`server/test/race.test.js` (the race for real).

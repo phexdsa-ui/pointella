@@ -2476,5 +2476,16 @@ window.POINTELLA_WORDS = { id: 'de', words: {
 "Nine years later they called me Doctor. Doctor of Archaeology. I still like how it sounds.": "Neun Jahre später nannten sie mich Doktor. Doktor der Archäologie. Ich höre es immer noch gern.",
 "Yes, a doctor who sells rubber ducks. But a man has to live, and ducks pay better than digging.": "Ja, ein Doktor, der Gummienten verkauft. Aber von irgendetwas muss man leben, und Enten bringen mehr ein als Graben.",
 "You want to know what I save for? A school, on the world where I was born.": "Du willst wissen, wofür ich spare? Für eine Schule, auf der Welt, auf der ich geboren wurde.",
-"With letters on every wall, and a place for every second son. Now you know me, Commander.": "Mit Buchstaben an jeder Wand und einem Platz für jeden zweiten Sohn. Jetzt kennst du mich, Commander."
+"With letters on every wall, and a place for every second son. Now you know me, Commander.": "Mit Buchstaben an jeder Wand und einem Platz für jeden zweiten Sohn. Jetzt kennst du mich, Commander.",
+"Next race in {time}": "Nächstes Rennen in {time}",
+"Six ships, {n} laps": "Sechs Schiffe, {n} Runden",
+"Last winner: {name}, {time}": "Letzter Sieg: {name}, {time}",
+"See the fleets jump": "Sieh die Flotten springen",
+"Fly in the next race": "Im nächsten Rennen mitfliegen",
+"Watch at {name}": "Zuschauen: {name}",
+"Practise alone": "Allein üben",
+"Best times this week": "Bestzeiten dieser Woche",
+"{name} wins the race": "{name} gewinnt das Rennen",
+"Lap {n} of {of} · {name} leads": "Runde {n} von {of} · {name} führt",
+"The race starts at the Racing fair": "Das Rennen startet auf der Rennbahn"
 } };
