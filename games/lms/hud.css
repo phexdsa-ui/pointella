@@ -340,10 +340,10 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 /* your power on the frame's foot, under the name (Chill; points.js powerOf) */
 #avPower { position: absolute; left: 2.5px; right: 2.5px; bottom: 6px; display: flex; justify-content: center; align-items: center; gap: 3px; pointer-events: none; color: var(--mood-amber); text-shadow: 0 1px 3px #000; }
 #avPower[hidden] { display: none; } #avPower .ti { width: 13px; height: 13px; } #avPower b { font: 400 12px/1 var(--font-display); font-variant-numeric: tabular-nums; }
-#avatar.pow #avName { min-height: 46px; padding-bottom: 19px; }
+#avatar.pow #avName { min-height: 46px; padding-bottom: 0; border: 0 solid transparent; border-bottom-width: 19px; }
 /* Dot Coins and points, going down under the clock (points-view.js) */
-#pts { position: absolute; left: 10px; top: calc(100% + 42px); display: grid; grid-template-columns: auto; gap: var(--pg, 5px) 12px; justify-content: start; justify-items: start; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; }
-#pts[hidden] { display: none; }
+#pts { position: absolute; left: var(--pl, 10px); top: calc(100% + 42px); display: grid; grid-template-columns: auto; gap: var(--pg, 5px) 12px; justify-content: start; justify-items: start; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 3px #000; }
+#pts[hidden] { display: none; } #pts.side { left: calc(100% + 12px); top: calc(100% + 1px); padding: 6px 0; grid-template-columns: repeat(4, auto); }
 @media (max-aspect-ratio: 1/1) { #pts { transition: opacity .2s; } body:has(#hint.on) #pts { opacity: .1; } }   /* upright the toast lies there for a moment */
  #pts.two { grid-template-columns: auto auto; } #pts:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; }
 #pts .pv { display: flex; align-items: center; gap: 5px; } #pts .pv-r { position: relative; width: var(--pr, 30px); height: var(--pr, 30px); flex: none; }
