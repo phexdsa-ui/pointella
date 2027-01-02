@@ -52,6 +52,17 @@ Read `docs/opening-film.md` and `docs/intro.md` in the pointella repo first. The
 
 For a video, also look at the finished file at three pictures a second or more, not only at stills: a camera flew through the ship between two of them, and hair that jumps shows only in motion.
 
+### What somebody holds, blows or plays
+
+In the concert film Phex found four of these after the film was called done: the trumpets beside the mouth, the horn too, Ivan's beater on top of the glove, Vesper's baton beside it. Stills of whole shots hid them all.
+
+- When one is wrong, look at every other held thing in the film at once, not only at the one Phex named.
+- Look at the hand alone, large and sharp, from the front and from the side, in each pose the film has: lowered, half up, at the note.
+- Look at the light models and at the full ones: they differ. A wide coat turns the arm out after the pose (`src/chars/arm-room.js`), so what a hand holds is laid there after the cloth's step, or it stays where the hand was.
+- Place it from the body, never by a guessed distance: a stick goes through the middle of the closed finger bones and out at the thumb's side, a mouthpiece sits at `lips`.
+- Measure it in the test, on the bones as they are drawn: how far is the stick from the hollow of the hand, its tip from what it strikes.
+- The video and the playable film are two things. Say which of them a fix is in, and that an open page or app shows the old one until it is loaded again.
+
 ## 7. Before it goes to a phone
 
 Phex got the New Year film at one picture every three seconds, after all tests had passed. What was missing (the how is in `docs/engine.md`, "What runs where"):
