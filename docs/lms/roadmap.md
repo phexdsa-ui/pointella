@@ -132,6 +132,9 @@ missions (1x solveable per week)"
 "an elite badge system for the wing. a wing has a limited number of points. those can be raised but last only some time. points can be
 used to purchase temporary elite perks."
 
+A must for these and every other Wing benefit: a bigger Wing always has a small advantage over many smaller ones
+([wings.md](wings.md#a-bigger-wing-is-always-a-little-better-a-must)).
+
 **For one player**, "transferable with cooldown":
 
 | Perk | What it does |
