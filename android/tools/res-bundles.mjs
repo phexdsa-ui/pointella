@@ -23,8 +23,8 @@ export const BUNDLES = {
     // the Hangar's commander: only what is looked at (those the opening does not have, and the gear)
     { id: 'commander', title: '', each: true, files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png', ...['delinda', 'polar-bear', 'green-man', 'doge'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
     // our films (docs/opening-film.md): who and what only they show, when one is watched; and the crew of your mothership's rooms, once those are opened
-    { id: 'films', title: '', each: true, files: ['media/films/*.mp3', 'src/builds/models/station/*.glb', 'src/chars/cast/models/*/*-small.glb', ...['grimm', 'echo', 'viktor', 'rivet'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
-    { id: 'capes', title: '', each: true, files: ['src/chars/cast/models/*/coat/*.glb', 'src/chars/cast/models/*/gown/*.glb'] }, // Ivan's skirt and cape, only when he fights in the Aerie's Brawl
+    { id: 'films', title: '', each: true, files: ['media/films/*.mp3', 'src/builds/models/station/*.glb', 'src/chars/cast/models/*/*-small.glb', 'src/chars/cast/models/*/coat/small.glb', ...['grimm', 'echo', 'viktor', 'rivet'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
+    { id: 'capes', title: '', each: true, files: ['src/chars/cast/models/*/coat/*.glb', 'src/chars/cast/models/*/gown/*.glb'] }, // the crew's coats and capes: small in your mothership's rooms, whole where one of them stands close by
     { id: 'characters', title: '', files: ['src/chars/cast/models/*/*.glb'] },
     { id: 'racers', title: '', each: true, files: darts.filter((id) => !['dart', 'alien-dart'].includes(id)).map((id) => `src/ships/models/${id}/*.glb`) }, // Gate Racer at its fair, only the ship you fly (the opening has the other two)
     { id: 'ships', title: '', files: ['src/ships/models/*/*.glb'] },

@@ -30,6 +30,7 @@ is a page of its own (it does not start before the game).
   and gives the camera back. `kit.js` has what they share: lights, sparks, flashes and fire, pictures painted once.
 - **The people** (`people.js`): Grimm and Ivan are whole, with faces; the others are small models ([characters.md](characters.md), "Small models"), so that two whole ones at
   once are the most a phone has to draw. The small pirates' glowing eyes are two sparks on the head.
+  Ivan's skirt, cape and hair swing with the film's clock (`P.swing`): a cut hangs them anew, and a jump in time always the same, so that the same second stays the same picture. Nyx wears her coat as a small model.
 - **The fight** is three duels written blow by blow with `createDuel` (`src/story/fight.js`). The camera gives a pair as much room as it needs. Around the last blow the
   time runs at about a quarter of its speed.
 - **No stall at a cut**: there are always the same four lights and one sky light, and `warm()` draws each chapter once while it loads.
