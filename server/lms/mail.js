@@ -20,12 +20,12 @@
 import { createChains } from './chains.js';
 
 // life: days a mail of a kind stays, kept: days one stays that you keep (Phex: "mails need a maximum life time"; the numbers are a choice)
-export const MAIL = { text: 500, box: 100, days: 30, kept: 90, life: { worn: 3, event: 7 }, strangers: 3, friends: 60, wings: 3, lines: 20, re: 80 };
+export const MAIL = { text: 500, box: 100, days: 30, kept: 90, life: { worn: 3, event: 7, notice: 7 }, strangers: 3, friends: 60, wings: 3, lines: 20, re: 80 };
 const HOUR = 3600000, DAY = 86400000;
 // what people write: letters of any script and line breaks, no control characters
 export const cleanMail = (t) => String(t ?? '').replace(/\r\n?/g, '\n').replace(/[^\P{C}\n]/gu, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAIL.text);
 
-export function createMail({ disk = null, people, social, now = () => Date.now(), news = [], things = () => [] }) {
+export function createMail({ disk = null, people, social, now = () => Date.now(), news = [], things = () => [], notice = () => null, onRead = () => {} }) {
   const chains = createChains({ disk, people, now });
   const boxes = new Map(), states = new Map(), sent = new Map();   // id -> mails by n; id -> { next, only, news: { id: 'read' | 'gone' } }; id -> { kind: times }
   for (const [key, x] of disk?.all('mail') ?? []) { const id = key.split(':')[0]; if (!boxes.has(id)) boxes.set(id, new Map()); boxes.get(id).set(x.n, x); }
@@ -79,9 +79,13 @@ export function createMail({ disk = null, people, social, now = () => Date.now()
       const o = often(me.id, 'wings', MAIL.wings, DAY);
       if (o.full) return no(`At most ${MAIL.wings} mails a day to the whole Wing`);
       o.count();
-      const to = tokens.filter((t) => t !== token && !social.blocks(t, token) && put(people.touch(t).id, { kind: 'wing', from: me.id, name: me.name, tag, text: clean }));
+      const to = tokens.filter((t) => t !== token && people.of(t) && !social.blocks(t, token) && put(people.of(t).id, { kind: 'wing', from: me.id, name: me.name, tag, text: clean }));
       return { ok: true, to };
     },
+    // a notice that goes out at once takes one of the day's mails to the Wing
+    wingToday(id) { const o = often(id, 'wings', MAIL.wings, DAY); if (o.full) return no(`At most ${MAIL.wings} mails a day to the whole Wing`); o.count(); return { ok: true }; },
+    // a Wing's notice (notices.js): a repeat takes the place of the last one, unless that is kept
+    notice(id, x) { for (const y of [...box(id).values()]) if (y.nid === x.nid && !y.kept) drop(id, y.n); return put(id, { kind: 'notice', ...x }); },
     report(token, line) {
       const p = people.of(token); if (!p) return false;
       const last = [...box(p.id).values()].filter((x) => x.kind === 'report' && !x.read && !old(x)).sort((a, b) => b.n - a.n)[0];
@@ -110,7 +114,7 @@ export function createMail({ disk = null, people, social, now = () => Date.now()
         keepState(p.id); return { ok: true };
       }
       const x = boxes.get(p.id)?.get(m.n); if (!x) return no('That mail is gone');
-      if (m.do === 'read') { if (!x.read) keep(p.id, { ...x, read: true }); }
+      if (m.do === 'read') { if (!x.read) { keep(p.id, { ...x, read: true }); if (x.nid) onRead(p.id, x.nid); } }
       else if (m.do === 'keep') keep(p.id, { ...x, kept: !!m.on });
       else if (m.do === 'del') drop(p.id, x.n);
       else return no('?');
@@ -121,7 +125,7 @@ export function createMail({ disk = null, people, social, now = () => Date.now()
       tidy(p.id);
       const worn = [...box(p.id).values()].filter((x) => x.kind === 'worn'), need = worn.length ? things(token) : [];
       if (!need.length) for (const x of worn) drop(p.id, x.n);
-      const s = state(p.id), mine = [...(boxes.get(p.id)?.values() ?? [])].map((x) => ({ ...x, name: (x.from && people.byId(x.from)?.name) || x.name, ...(x.kind === 'worn' && { things: need }), until: x.at + lasts(x) }));
+      const s = state(p.id), mine = [...(boxes.get(p.id)?.values() ?? [])].map((x) => ({ ...x, name: (x.from && people.byId(x.from)?.name) || x.name, ...(x.kind === 'worn' && { things: need }), ...(x.nid && { notice: notice(token, x.nid) }), until: x.at + lasts(x) }));
       const all = news.filter((x) => s.news[x.id] !== 'gone' && now() - x.at < MAIL.days * DAY && x.at <= now()).map((x) => ({ n: `news:${x.id}`, kind: 'news', at: x.at, title: x.title, text: x.text, read: s.news[x.id] === 'read', kept: false, until: x.at + MAIL.days * DAY }));
       const list = [...mine, ...all].sort((a, b) => b.at - a.at || (b.n > a.n ? 1 : -1));
       return { list, unread: list.filter((x) => !x.read).length, only: s.only };

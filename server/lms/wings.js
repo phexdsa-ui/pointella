@@ -88,6 +88,8 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
     return null;
   };
   const shown = (w) => !w.hidden;
+  // its place in its team by this week's points, 0 while it has none
+  const weekPlace = (w) => (w.week ? 1 + [...wings.values()].filter((x) => x.team === w.team && (x.week ?? 0) > w.week).length : 0);
   const summary = (w) => ({ team: w.team, earned: w.earned ?? [], hall: w.hall ?? null, bank: w.bank ?? 0, week: w.week ?? 0, building: w.build ? { recipe: w.build.recipe, at: w.build.at } : null, id: w.id, name: shown(w) ? w.name : `Wing ${w.id}`, tag: shown(w) ? w.tag : '????', crest: w.crest, n: w.members.size, level: wingLevel(w.points), tier: hallTier(wingLevel(w.points), w.members.size), points: w.points });
   function drop(w, token) {
     w.members.delete(token); w.stewards.delete(token); of.delete(token);
@@ -214,7 +216,7 @@ export function createWings({ now = () => Date.now(), seen = () => null, idOf = 
     // list: your team's Wings, biggest level first; applied: the Wings you asked to join
     view(token, team) {
       const w = wings.get(of.get(token));
-      const mine = w && { ...summary(w), team: w.team, role: role(w, token), hidden: w.hidden,
+      const mine = w && { ...summary(w), team: w.team, since: w.at, place: weekPlace(w), role: role(w, token), hidden: w.hidden,
         renameIn: Math.max(0, WING.renameMs - (now() - w.renamed)), realName: w.name, realTag: w.tag,
         members: [...w.members].map(([t, x]) => ({ who: idOf(t), name: x.name, role: role(w, t), me: t === token, ...(seen(t) && { cmd: seen(t) }) })).sort((a, b) => ['founder', 'steward', 'member'].indexOf(a.role) - ['founder', 'steward', 'member'].indexOf(b.role) || a.name.localeCompare(b.name)),
         ...(leads(w, token) && { apps: [...w.apps].map(([t, x]) => ({ who: idOf(t), name: x.name })) }) };

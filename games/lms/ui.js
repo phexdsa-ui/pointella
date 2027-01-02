@@ -92,7 +92,7 @@ import { createRally } from './rally-view.js';
 import { createPeopleView } from './people-view.js';
 import { SERVER_URL } from './server-url.js';
 import { openSignIn } from './sign-in.js';
-import { createKept, longText, shortText } from './places.js';
+import { createKept, findPlaces, longText, shortText } from './places.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT, riftPlayers } from './rift.js';
 import { HOW } from './how.js';
@@ -447,6 +447,10 @@ function showSpot(p) {
   view.cam.x = p.x; view.cam.y = p.y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam();
   placeCard.open(p.x, p.y);
 }
+// the place in the middle of the map, as text
+function lookedAt() { const c = view?.cam; return c ? shortText(placeOf({ sys: hereSys(), x: c.x, y: c.y })) : ''; }
+// a place as somebody wrote it: 'Solcae C25 · 512:488'
+function goText(text) { const p = findPlaces(text.toUpperCase(), inGalaxy() ? galView.codes : null)[0]; if (p) goPlace(p); }
 function goPlace(p) {
   const here = hereSys();
   if (p.sys !== null && here === null) { hint(txt('That is in the galaxy: play Chill to go there'), 2600); return; }
@@ -473,11 +477,12 @@ $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
 // the People page (docs/lms/people.md): your number for others and the recovery code, also from the start screen
-const peopleView = createPeopleView({ before: $('hud'), dress: translate.dress, send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'chains' ? conn.chains(m) : m.t === 'groups' ? conn.groups(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'erase' ? conn.erase() : m.t === 'google' ? conn.google(m) : m.t === 'others' ? conn.others() : conn.recover(m.code)) : false), onCopy: copyText, bank: () => g?.P(ME) ?? {}, onMend: (t) => conn?.mend?.(t), onShow: (t) => goPlace({ sys: t.sys, x: t.x, y: t.y }), onGoogle: openSignIn, players: () => conn?.players?.() ?? [], onPlay: (id) => { if (!conn?.play(id)) peopleView.say(txt('That player is not on this phone any more')); }, onForget: (id) => conn?.forget(id),
-  here: () => { const c = view?.cam; return c ? shortText(placeOf({ sys: hereSys(), x: c.x, y: c.y })) : ''; }, onAerie: () => { const s = galaxy?.aeries?.[g?.P(ME)?.team]; if (s != null) goPlace({ sys: s, x: null, y: null }); },
+const peopleView = createPeopleView({ before: $('hud'), dress: translate.dress, send: (m) => (conn ? (m.t === 'me' ? conn.me() : m.t === 'code' ? conn.newCode() : m.t === 'people' ? conn.people(m) : m.t === 'mail' ? conn.mail(m) : m.t === 'chains' ? conn.chains(m) : m.t === 'groups' ? conn.groups(m) : m.t === 'calendar' ? conn.calendar(m) : m.t === 'notices' ? conn.notices(m) : m.t === 'erase' ? conn.erase() : m.t === 'google' ? conn.google(m) : m.t === 'others' ? conn.others() : conn.recover(m.code)) : false), onCopy: copyText, bank: () => g?.P(ME) ?? {}, onMend: (t) => conn?.mend?.(t), onShow: (t) => goPlace({ sys: t.sys, x: t.x, y: t.y }), onPlace: goText, onGoogle: openSignIn, players: () => conn?.players?.() ?? [], onPlay: (id) => { if (!conn?.play(id)) peopleView.say(txt('That player is not on this phone any more')); }, onForget: (id) => conn?.forget(id),
+  here: lookedAt, onAerie: () => { const s = galaxy?.aeries?.[g?.P(ME)?.team]; if (s != null) goPlace({ sys: s, x: null, y: null }); },
   pills: (node) => chat.pills(node), leads: () => ['founder', 'steward'].includes(net?.wingState?.mine?.role),
   sysText: (sys) => (galaxy ? sysInfo(sys).name ? numbered(galaxy.systems[sys]) : sysInfo(sys).code : ''), onGo: (sys) => goPlace({ sys, x: null, y: null }), colorOf: (team) => (team === null || team === undefined ? '' : teamColor(team)) });
 const wingView = createWingView({ before: $('hud'), partner, send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1), who: x.me ? null : x.who }), onWho: (x) => peopleView.person(x.who, x.name), onHangar: () => { wingView.close(); hangarView.open(looks); },
+  ask: (m) => (m.t === 'notices' ? conn?.notices?.(m) : conn?.calendar?.(m)), onEvents: () => { wingView.close(); peopleView.open('events'); }, here: lookedAt, onShow: goText,
   onGive: (n) => { if (net?.sys == null) { hint(txt('Wings live in the galaxy online'), 3000); return; } const r = g?.giveWing?.(ME, n); if (r && !r.ok) hint(inLang(r.why), 3000); } });   // the Wing bank (step 3b): a logged command, online only
 // the hall editor (docs/lms/wings.md step 2): until halls stand in the galaxy (step 3) a built hall is kept on the phone
 const HALL_KEY = 'lms.hall';
@@ -1039,12 +1044,13 @@ function openNet() {
       if (peopleView.asks > was) hint(txt('{name} wants to be your friend', { name: m.asks.at(-1).name }), 4000);
     },
     onPerson: (m) => peopleView.took(m),
-    onMail(m) { peopleView.mail(m); mailShow(); if (m.got && !peopleView.isOpen) hint(m.got.starts ? txt(':date: {starts} starts now', { starts: m.got.starts }) : txt(':mail: Mail from {name}', { name: m.got.name }), m.got.starts ? 6000 : 3000); },
+    onMail(m) { peopleView.mail(m); mailShow(); if (m.got && !peopleView.isOpen) hint(m.got.starts ? txt(':date: {starts} starts now', { starts: m.got.starts }) : m.got.soon ? txt(':date: {title} starts in half an hour', { title: m.got.soon }) : txt(':mail: Mail from {name}', { name: m.got.name }), m.got.starts || m.got.soon ? 6000 : 3000); },
     onGroups(m) { peopleView.groups(m); mailShow(); },
     onTranslator(yes) { translate.server(yes); }, onTranslated(m) { translate.answer(m); },
     onGroup: (m) => peopleView.group(m),
     onGroupLine(m) { const g = peopleView.groupLine(m); mailShow(); if (g) hint(txt(':people: {name} in {g}', { name: m.line.name, g }), 3000); },
-    onCalendar(m) { peopleView.calendar(m); mailShow(); },
+    onNotices: (m) => wingView.notices(m),
+    onCalendar(m) { wingView.calendar(m); peopleView.calendar(m); mailShow(); },
     onMailed: (to, who) => peopleView.mailed(to, who),
     onChains(m) { peopleView.chains(m); mailShow(); if (m.got && !peopleView.isOpen) hint(txt(':mail: Mail from {name}', { name: m.got.name }), 3000); },
     onChain: (m) => peopleView.chain(m),

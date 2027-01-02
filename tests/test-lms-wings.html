@@ -113,14 +113,16 @@ try {
   await tap(qa('#wings .wg-shapes .pt-key')[1]); await wait(50);
   check('a frame picked: shield', qa('#wings .wg-shapes .pt-key')[1].classList.contains('main'));
   await tap(q('#wings .wg-save'));
-  check('Found: the server has the Wing, the page shows yours', await until(() => L.wingView.state.mine?.tag === 'SKYT', 3000) && L.wingView.tab === 'mine' && /\[[MRAL]·SKYT\] Sky Talons/.test(q('#wings .wg-name').textContent));
+  check('Found: the server has the Wing, the page shows yours', await until(() => L.wingView.state.mine?.tag === 'SKYT', 3000) && L.wingView.tab === 'over' && /\[[MRAL]·SKYT\] Sky Talons/.test(q('#wings .wg-name').textContent));
   const wid = gx.wings.of(token);
+  check('the overview: its name and crest large, one member, nobody waits', /Sky Talons/.test(q('#wings .wo-banner').textContent) && !!q('#wings .wo-banner canvas') && /1\/\d+/.test(q('#wings .wo-tiles').textContent) && !q('#wings .wo-wants'));
   check('…with the crest as tapped: rose, shield', draft().mine.crest.a === 'rose' && draft().mine.crest.shape === 'shield');
   check('you are its founder, 1 member', draft().mine.role === 'founder' && draft().mine.n === 1 && qa('#wings .wg-members .wg-row').length === 1);
   check('the chat has a Wing tab now', !q('#chat [data-chat="wing"]').hidden);
 
   section('Bob asks to join, you take him in');
   bob.say({ t: 'wing', do: 'apply', id: wid });
+  check('the overview says somebody waits; Show opens the members', await until(() => vis(q('#wings .wo-wants')), 2000) && /: 1/.test(q('#wings .wo-wants').textContent)); await tap(q('#wings .wo-wants .pt-key')); check('…', L.wingView.tab === 'mine');
   check('his ask shows at once, with ✓ and ✕', await until(() => qa('#wings .wg-apps .wg-row').length === 1, 2000) && /Bob/.test(q('#wings .wg-apps').textContent) && !!q('#wings .wg-apps [data-ic="ok"]'));
   await tap(q('#wings .wg-apps [data-ic="ok"]'));
   check('✓: Bob is in, 2 members', await until(() => qa('#wings .wg-members .wg-row').length === 2, 2000) && gx.wings.of(bob.token) === wid);

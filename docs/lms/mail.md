@@ -22,7 +22,7 @@ friend's request or an event without your answer. It opens the People page: Mail
 
 - **From a player**: up to 500 letters, plain text only, in [one chain with them](#one-chain-a-player). To a friend (pills), to a
   person from their page (Write), or to "Ann #4821". They need not be online.
-- **To the whole Wing**: its founder and stewards, three a day.
+- **To the whole Wing**: its founder and stewards, three a day. Or a [notice](wings.md#notices), once or again and again, with keys for an answer.
 - **While you were away**: the game tells you what happened with you gone. Lines gather in one mail until you
   read it, the newest 20: your building was destroyed, your mothership was beaten, your team lost a prize system, your
   Wing's hall is finished, a Wing answered your request. A building that was attacked and still stands is not in it.
@@ -50,11 +50,12 @@ Phex: "we need interactive mail cards for that. screens with buttons and lists a
 
 - **Structures need you**, from Nova: what of yours is worn ([own-things.md](own-things.md)), its health and the time it has left. A key repairs one, Repair all
   the rest, Show goes there on the map. The list is live, not as it was when the mail came, and the mail goes by itself once nothing needs repair.
+- **A Wing notice**: its words, how long it goes on, and its keys: yes and no, a vote, or a place ([wings.md](wings.md#notices)).
 - The promotion and the reward in the mock-up come with the crew and the events.
 
 ## How long a mail stays
 
-Phex: "mails need a maximum life time". The days are **choices**: a warning about structures 3, an event 7, everything else from the game and to the Wing 30,
+Phex: "mails need a maximum life time". The days are **choices**: a warning about structures 3, an event and a Wing notice 7, everything else from the game and to the Wing 30,
 what you Keep 90. An open mail says when it goes. Letters between players have no end.
 
 ## Groups
@@ -88,7 +89,7 @@ Phex, on pictures of the game their players know: "one button to open group chat
 ## What is kept, and Delete my data
 
 The You tab says it in plain words: name and number, team, Wing, bank, looks, buildings, when you were last here, friends
-and blocked list, mail, your groups and what you write in them, answers to events, and Google's number for a connected account ([google.md](google.md)). No email address, phone number or password. Mail is not encrypted against whoever runs the
+and blocked list, mail, your groups and what you write in them, answers to events, a Wing's notices with who read and answered them, and Google's number for a connected account ([google.md](google.md)). No email address, phone number or password. Mail is not encrypted against whoever runs the
 server. A change to what the server keeps changes that text and `games/lms-privacy.html` in the same pull request.
 
 Both name the address players write to about their data: phex.dsa@gmail.com (given by Phex for this, 2026-12-29). In the

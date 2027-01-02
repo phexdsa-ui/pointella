@@ -192,6 +192,7 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [move-ring.jpg](lms/move-ring.jpg): the ring round the spot you tapped, and the see-through station
   ([../lms/rules.md](../lms/rules.md#sending)). Phex: "do it all". Built.
 - [mail-cards.jpg](lms/mail-cards.jpg): mails as cards with lists and keys ([../lms/mail.md](../lms/mail.md#cards)). Structures is built; promotion and reward come later.
+- [wing-overview.jpg](lms/wing-overview.jpg): the Wing page's overview and a new notice ([../lms/wings.md](../lms/wings.md#the-overview)). Built.
 - [decay.jpg](lms/decay.jpg): how worn a structure is, seen on the map ([../lms/own-things.md](../lms/own-things.md)). Built.
 - [points-down.jpg](lms/points-down.jpg), [profile-wing.jpg](lms/profile-wing.jpg): the points under the clock and the
   profile with its Wing banner ([../lms/profile.md](../lms/profile.md)). Phex: "under the clock but all going down". Built.

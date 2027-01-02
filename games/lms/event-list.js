@@ -23,15 +23,16 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
   const name = inForm('input', 'ev-title', { maxLength: 40, placeholder: txt('What is it?'), autocomplete: 'off' }), at = inForm('input', 'ev-at', { type: 'datetime-local' }),
     place = inForm('input', 'ev-place', { maxLength: 40, placeholder: txt('Where? C25 512:488'), autocomplete: 'off', spellcheck: false }), words = inForm('textarea', 'ev-text', { maxLength: 200, rows: 3, placeholder: txt('More about it') });
   for (const [f, s] of [[name, txt('Name of the event')], [at, txt('When, in your time')], [place, txt('Where')], [words, txt('More about it')]]) f.setAttribute('aria-label', s);
+  const weekly = inForm('input', 'ev-weekly', { type: 'checkbox' }), every = inForm('label', 'ev-every'); every.append(weekly, text('span', '', txt('Every week, until it is cancelled')));
   const keys = inForm('div', 'pp-keys'), spot = inForm('div', 'pp-row');
   spot.append(place, key('target', txt('Here'), txt('The place you look at now'), () => { place.value = here(); }));
   keys.append(key('back', txt('Back'), txt('Back to the events'), () => onForm(false)), key('ok', txt('Make it'), txt('Show it to your Wing'), () => {
     const t = new Date(at.value).getTime();
     if (name.value.trim().length < 3) { say(txt('Give it a name')); return; }
     if (!Number.isFinite(t)) { say(txt('When is it?')); return; }
-    say(''); ask({ t: 'calendar', do: 'make', title: name.value, at: t - off, place: place.value.trim(), text: words.value });
+    say(''); ask({ t: 'calendar', do: 'make', title: name.value, at: t - off, place: place.value.trim(), text: words.value, ...(weekly.checked && { weekly: true }) });
   }, 'main ev-make'));
-  form.append(text('p', 'pp-to', txt('An event for your Wing')), name, at, text('p', 'pp-about', txt('In your own time: everybody sees it in theirs.')), spot, words, keys);
+  form.append(text('p', 'pp-to', txt('An event for your Wing')), name, at, text('p', 'pp-about', txt('In your own time: everybody sees it in theirs.')), every, spot, words, keys);
 
   const count = (e) => (now() < e.at ? t('in {time}', { time: wait((e.at - now()) / 1000) }) : t('on now'));
   function card(e) {
@@ -40,6 +41,7 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
     const cnt = text('b', 'ev-in', count(e)); cnt.dataset.at = e.at; cnt.classList.toggle('on', now() >= e.at);
     top.append(i, text('b', 'ev-name', inKind(e, e.title)), cnt);
     info.append(text('span', '', when(e.at)));
+    if (e.weekly) info.append(text('span', 'ev-again', txt('every week')));
     if (e.place) { const p = text('span', 'ev-where', ` ${e.place}`); pills(p); info.append(p); }
     c.append(top, info);
     if (e.kind === 'wing') { const by = text('button', 'ev-by', `[${e.tag}] ${e.by ?? ''}`); by.type = 'button'; by.title = txt('{by}: more', { by: e.by }); by.addEventListener('click', () => onPerson(e.who, e.by)); c.append(by); }
@@ -67,7 +69,7 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
   return {
     take(m) {
       state = { leads: !!m.leads, list: m.list ?? [] }; off = (m.now ?? Date.now()) - Date.now();
-      if (m.done === 'make') { name.value = at.value = place.value = words.value = ''; onForm(false); }
+      if (m.done === 'make') { name.value = at.value = place.value = words.value = ''; weekly.checked = false; onForm(false); }
       if (m.done === 'invite') inviting = null;
       draw();
     },

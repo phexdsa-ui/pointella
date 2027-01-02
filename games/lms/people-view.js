@@ -32,6 +32,7 @@ import { createEventList } from './event-list.js';
 import { createGroupList } from './group-list.js';
 import { createChainList } from './chain-list.js';
 import { mailCard, wornCard, wornTitle } from './mail-cards.js';
+import { answerKeys } from './notice-list.js';
 import { STRUCT } from './build.js';
 import { portraitOf } from './commander.js';
 import { ago, inLang, t as txt, wait } from '../../ui/text.js';
@@ -39,7 +40,7 @@ import { createWindow } from '../../ui/window.js';
 
 const EVERY_MS = 15000;   // an open page asks again this often: who is online, where they are
 
-export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, players = () => [], bank = () => ({}), onMend = () => {}, onShow = () => {}, onPlay = () => {}, onForget = () => {}, dress = () => {}, doc = document }) {
+export function createPeopleView({ before, send, onCopy, sysText = () => '', onGo = () => {}, colorOf = () => 'var(--ink)', pills = () => {}, leads = () => false, here = () => '', onAerie = () => {}, onGoogle = () => false, players = () => [], bank = () => ({}), onMend = () => {}, onShow = () => {}, onPlace = () => {}, onPlay = () => {}, onForget = () => {}, dress = () => {}, doc = document }) {
   const win = createWindow({ id: 'people', before, doc, say: '.pp-say', tabs: '.pp-tabs', html: `<div class="pp-in pt-panel">
   <div class="pp-top"><i class="ti" data-ic="friend"></i><b class="pp-title">People</b><button class="pt-key pp-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <nav class="pt-tabs stack pp-tabs" role="tablist">
@@ -115,7 +116,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
         <button class="pt-btn pp-g-off" hidden>Disconnect Google</button>
       </details>
       <details class="pp-fold pp-f-kept"><summary>What is kept of you</summary>
-        <p class="pp-about">On this phone: the players used on it, so you can switch. On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, your groups and what you write there, and your answers to events. When somebody reads the chat with Translate on, the lines they read, also yours, go to Microsoft Translator, without your name; it does not keep them. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Letters between players stay until you delete them: each side has its own copy, so what you sent stays with the other, without your name once you delete your data. Other mail goes after 3 to 30 days, what you keep after 90. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
+        <p class="pp-about">On this phone: the players used on it, so you can switch. On the game's server: your name and number, team, Wing, bank, looks, what you built, when you were last here, your friends and blocked list, your mail, your groups and what you write there, your answers to events, and your Wing's notices: what you write, read and answer there. When somebody reads the chat with Translate on, the lines they read, also yours, go to Microsoft Translator, without your name; it does not keep them. If you connect Google: the number Google has for your account, not your name or email. No email address, no phone number, no password. Mail is not encrypted against whoever runs the server: do not write secrets. Letters between players stay until you delete them: each side has its own copy, so what you sent stays with the other, without your name once you delete your data. Other mail goes after 3 to 30 days, what you keep after 90. Backups are gone after seven days. Reports about players, and the server's log of them, are read by whoever runs the game.</p>
         <p class="pp-about">Questions about your data? Write to <b class="pp-contact">phex.dsa@gmail.com</b></p>
         <button class="pt-btn pp-erase">Delete my data</button>
       </details>
@@ -203,10 +204,10 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
   $('.pp-others').addEventListener('click', () => twice('others', txt('Tap again to sign out every other phone and browser'), () => ask({ t: 'others' })));
   // ---------- mail ----------
   let post = { list: [], unread: 0, only: false }, letter = null, draft = null;   // letter: the n of the mail shown; draft: { who, name, re, wing }
-  const ICON = { player: 'mail', wing: 'wing', report: 'time', news: 'info', event: 'date', worn: 'repair' }, FROM = { report: txt('While you were away'), news: txt('News') };
+  const ICON = { player: 'mail', wing: 'wing', notice: 'wing', report: 'time', news: 'info', event: 'date', worn: 'repair' }, FROM = { report: txt('While you were away'), news: txt('News') };
   // what the game writes comes in English and shows in the player's language; what people write stays as it is
   const local = (x) => (x.kind === 'report' ? { ...x, lines: x.lines.map(([at, s]) => [at, inLang(s)]) } : x.kind === 'news' ? { ...x, title: inLang(x.title), text: inLang(x.text) } : x.kind === 'event' || x.ev ? { ...x, title: inLang(x.title), text: inLang(x.text) } : x);
-  const from = (x) => (x.kind === 'worn' ? wornTitle(x.things) : x.kind === 'event' ? x.title : FROM[x.kind]) ?? (x.kind === 'wing' ? `[${x.tag}] ${x.name}` : x.name);
+  const from = (x) => (x.kind === 'worn' ? wornTitle(x.things) : x.kind === 'event' ? x.title : FROM[x.kind]) ?? (x.kind === 'wing' || x.kind === 'notice' ? `[${x.tag}] ${x.name}` : x.name);
   const first = (x) => (x.kind === 'worn' ? x.things.map((t) => txt(STRUCT[t.kind].name)).join(', ') : x.kind === 'news' ? x.title : x.kind === 'report' ? x.lines.at(-1)[1] : x.text).replace(/\s+/g, ' ');
   function mails() {
     el.querySelector('[data-tab="mail"] b').textContent = post.unread + groups.unread + chains.unread || ''; $('.pp-tidy').hidden = !post.list.some((x) => x.read && !x.kept);
@@ -228,6 +229,9 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
       keys.append(key('back', txt('Back'), txt('Back to the mail'), () => show('mail'), 'gl-back'));
       $('.pp-letter').replaceChildren(mailCard(doc, { ...c, face: portraitOf('mechanic'), title: wornTitle(x.things), when: `Nova · ${ago((Date.now() - x.at) / 1000)}`, foot: [...c.foot, goes.textContent] }), keys); dotIcons($('.pp-letter')); return;
     }
+    // a Wing's notice (notice-list.js): its text with the keys to answer, as long as it runs
+    const about = x.kind === 'notice' && mailCard(doc, { ic: 'wing', title: from(x), when: ago((Date.now() - x.at) / 1000), about: x.text, keys: x.notice ? answerKeys(x.notice, key, (m) => ask({ t: 'notices', ...m }), (p) => { api.close(); onPlace(p); }) : [], foot: [x.notice?.can ? txt('{n} of {all} read', { n: x.notice.read, all: x.notice.sent }) : '', goes.textContent] });
+    if (about) pills(about.querySelector('p'));
     top.append(text('b', 'pp-name', x.kind === 'news' ? x.title : from(x)), text('span', 'pp-no', ago((Date.now() - x.at) / 1000)));
     if (x.kind === 'report') body.append(...x.lines.map(([at, s]) => { const r = text('p', '', s); r.append(text('small', '', ` ${ago((Date.now() - at) / 1000)}`)); return r; }).reverse());
     else body.textContent = x.text;
@@ -237,7 +241,7 @@ export function createPeopleView({ before, send, onCopy, sysText = () => '', onG
     if (x.ev) keys.append(key('date', txt('Events'), txt('Look at the event'), () => { show('events'); ask({ t: 'calendar' }); }, x.from ? '' : 'main'));
     if (x.kind !== 'news') keys.append(key(x.kept ? 'ok' : 'place', x.kept ? txt('Kept') : txt('Keep'), x.kept ? txt('Kept: tap to let it go at its usual time') : txt('Keep it for {n} days', { n: 90 }), () => ask({ t: 'mail', do: 'keep', n: x.n, on: !x.kept })));
     keys.append(key('takedown', txt('Delete'), txt('Delete this mail'), () => twice(`del ${x.n}`, txt('Tap again to delete it'), () => { letter = null; show('mail'); ask({ t: 'mail', do: 'del', n: x.n }); }), 'danger'));
-    $('.pp-letter').replaceChildren(top, body, keys, goes);
+    $('.pp-letter').replaceChildren(...(about ? [about, keys] : [top, body, keys, goes])); dotIcons($('.pp-letter'));
   }
   function drawTo() {
     $('.pp-to').textContent = draft.wing ? txt('To your whole Wing') : draft.who ? txt('To {name}', { name: draft.name }) : txt('To');

@@ -69,6 +69,9 @@ import { createSocial } from './social.js';
 import { createMail, MAIL } from './mail.js';
 import { createGroups } from './groups.js';
 import { createEvents } from './events.js';
+import { createNotices } from './notices.js';
+import { powerOf } from '../../games/lms/points.js';
+import { levelAt } from '../../games/lms/levels.js';
 import { NEWS, EVENTS as CALENDAR } from '../../games/lms/calendar.js';
 import { sectorCodes, longText, findPlaces } from '../../games/lms/places.js';
 import { STRUCT, kOf, lastsFor, mendCost, ownKind, worn } from '../../games/lms/build.js';
@@ -351,7 +354,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const who = { tester, leads, idOf: (t) => people?.of(t)?.id ?? null, mutes: (token, from) => !!social?.blocks(token, from), heard: (text) => translate?.heard(text) };
   const tellPeople = (token, more = {}) => socks.get(token)?.({ t: 'people', kept: !!people, ...social?.view(token), ...more });
   // the mail (mail.js, docs/lms/mail.md)
-  const mail = people && createMail({ disk, people, social, now, news, things: (token) => needs(token) });
+  const mail = people && createMail({ disk, people, social, now, news, things: (token) => needs(token), notice: (token, id) => notices.card(token, id), onRead: (id, nid) => { for (const t of notices.read(id, nid)) tellNotices(t); } });
   const tellChains = (token, more = {}) => socks.get(token)?.({ t: 'chains', kept: !!people, list: mail?.chains.list(people.of(token)?.id) ?? [], ...more });
   const tellMail = (token, more = {}) => socks.get(token)?.({ t: 'mail', kept: !!people, ...mail?.view(token), ...more });
   // the group chats (groups.js, docs/lms/mail.md): a list for everyone in them, the open one for who looks at it
@@ -363,6 +366,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const placeOf = (text) => { const p = gx && findPlaces(text.toUpperCase(), codes)[0]; return p && p.sys !== null ? sysName(p.sys, p.x ?? undefined, p.y ?? undefined) : null; };
   const events = people && createEvents({ disk, people, social, mail, wings: () => gx?.wings ?? null, placeOf, now, calendar });
   const tellEvents = (token, more = {}) => socks.get(token)?.({ t: 'calendar', kept: !!people, ...events?.view(token), ...more });
+  // a Wing's notices (notices.js, docs/lms/wings.md)
+  const notices = people && createNotices({ disk, people, social, mail, wings: () => gx?.wings ?? null, placeOf, here: (token) => socks.has(token), now });
+  const tellNotices = (token, more = {}) => socks.get(token)?.({ t: 'notices', kept: !!people, ...notices?.view(token), ...more });
   // what happened while someone was away: only for who is not here now
   const away = (token, line) => { if (mail && token && !socks.has(token)) mail.report(token, line); };
   const AWAY_MS = 14 * 86400000;   // a team's news goes to people who played in the last two weeks (choice)
@@ -449,9 +455,21 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const WING_CHAT = 5;        // Wing chat lines from one person in CHAT_S (as the match chat)
   const wingSaid = new Map();
   const analysing = new Map();   // token -> { kind, id, sys, at, ms }: a treasure being analysed (wings.md step 4b)
+  // the Wing page's state, with what only the lobby knows: who plays now, and the Wing's power (points.js POWER: everybody's ship level and
+  // structures, and the ships of who plays now)
+  function wingView(token, team) {
+    const v = gx.wings.view(token, team); if (!v.mine) return v;
+    let online = 0, power = 0;
+    for (const t of gx.wings.members(gx.wings.of(token))) {
+      const at = matches.find((x) => x.seats.has(t)), p = at?.g.P(at.seats.get(t).pid), on = socks.has(t); if (on) online++;
+      const ships = on && p && !p.away ? p.reserve + p.fleets.reduce((n, f) => n + at.g.worth(f), 0) : 0;
+      power += powerOf({ ships, level: levelAt((p && !p.away ? p.xp : gx.people.get(t)?.carry?.xp) ?? 0), built: gx.thingsOf(t, matches).filter(({ s }) => s.built).length }).total;
+    }
+    return { ...v, mine: { ...v.mine, online, power } };
+  }
   function tellWing(token) {
     const say = socks.get(token), p = gx.people.get(token);
-    if (say && p) say({ t: 'wing', ...gx.wings.view(token, p.team) });
+    if (say && p) say({ t: 'wing', ...wingView(token, p.team) });
     for (const x of matches) if (x.sys !== null && x.seats.has(token)) x.retag(token);
   }
   // a line to everyone in your Wing, wherever they are in the galaxy
@@ -630,7 +648,11 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0), ...(gx && { awake: systems().length }), disk: !!disk }),
     step(dt) {
       triesIn -= dt; if (triesIn <= 0) { triesIn = 60; tries = 0; }
-      if (events && (startIn -= dt) <= 0) { startIn = 5; for (const [t, title] of events.due()) { tellMail(t, { got: { starts: title } }); tellEvents(t); } }
+      if (events && (startIn -= dt) <= 0) { startIn = 5;
+        for (const [t, title, soon] of events.due()) { tellMail(t, { got: soon ? { soon: title } : { starts: title } }); tellEvents(t); }
+        for (const t of events.again) tellEvents(t);
+        const out = notices.due(); for (const [t, name, tag] of out.mailed) tellMail(t, { got: { name: `[${tag}] ${name}` } }); for (const t of out.touched) tellNotices(t);
+      }
       if (mail && (sweepIn -= dt) <= 0) { sweepIn = 3600; mail.sweep(); groups.sweep(); }
       saveIn -= dt; if (saveIn <= 0) { saveIn = SAVE_S; if (systems().length) save(); }
       takeOver(dt);
@@ -843,7 +865,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (!gx || match.sys === null) { say({ t: 'no', name: 'wing', why: 'Wings live in the galaxy' }); return; }
           const p = match.g.P(match.seats.get(token)?.pid); if (!p) return;
           gx.wings.named(token, p.name);
-          if (m.do === undefined) { say({ t: 'wing', ...gx.wings.view(token, p.team) }); return; }
+          if (m.do === undefined) { say({ t: 'wing', ...wingView(token, p.team) }); return; }
           const r = gx.wings.act(token, p.team, p.name, m);
           if (!r.ok) { say({ t: 'no', name: 'wing', why: r.why }); return; }
           for (const t of new Set([token, ...r.touched])) tellWing(t);
@@ -1021,12 +1043,22 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           for (const t of new Set([token, ...r.touched])) tellEvents(t, t === token && { done: m.do, ...(r.said && { said: r.said }) });
           for (const t of r.mailed ?? []) tellMail(t, { got: { name: people.of(token).name } });
         },
+        // a Wing's notices (notices.js): do undefined asks for them, else make, stop, answer, mute
+        notices(m) {
+          if (!people) { say({ t: 'notices', kept: false }); return; }
+          if (m.do === undefined) { tellNotices(token); return; }
+          const r = notices.act(token, m);
+          if (!r.ok) { say({ t: 'no', name: 'notices', why: r.why }); return; }
+          for (const t of new Set([token, ...r.touched])) tellNotices(t, t === token && { done: m.do, ...(r.said && { said: r.said }) });
+          for (const t of r.mailed) tellMail(t, { got: { name: `[${gx.wings.longTagOf(token)}] ${people.of(token).name}` } });
+          if (m.do === 'answer') tellMail(token);
+        },
         // everything the server has of this person goes, now (docs/lms/mail.md, "What is kept")
         erase(m) {
           if (!people || m.sure !== true) return;
           const id = people.of(token)?.id, was = token;
           watching?.unwatch(send); watching = null; match?.leave(was);
-          if (id) { mail.erase(id); social.erase(id); events.erase(id); for (const t of groups.erase(id)) tellGroups(t); }
+          if (id) { mail.erase(id); social.erase(id); events.erase(id); notices.erase(id); for (const t of groups.erase(id)) tellGroups(t); }
           const told = gx?.erase(was) ?? [];
           people.erase(was); meet?.erase(was); arena?.erase(was); for (const x of [homers, socks, wingSaid, analysing, testers, ends]) x.delete(was);
           for (const x of matches) x.gone(was);
@@ -1076,7 +1108,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         testerCheck(m.tester, true);   // before the match: its start already carries the badge
         if (gx) homers.set(token, sendHome);
         socks.set(token, say);
-        if (people?.of(token)) { tellPeople(token); tellMail(token); tellChains(token); tellEvents(token); }   // who waits for an answer
+        if (people?.of(token)) { tellPeople(token); tellMail(token); tellChains(token); tellEvents(token); tellNotices(token); }   // who waits for an answer
         // this phone holds a newer copy of the galaxy than this server knows (it restarted): ask for it
         if (gx && unseal && m.gal === gx.seed && typeof m.galAt === 'number' && m.galAt > gx.at) { galWant = true; say({ t: 'want', galaxy: gx.seed }); }
         const was = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in

@@ -77,6 +77,7 @@
 //   net.translate(m)    a line somebody wrote, in this language: { n, to, text } (translate.js); false: not connected; onTranslated({ n, text, from | same | no });
 //                       onTranslator(yes) at every connection: this server has a translator
 //   net.calendar(m)     the events (docs/lms/events.md): {} asks for them, else { do, ... }; onCalendar({ now, leads, list, done, said })
+//   net.notices(m)      your Wing's notices (docs/lms/wings.md): {} asks for them, else { do, ... }; onNotices({ leads, muted, list, done, said })
 //   net.tales(have, ask)   the crew's stories (tales.js): what this phone knows; ask: the day's first time. Then onTales({ kept, tales, fresh }).
 //                       onOther(): this phone is another person now, or a stranger
 //   net.erase()         everything the server has of you goes; then onErased(), a stranger from the next connection on
@@ -104,7 +105,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onTales = () => {}, onRace = () => {}, onArena = () => {}, onStand = () => {}, onOther = () => {}, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onMended = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onChains = () => {}, onChain = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, onTales = () => {}, onNotices = () => {}, onRace = () => {}, onArena = () => {}, onStand = () => {}, onOther = () => {}, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onMended = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onChains = () => {}, onChain = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -183,6 +184,7 @@ export function createNet({ url, onTales = () => {}, onRace = () => {}, onArena 
     groupline: (m) => onGroupLine(m),
     translated: (m) => onTranslated(m),
     calendar: (m) => onCalendar(m),
+    notices: (m) => onNotices(m),
     mailed: (m) => onMailed(m.to, m.who),
     erased() { net.close(); players.gone(token()); try { for (const k of [KEY, NEXT, GAL]) localStorage.removeItem(k); } catch { /* private mode */ } hold(null); onOther(); onErased(); },
     recovered(m) { become(m.token, m.name, !!m.others); },
@@ -294,6 +296,7 @@ export function createNet({ url, onTales = () => {}, onRace = () => {}, onArena 
     chains(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'chains' }); return up; },
     translate(m) { const up = ws?.readyState === 1; say(m); return up; },
     groups(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'groups' }); return up; },
+    notices(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'notices' }); return up; },
     calendar(m = {}) { const up = ws?.readyState === 1; say({ ...m, t: 'calendar' }); return up; },
     erase() { const up = ws?.readyState === 1; say({ t: 'erase', sure: true }); return up; },
     google(m) { const up = ws?.readyState === 1; say({ ...m, t: 'google' }); return up; },
