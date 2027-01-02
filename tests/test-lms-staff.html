@@ -12,7 +12,9 @@
 <script type="module">
 import { createChecks } from './test-touch.js';
 import { createGame, RULES, TYPES } from '../games/lms/rules.js';
-import { CREW, READY, MISSIONS, TREES, TREE_IDS, POINTS, UNIQUE, UNIQ_AT, SEATS, SEAT_AT, WAIT, TREES_COST, SKILL_WAIT, DO_SKILL, freshOne, freshStaff, cleanStaff, cleanCrewAsk, crewLevel, boostOf, pointsOf, opens, boonsOf, factor, hasUnique, redoCost, goalNews, passStaff } from '../games/lms/staff.js';
+import { CREW, READY, MISSIONS, TREES, TREE_IDS, POINTS, UNIQUE, UNIQ_AT, SEATS, SEAT_AT, WAIT, TREES_COST, SKILL_WAIT, DO_SKILL, freshOne, freshStaff, cleanStaff, cleanCrewAsk, crewLevel, boostOf, pointsOf, opens, boonsOf, factor, hasUnique, redoCost, goalNews, passStaff, promotion, restOf } from '../games/lms/staff.js';
+import { rankOf, upOf } from '../games/lms/ranks.js';
+import { OWN, lastsFor } from '../games/lms/build.js';
 import { PLACES, PLACE_IDS, PIECES, GIVES, GROW, GEAR_NEED, GEAR_TOP, FIGHT_CAP, boonOf, sumBoons, pieceLevel } from '../games/lms/fittings.js';
 import { NEED, MAX_LEVEL } from '../games/lms/levels.js';
 import { carryOf, cleanCarry } from '../games/lms/travel.js';
@@ -24,7 +26,7 @@ const t = createChecks(document.getElementById('out')), { check, section } = t;
 const run = (g, s) => { for (let i = 0; i < s * 10; i++) g.step(0.1); };
 function world(level = 15, more = {}) {
   const g = createGame({ seed: 11, teamSize: 4, mode: 'chill', ...more }); g.pirateAt = 1e12; g.seat(0, 'Ann'); g.seat(1, 'Bob');
-  const p = g.P(0); p.xp = NEED[level]; for (const w of CREW) { p.staff.crew[w] ??= freshOne(); p.staff.crew[w].xp = NEED[level]; } Object.assign(p, { ore: 5000, ice: 5000, gas: 5000, energy: 900 });
+  const p = g.P(0); p.xp = NEED[level]; for (const w of CREW) { p.staff.crew[w] ??= freshOne(); p.staff.crew[w].xp = NEED[level]; } for (const k of ['ship', ...CREW]) p.staff.rank[k] = 3; Object.assign(p, { ore: 5000, ice: 5000, gas: 5000, energy: 900 });
   const station = { id: 70000, kind: 'station', team: p.team, owner: 0, x: p.x + 700, y: p.y, hp: 1000, built: true, since: 0 }; g.structs.push(station);
   return { g, p, st: p.staff, do: (m) => g.crew(0, m), station };
 }
@@ -68,7 +70,7 @@ try {
     check('a small one in an empty spot, anywhere', W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', null, null] }).ok); check('it begins tiny', factor(p, 'dmg', 'dart') === 1 + GROW[1][0] / 100, factor(p, 'dmg', 'dart')); check('…only for Darts', factor(p, 'dmg', 'lance') === 1);
     check('a wrong spot is refused', !W.do({ do: 'fit', place: 'dart', set: [null, 'dart-guns-1', null] }).ok);
     st.gear['dart-guns-1'] = GEAR_NEED[GEAR_TOP]; passStaff(st, 0); g: { W.g.staffXp(0, 1, { type: 'kill' }); } check('at level 10 it is grown', Math.abs(factor(p, 'dmg', 'dart') - 1 - GROW[1][1] / 100) < 1e-9, factor(p, 'dmg', 'dart'));
-    check('two points need Darts that are Proven', /Proven/.test(W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', 'dart-hull-2', null] }).why ?? '')); st.ships.dart = NEED[7];
+    check('two points need Darts that are Proven', /Proven/.test(W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', 'dart-hull-2', null] }).why ?? '')); st.rank.dart = 3;
     check('a strong one must be found first', /found/.test(W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', 'dart-hull-3', null] }).why ?? ''));
     check('found: there; found again: a level more', W.g.findPiece(0, 'dart-hull-3').ok && W.g.findPiece(0, 'dart-hull-3').again && pieceLevel(st.gear['dart-hull-3']) === 2); check('a small one is never "found"', !W.g.findPiece(0, 'dart-hull-1').ok);
     check('whole things grow in whole steps: +1, +2 at 5, +3 at 10', [1, 5, 10].map((l) => boonOf('bridge-command-3', GEAR_NEED[l])[0][1]).join() === '1,2,3');
@@ -113,6 +115,31 @@ try {
     check('three months to level 15: each level takes longer', NEED.length === MAX_LEVEL + 1 && NEED[15] === 135000 && NEED[3] <= 1500);
   }
 
+  section('ranks: a level, and then what they ask for');
+  {
+    const g = createGame({ seed: 3, teamSize: 4, mode: 'chill' }); g.pirateAt = 1e12; g.seat(0, 'Ann'); const p = g.P(0), st = p.staff, at = (key, lv) => { p.xp = Math.max(p.xp, NEED[lv]); if (st.crew[key]) st.crew[key].xp = NEED[lv]; if (key in st.ships) st.ships[key] = NEED[lv]; }, up = (key) => promotion(p, key);
+    check('each of the four steps asks for something, for the ship, ships and each of the crew', ['ship', 'dart', 'lance', 'ward', ...CREW].every((k) => [1, 2, 3, 4].every((r) => { const q = upOf({ rank: { [k]: r }, up: {} }, k, 15); return q.rank === r + 1 && q.n === 0 && q.of > 0 && q.text; }) && upOf({ rank: { [k]: 5 }, up: {} }, k, 15) === null));
+    g.staffDeed(0, 'builder', 3); check('before the level nothing counts', up('ship').n === 0 && !up('ship').open && rankOf(st, 'ship') === 1);
+    at('ship', 4); check('the level alone is no rank', up('ship').open && rankOf(st, 'ship') === 1); g.staffDeed(0, 'builder', 2); check('…it counts from now', up('ship').n === 2); g.staffDeed(0, 'builder', 1); check('…done: Proven, and it says so', rankOf(st, 'ship') === 2 && g.events.some((e) => e.type === 'promoted' && e.key === 'ship' && e.rank === 2)); check('your own command and logistics grow with it', g.bld.own(0).cmd === OWN.cmd + 1 && g.bld.own(0).log === OWN.log + 1);
+    at('warrior', 4); check('crew: a talk', g.crew(0, { do: 'talk', who: 'warrior' }).ok && rankOf(st, 'warrior') === 2 && !g.crew(0, { do: 'talk', who: 'warrior' }).ok);
+    at('warrior', 7); at('punk-man', 7); st.rank['punk-man'] = 2; g.staffDeed(0, 'hunter', 5); check('their own mission, while they serve', rankOf(st, 'warrior') === 3 && !up('punk-man').n); g.staffDeed(0, 'pirates', 25); check('…who does not serve gets nothing', rankOf(st, 'punk-man') === 2);
+    at('warrior', 10); for (let i = 0; i < 6 && rankOf(st, 'warrior') < 4; i++) g.staffOpen(0, 0); check('what they lost: found in six treasures at the latest', rankOf(st, 'warrior') === 4);
+    at('warrior', 13); g.staffBeast(0, ['lance'], false, false); check('a Warden for the last', rankOf(st, 'warrior') === 4); g.staffBeast(0, ['lance'], true, false); check('…as commander: Legend', rankOf(st, 'warrior') === 5 && up('warrior') === null);
+    at('dart', 4); for (let i = 0; i < 5; i++) g.staffWon(0, ['dart']); check('ships: five fights won', rankOf(st, 'dart') === 2); at('dart', 7); at('lance', 7); st.rank.lance = 2; let n = 0; while (rankOf(st, 'dart') < 3 && n < 20) { g.staffDeed(0, 'pirates', 1); n++; } check('…their plans on a pirate, in ten at the latest', n <= 10 && !up('lance').n, n);
+    at('dart', 10); g.staffBeast(0, ['dart', 'dart'], false, false); check('…a monster counts once, with however many of them', up('dart').n === 1);
+    const F = fightOf(); F.a.staff.ships.lance = NEED[4]; F.fb.ships = 2; run(F.g, 5); check('a real fight won counts', promotion(F.a, 'lance').n === 1, JSON.stringify(promotion(F.a, 'lance')));
+    const back = cleanStaff(JSON.parse(JSON.stringify(st))), same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort()); check('ranks and what is counted come along', same(back.rank, st.rank) && same(back.up, st.up), JSON.stringify([back.rank, back.up, st.rank, st.up])); check('…nonsense does not', JSON.stringify(cleanStaff({ rank: { dart: 9, ship: -1, doge: 3 }, up: { ward: 1e9 } }).rank) === '{}');
+    const D = world(); D.st.rank.ship = 4; const own = { id: 9, kind: 'drill', team: D.p.team, owner: 0, x: D.p.x + 300, y: D.p.y, hp: 50, built: true, since: 0 }; const was = lastsFor(own); D.g.structs.push(own); run(D.g, 0.2); check('Elite: your own structures last longer', lastsFor(own) > was * 1.3);
+    st.cmd = 'green-man'; st.crew['green-man'] = { ...freshOne(), xp: NEED[15], uniq: 1 }; p.xp = NEED[15]; g.staffXp(0, 1, {}); check('Elite: their skill rests a quarter less', restOf(p, 'straybeam') === SKILL_WAIT.straybeam && (st.rank['green-man'] = 4) && restOf(p, 'straybeam') === SKILL_WAIT.straybeam * 0.75);
+  }
+
+  section('the strongest gear is found');
+  {
+    const { g, p, st } = world(15, { galaxy: { gal, here: gal.homes[0] } }); g.staffBeast(0, ['dart'], true, false); check('a Warden always leaves a piece', Object.keys(st.found).length === 1 && g.events.some((e) => e.type === 'pieceFound')); g.staffOpen(0, 150); check('a legendary treasure too, another one', Object.keys(st.found).length === 2); for (let i = 0; i < 40; i++) g.staffOpen(0, 10); check('a common one never', Object.keys(st.found).length === 2);
+    for (let i = 0; i < 25; i++) g.staffOpen(0, 150); check('none twice before you have all 27', Object.keys(st.found).length === 27); g.staffOpen(0, 150); check('…then they grow', Object.values(st.gear).some((n) => pieceLevel(n) === 2)); check('each of them can be fitted now', Object.values(PIECES).filter((q) => q.cost === 3).every((q) => st.found[q.id]));
+    p.found.kraken = 1; const had = p.pts.coins; check('opening one in the game counts', g.spendTreasure(0, 'kraken', 10).ok && p.pts.coins === had + 10);
+  }
+
   section('the unique skills in a fight');
   {
     const F = fightOf({ a: 'duel' }), N = fightOf(); run(F.g, 6); run(N.g, 6); check('Duel: one against one you win sooner', F.fb.ships < N.fb.ships && F.fa.battle, `${F.fb.ships} ${N.fb.ships}`);
@@ -130,7 +157,7 @@ try {
     as('green-man', 1); check('Stray beam: one teleport a day for nothing', g.eco.tpCost(p, p.x + 3000, p.y) === 0); st.wait.skills.straybeam = 5; check('…the next one costs', g.eco.tpCost(p, p.x + 3000, p.y) > 0);
     as('polar-bear', 0); check('Third arm: two things without logistics', g.crew(0, { do: 'use', id: 'thirdarm' }).ok && st.arm === 2); check('…then four hours', st.wait.skills.thirdarm === 4 * 3600 && !g.crew(0, { do: 'use', id: 'thirdarm' }).ok);
     as('doge', 0); p.found.kraken = 1; p.treasures = 1; const was = p.pts.coins; const G = createGame({ seed: 5, teamSize: 4, mode: 'chill', galaxy: { gal, here: gal.homes[0] } }); G.seat(0, 'Ann', cleanCarry(JSON.parse(JSON.stringify(carryOf(p))))); G.spendTreasure(0, 'kraken', 100); check('To the Moon: more Dot Coins in a treasure', G.P(0).pts.coins === was + 125, G.P(0).pts.coins);
-    check('…and all of the crew came along to that system', JSON.stringify(G.P(0).staff) === JSON.stringify(cleanStaff(JSON.parse(JSON.stringify(st)))) && G.P(0).staff.arm === 2);
+    { const b = G.P(0).staff; check('…and all of the crew came along to that system', ['cmd', 'crew', 'seats', 'gear', 'arm'].every((k) => JSON.stringify(b[k]) === JSON.stringify(st[k])) && b.wait.skills.thirdarm === st.wait.skills.thirdarm && Object.keys(st.rank).every((k) => b.rank[k] === st.rank[k])); }
     as('mechanic', 0); const m = g.monsters[0]; m.alive = true; p.fleets[0].state = 'monster'; p.fleets[0].mon = m.id; p.hull = 100; run(g, 1); check('Big Torque: the mothership mends in a fight', p.hull > 100);
   }
 

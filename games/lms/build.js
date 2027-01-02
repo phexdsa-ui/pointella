@@ -29,8 +29,7 @@
 
 import { ECO } from './economy.js';
 import { isStarter, priceOf } from './repair.js';
-import { RANK_AT } from './ranks.js';
-import { levelAt } from './levels.js';
+import { rankOf } from './ranks.js';
 import { sin, cos } from './system.js';
 import { t as txt, lower } from '../../ui/text.js';
 
@@ -86,7 +85,7 @@ export const DECAY = Object.freeze({
   half: 0.5,            // under this share of its health it works at half speed
   take: 0.25,           // under this a teammate who repairs it takes it over (Phex: "25% is right")
 });
-const lasts = (s) => (STRUCT[s.kind]?.ruin || s.starter ? Infinity : ownKind(s.kind) ? DECAY.own[Math.min(3, s.lv ?? 1) - 1] : DECAY.team) * 86400;
+const lasts = (s) => (STRUCT[s.kind]?.ruin || s.starter ? Infinity : ownKind(s.kind) ? DECAY.own[Math.min(3, s.lv ?? 1) - 1] + (s.long ? 1 : 0) : DECAY.team) * 86400;
 export const decayOf = (s, sec) => (s.built && !(s.rep > 0) ? statOf(s.kind, s.lv ?? 1).hp * sec / lasts(s) : 0);
 export const lastsFor = (s) => (s.hp / statOf(s.kind, s.lv ?? 1).hp) * lasts(s);   // seconds until it is gone
 export const worn = (s) => { const k = s.hp / statOf(s.kind, s.lv ?? 1).hp; return !s.built || STRUCT[s.kind]?.ruin ? 'fine' : k < DECAY.take ? 'save' : k < DECAY.half ? 'half' : 'fine'; };
@@ -201,7 +200,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       };
     },
     own(pid) {
-      const p = g.P(pid), up = RANK_AT.filter((n) => levelAt(p.xp ?? 0) >= n).length - 1;
+      const p = g.P(pid), up = rankOf(p.staff, 'ship') - 1;
       return {
         cmd: OWN.cmd + up + g.more(p, 'cmd'), cmdUsed: g.structs.filter((s) => s.owner === pid && ownKind(s.kind) && !s.starter).length + (p.far ?? 0),
         log: OWN.log + up + g.more(p, 'log') + teamOf(p.team).filter((s) => s.kind === 'station' || s.kind === 'shipyard').length * OWN.hub,
@@ -411,6 +410,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       }
       // everything wears down (DECAY); at nothing it is gone
       for (const s of [...g.structs]) {
+        if (s.owner != null && ownKind(s.kind)) { const q = g.P(s.owner); if (q?.staff) s.long = rankOf(q.staff, 'ship') >= 4; }   // an Elite ship's own last a day longer
         s.hp -= decayOf(s, dt); if (s.hp > 0 || !s.built) continue;
         g.structs.splice(g.structs.indexOf(s), 1);
         for (const h of [...g.haulers]) if (h.to === s.id || h.from === s.id) g.haulers.splice(g.haulers.indexOf(h), 1);

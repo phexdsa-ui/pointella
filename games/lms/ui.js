@@ -54,7 +54,7 @@ import { createDepot } from './depot.js';
 import { createProfile } from './profile.js';
 import { createPointsView } from './points-view.js';
 import { levelAt, levelNews } from './levels.js';
-import { powerOf, COINS, addDeed, cleanPoints, cleanDeeds, cleanShow, passPoints } from './points.js';
+import { powerOf, COINS, cleanPoints, cleanDeeds, cleanShow, passPoints } from './points.js';
 import { createCrewView } from './crew-view.js';
 import { CAST } from './cast-dots.js';
 import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, outfitFor, owned, packCommander, portraitOf, saveCommander } from './commander.js';
@@ -673,7 +673,7 @@ function hallOpen(mine = null) {
       if (!preview && online()) return new Promise((done) => { analysed = done; conn?.treasure?.({ do: 'analyse', kind }); });   // online the server draws it (step 4b)
       return rollLoot(Math.random, kind); },
     onTake(kind, id) { if (!preview && online()) { conn?.treasure?.({ do: 'take' }); return; }   // the server spends it and sends the looks
-      if (!preview && g?.mode === 'chill') { const p = g.P(ME); if (p.found[kind] > 0) { p.found[kind]--; p.treasures = Math.max(0, p.treasures - 1); addDeed(p, 'finder', 1); p.pts.coins += COINS[lootOf(id).rarity]; } } takeLoot(looks, id); looksSaved(); hallView.setOwned?.(wingLooks(looks)); } };
+      if (!preview && g?.mode === 'chill') { const p = g.P(ME); if (p.found[kind] > 0) g.spendTreasure(ME, kind, COINS[lootOf(id).rarity]); } takeLoot(looks, id); looksSaved(); hallView.setOwned?.(wingLooks(looks)); } };
   // with a Wing: its tier and level; without (?hall): a preview of every tier with every trophy to try (choice)
   const builtNow = mine?.hall && net?.sys != null ? unpackRecipe(mine.hall) : hallKept();
   hallView.open(mine ? { built: builtNow, tier: Math.max(1, mine.tier || 1), level: mine.level, earned: mine.earned ?? [], ...analysing } : { built: hallKept(), tier: 4, preview: true, earned: ['banner', 'banner', 'wreck', 'wreck', 'shard', 'vault'], ...analysing });

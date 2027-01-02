@@ -284,7 +284,7 @@ export function createGame(opts = {}) {
   g.capOf = (type) => RULES.cap * g.size[type];
   g.worth = (f) => f.ships / g.size[f.type];
   let nextId = 1;
-  const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); if (chill) { for (const [pid, n] of xpOf(e)) gain(pid, n, e); for (const [pid, id, n] of deedsOf(e)) { const p = g.players[pid]; if (p && !p.away && !p.merc) addDeed(p, id, n); } } };
+  const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); if (chill) { for (const [pid, n] of xpOf(e)) gain(pid, n, e); for (const [pid, id, n] of deedsOf(e)) { const p = g.players[pid]; if (p && !p.away && !p.merc) { addDeed(p, id, n); g.staffDeed?.(pid, id, n); } } } };
   // your ship's level (levels.js): points for what you do in Chill, kept with your seat
   function gain(pid, n, e) {
     const p = g.players[pid]; if (!p || p.away || p.merc || !(n > 0)) return;
@@ -571,7 +571,7 @@ export function createGame(opts = {}) {
   // the server, when a person found a system for their team (not a phone's command): points for their level
   g.earn = (pid, what) => {
     if (!chill || !P(pid) || what !== 'found') return no('?');
-    gain(pid, XP.found); addDeed(P(pid), 'pathfinder', 1); return yes({});
+    gain(pid, XP.found); addDeed(P(pid), 'pathfinder', 1); g.staffDeed?.(pid, 'pathfinder', 1); return yes({});
   };
   g.unseat = (pid) => {
     const p = P(pid);
@@ -1294,6 +1294,7 @@ export function createGame(opts = {}) {
   }
 
   function endBattle(b, teams) {
+    if (teams.size === 1) for (const p of g.players) if (p.staff && teams.has(p.team)) { const won = p.fleets.filter((f) => f.battle === b.id && f.ships > 0).map((f) => f.type); if (won.length) g.staffWon?.(p.id, won); }
     g.battles = g.battles.filter((x) => x !== b);
     for (const f of g.fleets) {
       if (f.beaten === b.id) f.beaten = null;
@@ -1481,6 +1482,7 @@ export function createGame(opts = {}) {
           for (const id of who) { const q = P(id), n = spend(q, 'diamond') ? 2 : 1; q.treasures += n; q.found[m.kind] = (q.found[m.kind] ?? 0) + n; }
           if (m.warden) g.wardenWins.push({ T: g.T, teams: [...new Set(who.map((id) => P(id).team))].sort() });
           ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y, ...(m.warden && { warden: true }) });
+          for (const id of who) g.staffBeast?.(id, units.filter((u) => u.owner === id).map((u) => u.type), !!m.warden, who.some((q) => q !== id && P(q).team === P(id).team));
         } else {
           p.points += M.pts;
           ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: M.pts, x: m.x, y: m.y });

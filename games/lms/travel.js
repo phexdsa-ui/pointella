@@ -89,7 +89,7 @@ export function installJump(g, gal, here, explore = false) {
     const lane = jumpCost(gal, here, to, explore), cost = lane === null ? null : p.fix === STEP.jump ? 0 : Math.round(lane * factor(p, 'jump'));   // the first jump costs nothing (repair.js)
     if (cost === null) return { ok: false, why: to === here ? txt('you are there') : txt('no lane from here to there') };
     if ((p.energy ?? 0) < cost) return { ok: false, why: txt('the jump needs {cost} energy (you have {energy})', { cost, energy: Math.floor(p.energy ?? 0) }) };
-    p.energy -= cost; g.fix?.jumps(p); addDeed(p, 'traveller', 1);
+    p.energy -= cost; g.fix?.jumps(p); addDeed(p, 'traveller', 1); g.staffDeed?.(p.id, 'traveller', 1);
     const carry = carryOf(p, g.T, g);
     g.unseat(pid);
     g.events.push({ T: g.T, type: 'jump', pid, team: p.team, to, x: p.x, y: p.y });
@@ -103,7 +103,7 @@ export function installJump(g, gal, here, explore = false) {
     if (!p || p.away || !(p.found?.[kind] > 0)) return { ok: false, why: txt('No such treasure') };
     p.found[kind]--; p.treasures = Math.max(0, (p.treasures ?? 0) - 1);
     addDeed(p, 'finder', 1); if (p.pts && coins > 0) p.pts.coins += Math.floor(coins * (hasUnique(p, 'moon') ? DO_SKILL.moon : 1));   // not by g.grant: that is a command of its own, and would count twice online
-    return { ok: true };
+    g.staffDeed?.(pid, 'finder', 1); g.staffOpen?.(pid, coins); return { ok: true };
   };
   // the Wing bank (docs/lms/wings.md step 3b): ore out of your own bank into your Wing's, which pays for the hall;
   // the server checks you are in a Wing before it plays the command, and puts the ore in the Wing bank after
