@@ -6,6 +6,7 @@ five chapters. Once a day Future, your ship's AI, says which of them wants to ta
 | | |
 | --- | --- |
 | The stories | `src/story/crew-stories.js`: by teller, chapters with a title and their lines |
+| Who they are | `src/story/crew-cores.js`: by teller, who, values, what they bring about, what they never do |
 | Future's words | `src/story/future-calls.js`: by teller, a line for each chapter and two for one who has been waiting |
 | The rules, for the server and the phone | `games/lms/tales.js` |
 | The card and the Crew page | `games/lms/crew-view.js` |
@@ -73,6 +74,9 @@ themselves and everything told in them are choices, for Phex to confirm. What ti
 All nine are seen at once on the Crew page when it stands upright; while one tells, the others make room. On a low, wide screen the list rolls.
 
 ## A new teller or chapter
+
+Written in the Character designer's [Story](../designer.md#the-story), saved, then `node tools/story-put.mjs <file>`: it does steps 1 and 5 and the
+words and moods of 2 and 4, and names what is left. A new teller also changes the "nine tell, five chapters" in `tests/test-lms-crew.html`. By hand:
 
 1. An entry in `src/story/crew-stories.js`. The chapters' order must not change once players have heard them: only their number is kept.
 2. A mood for each line in `src/chars/voices/moods.js`, then `node src/chars/voices/render.mjs --only <who>` ([voices.md](../voices.md)).

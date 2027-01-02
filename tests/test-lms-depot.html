@@ -72,7 +72,8 @@ try {
   check('offline there is no hall to go to: no key', !$('.dp-go'));
   await tap(tab('junk')); await wait(100); check('the junk, with how many', ids() === 'duck,flamingo' && /×3/.test($('.dp-it[data-id="duck"]').textContent) && !/×/.test($('.dp-it[data-id="flamingo"]').textContent));
   await tap($('.dp-it[data-id="flamingo"]')); { const cv = $('.dp-side canvas'); check('its picture is drawn large', cv.width > 100 && cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data.some((v) => v > 200)); }
-  check('no key: nobody buys it yet', !$('.dp-go') && /Worth nothing/.test(side()));
+  check('its key: Ivan sells it', /Ivan/.test($('.dp-go').textContent) && /Worth nothing/.test(side()));
+  check('your Dot Coins stand at the top of every tab', shown($('.dp-coins')) && $('.dp-coins b').textContent === String(me.pts.coins));
   await tap(tab('looks')); check('looks with the dust first', ids().split(',').sort().join() === 'crown-rose,dust,halo-gold,heart-eye' && P.picked === 'dust');
   await tap($('.dp-it[data-id="halo-gold"]')); check('what it is for, how rare, and that you wear it', /legend/.test(side()) && /You wear it/.test(side()) && /mothership/.test(side()), side());
   await tap($('.dp-go')); check('its key: the Hangar, the Depot shut', L.hangarView.isOpen && !P.isOpen); L.hangarView.close();

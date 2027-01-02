@@ -16,7 +16,7 @@ import { t as txt } from '../../ui/text.js';
 export const KINDS = Object.freeze(['coins', 'mp', 'ep', 'tp']);
 export const BACK = Object.freeze({ start: 24, full: 48, every: 3600 });
 const TIMED = Object.freeze(['mp', 'ep']), MAX = 1e9;
-export const COINS = Object.freeze({ common: 10, rare: 25, epic: 60, legend: 150, junk: 0 });   // for opening a treasure (choice). Junk: Ivan will pay for it one day
+export const COINS = Object.freeze({ common: 10, rare: 25, epic: 60, legend: 150, junk: 0 });   // for opening a treasure (choice). Junk: Ivan sells it (docs/lms/market.md)
 
 export const freshPoints = () => ({ coins: 0, mp: BACK.start, ep: BACK.start, tp: 0, mpIn: BACK.every, epIn: BACK.every });
 export function passPoints(q, s, mpK = 1, epK = 1) {   // mpK, epK: how much faster they come back (gear)

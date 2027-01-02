@@ -20,7 +20,7 @@ The battle simulator has its own module (`android/sim`) and was an app before.
 | App | Release, file | Downloaded once |
 | --- | --- | --- |
 | Ship Designer | `ship-designer`, `pointella-ship-designer.apk` | the parts' texture, 2 MB; a rival ship (about 6 MB) when you fight it |
-| Character Designer | `character-designer`, `pointella-character-designer.apk` | the gear and moves, 9 MB; a character (about 6 MB) when you open it |
+| Character Designer | `character-designer`, `pointella-character-designer.apk` | the gear and moves, 9 MB, the voices of the stories; a character (about 6 MB) when you open it |
 | Galaxy Designer | `galaxy-designer`, `pointella-galaxy-designer.apk` | nothing. The System designer is in it too: the key Inside opens it |
 | System Designer | `system-designer`, `pointella-system-designer.apk` | nothing |
 | Interior Designer | `interior-designer`, `pointella-interior-designer.apk` | the crew, 13 MB |
