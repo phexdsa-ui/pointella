@@ -30,7 +30,10 @@ async function js(p, code) {
   } finally { ws.close(); }
 }
 const homeOf = async () => (await pages()).find((p) => p.url.includes('/games/ipad.html'));
-const gameOf = async () => (await pages()).find((p) => p.url.startsWith('https://') && !p.url.includes('/games/ipad.html'));
+// a game's own page, by its pack's address (PackActivity.host): the page of one that was left can stay in Android's list for a while
+const gameOf = async (key) => { const id = key.split('/')[0], host = `${id === 'lms' ? '' : `${id}.`}appassets.androidplatform.net`; return (await pages()).find((p) => p.url.startsWith(`https://${host}/`) && !p.url.includes('/games/ipad.html')); };
+// whose screen it is right now
+const front = () => adb('shell', 'dumpsys', 'activity', 'activities').match(/ResumedActivity[:=].*?([\w.]+\/[\w.]+)/)?.[1].split('.').pop() ?? '';
 const home = async (code) => js(await homeOf(), code);
 const text = (id) => home(`document.getElementById('${id}').textContent`);
 const begin = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/com.phex.dotface.HomeActivity`);
@@ -52,17 +55,17 @@ for (const key of KEYS) {
     const got = await home(`!document.getElementById('gone').hidden`); check(`${key}: downloaded, signature and files right`, got, await text('said')); if (!got) continue;
   }
   await tap('#main');
-  const game = await until(gameOf, 30); check(`${key}: opens`, game); if (!game) continue;
-  const runs = await until(async () => js(await gameOf(), 'window.__started === true'), 120); check(`${key}: its page runs`, runs, game.url); await wait(6000); shot(name);
-  adb('shell', 'input', 'keyevent', '4'); let gone = await until(async () => !await gameOf(), 6);
-  for (let n = 0; !gone && n < 3; n++) { adb('shell', 'input', 'keyevent', '4'); gone = await until(async () => !await gameOf(), 6); } // a page may use Back for itself first
-  check(`${key}: Back leads to the start screen`, gone && await until(() => home('!document.hidden'), 10));
+  const game = await until(() => front() === 'PackActivity' && gameOf(key), 30); check(`${key}: opens`, game); if (!game) continue;
+  const runs = await until(async () => js(await gameOf(key), 'window.__started === true'), 120); check(`${key}: its page runs`, runs, game.url); await wait(6000); shot(name);
+  let backs = 0; do { adb('shell', 'input', 'keyevent', '4'); backs++; } while (!await until(() => front() !== 'PackActivity', 5) && backs < 3); // a page may use Back for itself first
+  check(`${key}: Back leads to the start screen (pressed ${backs}x)`, await until(() => front() === 'HomeActivity', 5) && await until(() => home('!document.hidden'), 10), front());
+  if (front() !== 'HomeActivity') begin(); await wait(1500);
 }
 // without internet, from cold
 adb('shell', 'svc', 'wifi', 'disable'); adb('shell', 'svc', 'data', 'disable'); adb('shell', 'am', 'force-stop', APP); await wait(2000); begin();
 check('without internet: the start screen runs', await until(() => home('window.__started === true'), 60));
 const here = KEYS.find((k) => k.startsWith('dice')) ?? KEYS[0];
-if (await pick(here)) { await tap('#main'); check(`without internet: ${here} plays`, await until(async () => js(await gameOf(), 'window.__started === true'), 90)); await wait(3000); shot('offline'); }
+if (await pick(here)) { await tap('#main'); check(`without internet: ${here} plays`, await until(async () => front() === 'PackActivity' && js(await gameOf(here), 'window.__started === true'), 90)); await wait(3000); shot('offline'); }
 adb('shell', 'svc', 'wifi', 'enable'); adb('shell', 'svc', 'data', 'enable');
 writeFileSync(join(out, 'log.txt'), adb('logcat', '-d', '-t', '4000'));
 const crash = adb('logcat', '-d', '-b', 'crash'); check('nothing crashed', !crash.includes(APP), crash.slice(0, 1500));

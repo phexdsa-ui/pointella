@@ -269,3 +269,12 @@ jobs:
         with:
           name: launcher-phone
           path: launcher-phone
+      # Beside the branch's preview too, where they can be looked at without signing in.
+      - name: The pictures to the preview
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f launcher-phone/start.png ] || exit 0
+          TAG="preview-$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-')"
+          tar cf launcher-phone.tar launcher-phone; gh release upload "$TAG" launcher-phone.tar --clobber -R "$GITHUB_REPOSITORY"
