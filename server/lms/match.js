@@ -57,6 +57,7 @@ import { warOf } from '../../games/lms/fights.js';
 import { shutWhy } from '../../games/lms/walls.js';
 import { createMeet } from '../../games/race/meet.js';
 import { createCourse } from '../../games/race/course.js';
+import { createArena } from '../../games/brawl/net.js';
 import { FAIRS } from '../../games/lms/fairs.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 import { createSignIn } from './google.js';
@@ -332,6 +333,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   // the race of the Racing fair (games/race/meet.js, docs/lms/fairs.md): one for everybody, beside the galaxy's rules
   const meet = gx ? createMeet({ course: createCourse(), now, kept: disk ? Object.fromEntries(disk.all('race')).best ?? null : null, keep: (x) => disk?.put('race', 'best', x) }) : null;
   const raceFair = FAIRS.findIndex((f) => f.id === 'racing');
+  // Brawl for two at the Arena (games/brawl/net.js, docs/brawl.md "Online"), beside the galaxy's rules too
+  const arena = gx ? createArena({ now, kept: disk ? Object.fromEntries(disk.all('arena')).week ?? null : null, keep: (x) => disk?.put('arena', 'week', x) }) : null;
+  const arenaFair = FAIRS.findIndex((f) => f.id === 'arena');
   // signing in with Google (google.js, docs/lms/google.md); google: { client, verify }, null: switched off
   const signs = people && google ? createSignIn({ people, now, ...google, tell: (token, m) => socks.get(token)?.(m) }) : null;
   // friends and the blacklist (social.js, docs/lms/friends.md); what every match needs to know of a person
@@ -568,7 +572,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   return {
     get matches() { return matches; },
     get galaxy() { return gx; },
-    get meet() { return meet; },
+    get meet() { return meet; }, get arena() { return arena; },
     get reports() { return reports; },
     // GET /reports?code=...: the testers' reports, newest first; null: wrong code
     reportsFor: (code) => (testerCode && code === testerCode ? [...reports].reverse() : null),
@@ -580,7 +584,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       saveIn -= dt; if (saveIn <= 0) { saveIn = SAVE_S; if (systems().length) save(); }
       takeOver(dt);
       for (const m of matches) m.step(dt);
-      meet?.step();
+      meet?.step(); arena?.step();
       copyIn -= dt;
       if (seal && copyIn <= 0) { copyIn = COPY_S; for (const m of matches) if (!m.g.over && m.people()) m.send(copyText(m), COPY_PHONES); sendGalaxy(false); }
       for (const m of matches) if (m.sys !== null && !m.done) { openings(m); wars(m); }
@@ -599,6 +603,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       matches = [];
     },
     connect(send) {
+      let brawling = false;   // this phone listens to the Arena
       let racing = null;   // what the race sends to this phone
       let watching = null;   // the 🏗 page's Watch: the match this phone looks into
       let token = null, match = null, asker = null, galWant = false, galNext = null, budget = MAX_CMDS, at = performance.now(), reported = -Infinity;
@@ -732,6 +737,19 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           else if (m.do === 'join') {
             if (gx.gal.systems[match.sys].fair !== raceFair) { say({ t: 'no', name: 'race', why: 'The race starts at the Racing fair' }); return; }
             meet.join(token, { name: match.g.P(match.seats.get(token)?.pid)?.name, fleet: m.fleet, colour: m.colour });
+          }
+        },
+        // Brawl for two: look (who waits, who fights), seek an opponent, leave, ready (loaded), in: a gesture, watch a fight
+        arena(m) {
+          if (!arena || match.sys === null) return;
+          if (m.do === 'in') arena.input(token, m.m);
+          else if (m.do === 'look') { brawling = true; arena.look(token, (x) => say({ t: 'arena', m: x })); }
+          else if (m.do === 'unlook') { brawling = false; arena.unlook(token); }
+          else if (m.do === 'leave') arena.leave(token);
+          else if (m.do === 'ready') arena.ready(token);
+          else if (m.do === 'seek' || m.do === 'watch') {
+            if (gx.gal.systems[match.sys].fair !== arenaFair) { say({ t: 'no', name: 'arena', why: 'The fights are at the Arena' }); return; }
+            if (m.do === 'watch') arena.watch(token, m.id); else arena.seek(token, { name: match.g.P(match.seats.get(token)?.pid)?.name, who: m.who, wear: m.wear });
           }
         },
         say(m) {
@@ -917,7 +935,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           watching?.unwatch(send); watching = null; match?.leave(was);
           if (id) { mail.erase(id); social.erase(id); events.erase(id); for (const t of groups.erase(id)) tellGroups(t); }
           const told = gx?.erase(was) ?? [];
-          people.erase(was); meet?.erase(was); for (const x of [homers, socks, wingSaid, analysing, testers, ends]) x.delete(was);
+          people.erase(was); meet?.erase(was); arena?.erase(was); for (const x of [homers, socks, wingSaid, analysing, testers, ends]) x.delete(was);
           for (const x of matches) x.gone(was);
           for (const t of told) tellWing(t);
           save(); say({ t: 'erased' }); end(); waiting.delete(send);
@@ -938,7 +956,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (socks.get(was) !== say) socks.get(was)?.({ t: 'moved' });
         ends.get(was)?.();   // whoever still plays with the old key
         for (const x of matches) x.rekey(was, to);
-        gx?.rekey(was, to); people.rekey(was, to); meet?.rekey(was, to);
+        gx?.rekey(was, to); people.rekey(was, to); meet?.rekey(was, to); arena?.rekey(was, to);
         for (const x of [homers, socks, wingSaid, analysing]) x.delete(was);
         save();
       }
@@ -1012,7 +1030,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const can = match ? inside : outside;
           if (Object.hasOwn(can, m.t)) can[m.t](m);
         },
-        close() { if (racing && socks.get(token) === say) { meet.unlook(token); meet.leave(token); } if (ends.get(token) === end) ends.delete(token); if (homers.get(token) === sendHome) homers.delete(token); if (socks.get(token) === say) socks.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
+        close() { if (brawling && socks.get(token) === say) arena.unlook(token); if (racing && socks.get(token) === say) { meet.unlook(token); meet.leave(token); } if (ends.get(token) === end) ends.delete(token); if (homers.get(token) === sendHome) homers.delete(token); if (socks.get(token) === say) socks.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
       };
     },
   };

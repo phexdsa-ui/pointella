@@ -41,7 +41,7 @@ export function createRaceHost({ net, gal, g, mapOpen = () => false, ferryTo = (
       const meet = win.row('game'), when = big(), who = small(); meet.dataset.game = 'meet'; meet.append(win.icon('race'), two(when, who), win.key('play', txt('Fly in the next race'), () => host.play(false), 'main fr-play'));
       const see = win.row('game see'), now = small(); see.dataset.game = 'see'; see.append(win.icon('watch'), two(big(txt('Watch')), now), ...[1, 2, 3].map((i) => { const b = win.wordKey('system', FAIRS[K].places[i].name, txt('Watch at {name}', { name: FAIRS[K].places[i].name }), () => ferryTo(gal().fairs[K][i]), 'fr-see'); b.dataset.at = String(i); b.style.setProperty('--ring', `var(--${ICONS[i - 1]})`); return b; }));
       const own = win.row('game'); own.dataset.game = 'race'; own.append(win.icon('die'), win.text('nm', txt('Practise alone')), win.key('play', txt('Practise alone'), () => host.play(true), 'fr-play'));
-      const best = win.row('game best'), list = small(); best.append(win.icon('trophy'), two(big(txt('Best times this week')), list));
+      const best = win.row('game best'), list = small(); best.append(win.icon('crown'), two(big(txt('Best times this week')), list));
       board = { when, who, now, best, list }; fill(); return [meet, see, own, best];
     },
     shut() { board = null; },

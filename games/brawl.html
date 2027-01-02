@@ -16,7 +16,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 [hidden] { display: none !important; }
 #top { position: fixed; z-index: 2; top: 0; left: 0; right: 0; padding: max(8px, var(--in-t)) max(12px, var(--in-r)) 0 max(12px, var(--in-l)); display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; pointer-events: none; }
 .man { display: flex; flex-direction: column; gap: 6px; color: rgb(var(--side)); min-width: 0; }
-.man b { font: 400 clamp(15px, 4.4vmin, 22px)/1 var(--font-display); }
+.man b { font: 400 clamp(15px, 4.4vmin, 22px)/1.15 var(--font-display); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .man p { margin: 0; display: flex; gap: clamp(2px, .7vmin, 5px); }
 .man i { width: clamp(6px, 1.7vmin, 11px); height: clamp(6px, 1.7vmin, 11px); border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
 .man i.on { background: rgb(var(--side)); box-shadow: 0 0 8px rgb(var(--side) / .8); }
@@ -87,6 +87,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #keys .pt-key { width: 42px; height: 42px; padding: 0 0 2px; pointer-events: auto; }
 #keys .pt-key span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #meter { grid-area: 3 / 1 / 4 / 4; justify-self: start; }
+#wait { grid-area: 3 / 1 / 4 / 4; justify-self: center; margin: 0; padding: 6px 14px; border-radius: 99px; background: rgba(5, 7, 15, .7); color: var(--mood-amber); font-weight: 600; font-size: 14px; }
+body.net #top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } body.net :is(#levels, #again, #meter), body.live #ships { display: none; } body.net #ring #roster { border-radius: 16px 4px 16px 4px; }
 @media (min-aspect-ratio: 5/4) { #top { grid-template-columns: 1fr auto 1fr; } #keys { grid-area: 1 / 2; } #clock { grid-area: 2 / 2; } #meter { grid-area: 2 / 1; } }
 #combo { position: fixed; z-index: 1; left: max(16px, var(--in-l)); top: 34%; margin: 0; font: 400 clamp(30px, 10vmin, 60px)/1 var(--font-display); color: var(--mood-amber); text-shadow: 0 0 24px rgba(255, 209, 102, .6); pointer-events: none; }
 #combo small { display: block; font-size: .36em; margin-top: 6px; }
@@ -153,6 +155,7 @@ body.dress :is(#menu, #top, #name, #call, #combo, #how, #coach, #moves) { visibi
   </div>
   <div class="man right"><b></b><p></p><div id="charge2" class="charge" role="img"></div><div class="won"></div></div>
   <div id="meter"></div>
+  <p id="wait" hidden></p>
 </div>
 <div id="room" hidden><p id="who" aria-live="polite"></p></div>
 <div id="fleets" class="pt-panel" role="dialog" aria-label="Looks" hidden>
@@ -205,6 +208,7 @@ body.dress :is(#menu, #top, #name, #call, #combo, #how, #coach, #moves) { visibi
 <script type="module">
 // The fighting game (docs/brawl.md): the menu, then a fight of up to three rounds against the computer, or practice.
 // ?a=<id>&b=<id> who, ?rival=train|easy|normal|hard: any of these starts at once, without the menu; ?rival=train&learn[=<lesson>] training: its list, or that move; ?voice=0 no sound; ?slow=1; ?glow=0 without the highlight dots; ?px=1 pixels a dot of the screen (at most 2)
+// ?in=lms&net=fight | watch: the Arena online (docs/brawl.md, "Online"): against people over the game's own line (games/lms/arena-host.js), or looking on
 // tests read window.__brawl (bout, bodies, gestures, seen: the last gestures, loading, error, frames, ms, cam, wide, hold: the clock stands, run(s): so much further)
 import * as THREE from 'three';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
@@ -225,6 +229,7 @@ import { FLEET_IDS, DEFAULT_FLEET, FLEET_ICONS, COLOURS, fleetName, lightOf } fr
 import { createBody } from './brawl/body.js';
 import { createFoe, LEVELS } from './brawl/foe.js';
 import { createMatch } from './brawl/match.js';
+import { createFollower } from './brawl/net.js';
 import { createCoach, LESSONS, GROUPS, lessonOf, lengthOf, fingerAt } from './brawl/coach.js';
 import { createEnding, poseOf, WINS, SHOTS, openHand } from './brawl/ending.js';
 import { rosterPlaces } from './brawl/roster.js';
@@ -242,6 +247,8 @@ const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id]
 const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', dash: 'Dash back', roll: 'Roll', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick', hyper: 'Hyper', ultra: 'Ultra hyper' };
 const IN = q.get('in') === 'lms', LAST = 'brawl.fight', was = (() => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } })(), or = (list, ...o) => o.find((x) => list.includes(x)), RIVALS = ['train', ...Object.keys(LEVELS)];
 const S = window.__brawl = { ids: [or(IDS, q.get('a'), IN && q.get('me'), was.a, 'punk-man'), or(IDS, q.get('b'), was.b, 'polar-bear')], level: or(RIVALS, q.get('rival'), was.level, 'normal'), match: null, foe: null, menu: false, bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
+const NET = IN && ['fight', 'watch'].includes(q.get('net')) ? q.get('net') : null, toGame = (m) => parent.postMessage(m, location.origin);
+S.net = NET ? createFollower({ send: (m) => toGame({ brawl: 'in', m }) }) : null; S.live = false; S.wears = null; S.yaw0 = 0; if (NET) S.level = 'normal'; // live: the fight on the screen is the one online; wears: what the two in it wear; yaw0: where the camera begins
 if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
 
 // the view, the frames, fewer pixels on a slow phone, the picture back after the phone took its memory: src/engine/stage.js
@@ -256,10 +263,10 @@ const step = createLoader({ dots: $('dots'), msg: $('msg') });
 let queue = Promise.resolve();
 const bodyOf = (i, say) => (queue = queue.catch(() => {}).then(() => build(i, say))); // one after the other, whoever asks
 async function build(i, say) {
-  const id = S.ids[i], had = S.bodies[i]?.id === id ? S.bodies[i] : null; if (had && !changed(i)) return; if (S.bodies[i] && !had) { toss(S.bodies[i]); S.bodies[i] = null; } // the same one in another look stays until that is here
-  const look = lookFor(id), size = SIZES[id] ?? 1; await loadMore(); const c = await buildTextured(scene, id, { jaw: true, step: say, look });
+  const id = S.ids[i], had = S.bodies[i]?.id === id ? S.bodies[i] : null; if (had && !changed(i)) { if (S.wears) await had.c.outfit?.set(outfitOf(id, i)).catch((e) => { S.noGear = e.message; }); return; } if (S.bodies[i] && !had) { toss(S.bodies[i]); S.bodies[i] = null; } // the same one in another look stays until that is here
+  const look = lookFor(id, i), size = SIZES[id] ?? 1; await loadMore(); const c = await buildTextured(scene, id, { jaw: true, step: say, look });
   c.look = look; c.worn?.fight(size);
-  c.place = new THREE.Group(); c.place.visible = !!had?.c.place.visible; scene.add(c.place); c.outfit = look ? null : createOutfit(c, id, { root: c.place, ground: 0 }); await c.outfit?.set(outfitOf(id)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
+  c.place = new THREE.Group(); c.place.visible = !!had?.c.place.visible; scene.add(c.place); c.outfit = look ? null : createOutfit(c, id, { root: c.place, ground: 0 }); await c.outfit?.set(outfitOf(id, i)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
   c.actor = createActor(c); let g = c.mesh; while (g.parent !== scene) g = g.parent; c.place.add(g);
   c.talker = createTalker({ seed: i + 1 }); c.highlights.visible = S.glow; c.pain = 0;
   S.bodies[i] = Object.assign(createBody(c, { size }), { id }); if (had) toss(had);
@@ -268,7 +275,7 @@ async function build(i, say) {
 async function load() {
   S.loading = true; $('load').hidden = false; await loadMore();
   for (const i of [0, 1]) await bodyOf(i, (at, text) => step((i + at) / 3, text));
-  [...document.querySelectorAll('.man')].forEach((m, i) => { m.querySelector('b').textContent = RIGGED[S.ids[i]].title; m.querySelector('p').replaceChildren(...Array.from({ length: 12 }, () => document.createElement('i'))); });
+  [...document.querySelectorAll('.man')].forEach((m, i) => { m.querySelector('b').textContent = nameOf(i); m.querySelector('p').replaceChildren(...Array.from({ length: 12 }, () => document.createElement('i'))); });
   S.wide = S.bodies.map((B) => { B.place(); const f = B.front('Spine02', 99, 0), at = B.spot('Spine02'); return Math.max(0, Math.min(0.9, Math.hypot(f[0] - at[0], f[2] - at[2]) - 1)); });
   for (const id of ['charge', 'charge2']) $(id).replaceChildren(...Array.from({ length: CHARGE.full }, () => { const s = document.createElement('span'); s.append(...Array.from({ length: 6 }, () => document.createElement('i'))); return s; }));
   tabs(); scale(); again(); paint(); for (const i of [0, 1]) photo(i); if (S.menu) menuLit();
@@ -287,14 +294,15 @@ function again() {
 }
 function setUp(charge = null) { // a round
   S.bout = createBout({ wide: S.wide[1], mine: S.wide[0], fight: S.level !== 'train' }); if (charge) S.bout.who.forEach((f, i) => { f.charge = charge[i]; });
-  S.foe = S.level === 'train' ? null : createFoe(S.level, { seed: +(q.get('seed') || 0) || (Math.random() * 1e9) | 0 }); rested = null; S.bodies.forEach((b) => { b.reset(); b.c.place.visible = true; }); arena.reset(); hyper.reset(); gearFx.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; bars(); }
+  S.foe = S.level === 'train' ? null : createFoe(S.level, { seed: +(q.get('seed') || 0) || (Math.random() * 1e9) | 0 }); rested = null; S.bodies.forEach((b) => { b.reset(); b.c.place.visible = true; b.c.highlights.visible = S.glow; }); arena.reset(); hyper.reset(); gearFx.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; bars(); }
 
 // ---- fingers ----
-const right = () => [Math.cos(eye?.[4] ?? 0), -Math.sin(eye?.[4] ?? 0)]; // the screen's right, in the world
+const yawNow = () => eye?.[4] ?? S.yaw0, right = () => [Math.cos(yawNow()), -Math.sin(yawNow())]; // the screen's right, in the world
 const facing = () => { const b = S.bout, r = right(); return b ? Math.sign((b.rival.x - b.me.x) * r[0] + (b.rival.z - b.me.z) * r[1]) || 1 : 1; };
 const emit = (e) => {
   if (!S.bout) return;
-  if (e.type === 'side') { const a = S.bout.to() + Math.PI / 2, y = eye?.[4] ?? 0; e.view = Math.sign(-Math.sin(a) * Math.sin(y) - Math.cos(a) * Math.cos(y)) || 1; }
+  if (e.type === 'side') { const a = S.bout.to() + Math.PI / 2, y = yawNow(); e.view = Math.sign(-Math.sin(a) * Math.sin(y) - Math.cos(a) * Math.cos(y)) || 1; }
+  if (S.live) { if (NET === 'watch' || (e.type !== 'stick' && S.match.phase !== 'fight')) return; S.net.put(e); S.seen.push(e); if (S.seen.length > 60) S.seen.shift(); if (e.type !== 'stick') lastGesture = e; return; }
   if (e.type === 'stick') rested = e; if (S.match && S.match.phase !== 'fight') return; // before "Fight" and after the end
   S.bout.input(e); S.seen.push(e); if (S.seen.length > 60) S.seen.shift(); if (/tap|swipe|turn|side/.test(e.type)) lastGesture = e; S.coach.stuck(e);
 };
@@ -377,17 +385,18 @@ $('free').onclick = () => { S.coach.stop(); train(false); setUp(); words(); };
 // ---- the picture ----
 const HURT = { jawOpen: 0.5, eyeClose: 0.9, browFurrow: 0.9, upperLipRaise: 0.7, mouthWide: 0.5, smile: -0.5, lipPress: 0 };
 const shot = () => S.bout.who.map((f) => ({ x: f.x, y: f.y, z: f.z, face: f.face }));
+const NONE = { x: 0, y: 0, z: 0, face: 0 };
 function advance(dt) { // so many seconds of the fight
-  const M = S.match; if (M && !S.waits) { const w = M.step(dt, S.bout.over); if (w === 'fight' && rested) S.bout.input(rested); if (w === 'next') setUp(S.bout.who.map((f) => f.charge)); if (w === 'done') ending(); }
+  const M = S.match, N = S.live ? S.net : null; if (N) online(N, dt); else if (M && !S.waits) { const w = M.step(dt, S.bout.over); if (w === 'fight' && rested) S.bout.input(rested); if (w === 'next') setUp(S.bout.who.map((f) => f.charge)); if (w === 'done') ending(); }
   if (S.end) ended(S.end.step(dt));
   if (S.coach.lesson && !M) { dt *= S.coach.speed; coachStep(dt); }
   const b = S.bout; if (b.over && b.over.at < 34) dt *= 0.4; // the last blow in slow motion
-  clock += dt; over += dt * TPS; prev ??= shot();
-  while (over >= 1) { over--; if (M?.phase === 'intro') continue; prev = shot(); if (M?.phase === 'fight') S.foe.think(b, 1); for (const e of b.tick()) happen(e); }
+  clock += dt; if (N) { over = N.duel.part(N.frac); prev = N.before; } else { over += dt * TPS; prev ??= shot(); }
+  while (!N && over >= 1) { over--; if (M?.phase === 'intro') continue; prev = shot(); if (M?.phase === 'fight') S.foe.think(b, 1); for (const e of b.tick()) happen(e); }
   const still = b.freeze > 0, f = still ? 1 : over, [me, rival] = S.bodies;
   b.who.forEach((m, i) => {
-    const p = prev[i], turn = Math.atan2(Math.sin(m.face - p.face), Math.cos(m.face - p.face)), jolt = still && i ? Math.sin(clock * 190) * 0.09 : 0;
-    S.bodies[i].update(m, S.bodies[1 - i], dt, { x: p.x + (m.x - p.x) * f + jolt, y: p.y + (m.y - p.y) * f, z: p.z + (m.z - p.z) * f, face: p.face + turn * f, still });
+    const p = prev[i], turn = Math.atan2(Math.sin(m.face - p.face), Math.cos(m.face - p.face)), jolt = still && i ? Math.sin(clock * 190) * 0.09 : 0, off = N ? N.err[i] : NONE;
+    S.bodies[i].update(m, S.bodies[1 - i], dt, { x: p.x + (m.x - p.x) * f + jolt + off.x, y: Math.max(0, p.y + (m.y - p.y) * f + off.y), z: p.z + (m.z - p.z) * f + off.z, face: p.face + turn * f + off.face, still });
   });
   for (const e of fresh) { // sparks where the blow really landed
     const B = e.who ? rival : me, low = B.spot('Hip'); e.p ??= e.kind === 'land' ? [low[0], 0, low[2]] : /hyper|ultra/.test(e.move) ? B.spot('Spine02') : (e.who ? me : rival).hit ?? B.spot('Spine02');
@@ -402,7 +411,7 @@ function advance(dt) { // so many seconds of the fight
   for (const { c } of S.bodies) if (c.outfit) { if (c.outfit.grips) c.actor.grip('R'); c.outfit.tick(clock); }
   gearFx.update(S.bodies.map((B) => B.c.outfit), b.who, still ? 0 : dt);
   arena.update(clock, S.bodies.map((B) => { const h = B.spot('Hip'); return [h[0], h[1], h[2]]; }));
-  { const Y = eye?.[4] ?? 0; hyper.update(b, still ? 0 : over, { me: me.spot('Spine02'), rival: rival.spot('Spine02'), away: [-Math.sin(Y), -Math.cos(Y)], clock }); $('sky').style.opacity = hyper.dark.toFixed(2); }
+  { const Y = yawNow(); hyper.update(b, still ? 0 : over, { me: me.spot('Spine02'), rival: rival.spot('Spine02'), away: [-Math.sin(Y), -Math.cos(Y)], clock }); $('sky').style.opacity = hyper.dark.toFixed(2); }
   look(dt); bars();
 }
 let fresh = [];
@@ -424,13 +433,13 @@ function bars() {
   if (!$('combo').hidden && clock > comboGone && !S.bout.combo) $('combo').hidden = true;
   for (const [i, id] of ['charge', 'charge2'].entries()) { const c = S.bout.who[i].charge, n = Math.floor(c * 6 + 1e-6), box = $(id); if (box.lit !== n) { box.lit = n; box.classList.toggle('all', c >= CHARGE.full); box.setAttribute('aria-label', `${Math.floor(c)} of ${CHARGE.full} charges`); [...box.children].forEach((s, i) => { s.classList.toggle('full', c >= i + 1 - 1e-6); [...s.children].forEach((d, k) => d.classList.toggle('on', i * 6 + k < n)); }); } }
   [...document.querySelectorAll('.man p')].forEach((p, i) => { const n = Math.ceil(S.bout.who[i].hp / RULE.full * 12 - 1e-6); if (p.lit !== n) { p.lit = n; [...p.children].forEach((d, k) => d.classList.toggle('on', k < n)); } });
-  const M = S.match, word = S.waits ? '' : M?.word ?? ''; if ($('call').textContent !== word) $('call').textContent = word; $('call').hidden = !word; if (!M) return;
+  const M = S.match, word = S.called || (S.waits ? '' : M?.word ?? ''); waitLit(); if ($('call').textContent !== word) $('call').textContent = word; $('call').hidden = !word; if (!M) return;
   const left = Math.ceil(S.bout.left / TPS); if ($('clock').textContent !== String(left)) { $('clock').textContent = left; $('clock').classList.toggle('late', left <= 10); }
   document.querySelectorAll('.man .won').forEach((w, i) => [...w.children].forEach((d, k) => d.classList.toggle('on', k < M.wins[i])));
 }
 // side-on to the two of them, always from the nearer side: when they change places the picture does not turn round
 function look(dt) {
-  const [a, b] = S.bodies.map((B) => B.spot('Hip')), line = Math.atan2(b[0] - a[0], b[2] - a[2]), asp = cam.aspect, wide = asp > 1.1, y0 = eye ? eye[4] : 0;
+  const [a, b] = S.bodies.map((B) => B.spot('Hip')), line = Math.atan2(b[0] - a[0], b[2] - a[2]), asp = cam.aspect, wide = asp > 1.1, y0 = yawNow();
   let yaw = [line - Math.PI / 2, line + Math.PI / 2].map((y) => y0 + Math.atan2(Math.sin(y - y0), Math.cos(y - y0))).sort((p, r) => Math.abs(p - y0) - Math.abs(r - y0))[0];
   const thrown = S.bout.who.some((f) => f.act === 'throwing'); if (thrown) yaw = y0; // the throw swings him round: the camera waits
   const r0 = [Math.cos(yaw), -Math.sin(yaw)], ends = S.bodies.flatMap((B) => ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((k) => B.spot(k))), along = ends.map((p) => (p[0] - a[0]) * r0[0] + (p[2] - a[2]) * r0[1]), lo = Math.min(...along), hi = Math.max(...along), top = Math.max(9.5 + 23 * hyper.view, S.bout.hyper?.level === 1 ? 19 : 0, ...ends.map((p) => p[1] + 1.6));
@@ -450,7 +459,7 @@ function look(dt) {
 function endShot(goal, wide, a, b) {
   const pose = S.end.stage === 'pose', w = S.match.won, who = S.bodies[pose ? w : 1 - w], o = who.spot(pose ? 'Spine02' : 'Hip'), v = SHOTS[pose ? 'pose' : 'count'][wide ? 'wide' : 'tall'], near = (y) => goal[4] + Math.atan2(Math.sin(y - goal[4]), Math.cos(y - goal[4]));
   let yaw = near(who.pos.face + 0.45); if (!pose) { const [l, r] = w ? [a, b] : [b, a]; yaw = near(Math.atan2(-(r[2] - l[2]), r[0] - l[0]) + v.turn); const k = wide ? 0.3 : 0.4; for (const i of [0, 2]) o[i] += (r[i] - l[i]) * k; o[1] = 1; } // the winner on the right
-  S.bodies[1 - w].c.place.visible = !(pose && wide && eye && Math.abs(eye[3] - v.dist) < 3); // lying before the winner, only a piece of them would show, in front of the words
+  S.bodies[1 - w].c.place.visible = !S.gone && !(pose && wide && eye && Math.abs(eye[3] - v.dist) < 3); S.bodies[1 - w].c.highlights.visible = S.glow && S.bodies[1 - w].c.place.visible; // lying before the winner, only a piece of them would show, in front of the words
   const s = v.side; goal.splice(0, 6, o[0] + Math.cos(yaw) * s, o[1] + v.lift, o[2] - Math.sin(yaw) * s, v.dist, yaw, v.tilt);
 }
 // what the finger draws: a ring where it landed, dots along its way
@@ -504,9 +513,9 @@ for (const c of COLOURS) { const b = viewKey(c.name, null, { data: { colour: c.i
 const unkept = {}, OUTFITS = 'pointella-outfits', kept = () => { try { return { ...JSON.parse(localStorage.getItem(OUTFITS)), ...unkept }; } catch { return unkept; } };
 // in the Aerie (?in=lms, games/lms/brawl-door.js) you are your commander, in what they own; nobody is dressed there
 const worn = (() => { try { return JSON.parse(q.get('wear')); } catch { return null; } })();
-function outfitOf(who) { if (IN) return cleanOutfit(who, who === q.get('me') ? worn : null); return cleanOutfit(who, q.get('gear') === '0' ? null : kept()[who]); }
+function outfitOf(who, i = -1) { if (S.wears?.[i] !== undefined) return cleanOutfit(who, S.wears[i]); if (IN) return cleanOutfit(who, who === q.get('me') ? worn : null); return cleanOutfit(who, q.get('gear') === '0' ? null : kept()[who]); }
 // gear and colours only fit a character's first model: who wears none comes in the look of their own (Ivan's cape), and changes over when dressed
-const lookFor = (id) => firstLook(id, !dressedAs(outfitOf(id))), changed = (i) => S.bodies[i]?.id === S.ids[i] && S.bodies[i].c.look !== lookFor(S.ids[i]);
+const lookFor = (id, i) => firstLook(id, !dressedAs(outfitOf(id, i))), changed = (i) => S.bodies[i]?.id === S.ids[i] && S.bodies[i].c.look !== lookFor(S.ids[i], i);
 let page = -1; // -1: the ships; 0, 1: that fighter's gear
 S.wear = async (i, next) => {
   const had = (o) => o?.outfit.gear ?? [], who = S.ids[i], O = S.bodies[i]?.id === who ? S.bodies[i].c.outfit : null, o = cleanOutfit(who, next); S.noGear = null;
@@ -590,33 +599,36 @@ function chance() { // the cursor runs over the roster, slower and slower, and s
   const go = () => { if (mine !== spins) return; choose(n ? any(list.filter((o) => o !== S.ids[S.turn])) : end); if (n--) setTimeout(go, 50 + (12 - n) * 14); else { spin = 0; setTimeout(() => { if (mine === spins) lock(); }, 260); } }; go();
 }
 let spins = 0;
-function lock() { if (spin || S.turn > 1) return; spins++; if (S.sound) { thuds.unlock(); thuds.play({ kind: 'hit', power: 1 }); } try { navigator.vibrate?.(12); } catch { /* not here */ } if (S.turn === 0) { S.turn = 1; menuLit(); } else start(); }
+function lock() { if (spin || S.turn > 1) return; spins++; if (S.sound) { thuds.unlock(); thuds.play({ kind: 'hit', power: 1 }); } try { navigator.vibrate?.(12); } catch { /* not here */ } if (NET) lineUp(); else if (S.turn === 0) { S.turn = 1; menuLit(); } else start(); }
 function menuLit() {
-  const T = S.turn; $('menu').classList.toggle('vs', T === 2); $('vs').hidden = T !== 2; $('undo').hidden = T !== 1; $('ring').dataset.level = S.level; document.querySelector('#menu h1').textContent = T ? 'Choose your rival' : 'Choose your fighter'; $('go').textContent = T ? (S.level === 'train' ? 'Practice' : 'Fight') : 'Ready';
+  const T = S.turn; $('menu').classList.toggle('vs', T === 2); $('vs').hidden = T !== 2; $('undo').hidden = T !== 1; $('ring').dataset.level = S.level; document.querySelector('#menu h1').textContent = T ? 'Choose your rival' : 'Choose your fighter'; $('go').textContent = NET ? 'Fight' : T ? (S.level === 'train' ? 'Practice' : 'Fight') : 'Ready';
   figs.forEach((f, i) => {
     const id = S.ids[i], picked = T > i, src = art(id, picked ? 'ready' : 'stand'), p = f.querySelector('img'); f.classList.toggle('wait', T < i); f.classList.toggle('locked', picked);
     if (p.src !== src) { p.src = src; p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
-    f.querySelector('.tag').replaceChildren(Object.assign(document.createElement('small'), { textContent: i ? 'Rival' : 'You' }), RIGGED[id].title);
+    f.querySelector('.tag').replaceChildren(Object.assign(document.createElement('small'), { textContent: i ? 'Rival' : 'You' }), S.net?.crew.length ? nameOf(i) : RIGGED[id].title); f.querySelector('.tag').style.fontSize = S.net?.crew.length && nameOf(i).length > 8 ? `max(11px, ${(cam.aspect > 1.25 ? 30 : 38) / nameOf(i).length}vw)` : '';
   });
   for (const b of $('roster').children) { const id = b.dataset.who, one = id === S.ids[0], two = T > 0 && id === S.ids[1]; b.classList.toggle('p1', one); b.classList.toggle('p2', two); b.classList.toggle('now', T ? two : one); b.classList.toggle('taken', T > 0 && one); b.setAttribute('aria-checked', String(T ? two : one)); }
   for (const b of $('levels').children) lit(b, b.dataset.level === S.level);
 }
 function menu(open) { board(false); S.menu = open; $('menu').hidden = !open; $('load').classList.toggle('low', open); for (const id of ['top', 'name']) $(id).hidden = open; if (open) { S.end = null; spins++; spin = 0; S.turn = 0; for (const id of ['how', 'ending', 'call', 'combo', 'moves', 'coach']) $(id).hidden = true; S.coach.stop(); cam.clearViewOffset(); document.body.classList.remove('learn', 'list'); menuLit(); for (const id of IDS) for (const pose of ['stand', 'ready']) new Image().src = art(id, pose); photos(); } }
 // VS stays while the fighters and the ships load, and long enough to be seen
+let starts = 0;
 async function start(vs = true) {
+  const mine = ++starts;
   if (vs) { menu(true); S.turn = 2; menuLit(); vsAt = performance.now(); if (S.sound) setTimeout(() => thuds.play({ kind: 'land', power: 1.4 }), 420); }
-  try { localStorage.setItem(LAST, JSON.stringify({ a: S.ids[0], b: S.ids[1], level: S.level })); } catch { /* private mode */ }
-  try { await load(); if (vs) await new Promise((r) => setTimeout(r, Math.max(0, 1800 - (performance.now() - vsAt)))); menu(false); if (S.level === 'train' && (vs || q.has('learn'))) { if (lessonOf(q.get('learn')) && !vs) learn(q.get('learn')); else train(true); } } catch (e) { menu(false); S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
+  if (!NET) try { localStorage.setItem(LAST, JSON.stringify({ a: S.ids[0], b: S.ids[1], level: S.level })); } catch { /* private mode */ }
+  try { await load(); if (vs) await new Promise((r) => setTimeout(r, Math.max(0, 1800 - (performance.now() - vsAt)))); if (mine !== starts) return; menu(false); if (S.level === 'train' && (vs || q.has('learn'))) { if (lessonOf(q.get('learn')) && !vs) learn(q.get('learn')); else train(true); } } catch (e) { menu(false); S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 }
 // ---- the end of a fight (ending.js): the winner poses, then the next rival or "Continue?" ----
 function ending() {
   const w = S.match.won, B = S.bodies[w], [move, part] = poseOf(S.ids[w], B.c.outfit?.grips, WINS), row = (k, v) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })];
-  S.end = createEnding({ lost: w === 1 }); B.pose(move, part, openHand(move) ? 0.3 : 1); board(false); for (const id of ['combo', 'name', 'top']) $(id).hidden = true;
-  const E = $('ending'); E.style.setProperty('--side', document.querySelectorAll('.man')[w].style.getPropertyValue('--side')); E.querySelector('b').textContent = RIGGED[S.ids[w]].title;
+  S.end = createEnding({ lost: w === 1 && !S.live }); B.pose(move, part, openHand(move) ? 0.3 : 1); board(false); for (const id of ['combo', 'name', 'top']) $(id).hidden = true;
+  const E = $('ending'); E.style.setProperty('--side', document.querySelectorAll('.man')[w].style.getPropertyValue('--side')); E.querySelector('b').textContent = nameOf(w); E.querySelector('b').style.fontSize = nameOf(w).length > 8 ? `${(cam.aspect > 1.25 ? 64 : 104) / nameOf(w).length}vw` : ''; // a player's name can be long
   E.querySelector('dl').replaceChildren(...row('Rounds', `${S.match.wins[w]} : ${S.match.wins[1 - w]}`), ...row('Time left', Math.ceil(S.bout.left / TPS)), ...row('Best combo', `${S.best[w]} ${S.best[w] === 1 ? 'hit' : 'hits'}`));
-  E.className = ''; E.hidden = false; E.querySelector('footer span').textContent = w ? 'Tap to go on' : 'Tap: next rival'; if (S.sound) thuds.play({ kind: 'land', power: 1.4 });
+  E.className = ''; E.hidden = false; E.querySelector('footer span').textContent = S.live ? (NET === 'watch' ? 'Tap: back to the Arena' : 'Tap: next fight') : w ? 'Tap to go on' : 'Tap: next rival'; if (S.sound) thuds.play({ kind: 'land', power: 1.4 });
 }
 function ended(what) { // what the end wants now
+  if (S.live && (what === 'next' || what === 'menu')) { if (NET === 'watch') toGame({ brawl: 'leave' }); else { off(); if (what === 'next') lineUp(); else menu(true); } return; }
   if (what === 'menu') menu(true); else if (what === 'again') again(); else if (what === 'next') nextRival();
   else if (what === 'count' || what === 'over') {
     const E = $('ending'), n = $('left'); E.className = what; E.querySelector('.ask b').textContent = what === 'over' ? 'Game over' : 'Continue?'; E.querySelector('footer span').textContent = 'Tap to fight on';
@@ -627,10 +639,39 @@ function ended(what) { // what the end wants now
   E.addEventListener('pointerdown', (e) => { e.preventDefault(); if (S.sound) thuds.unlock(); from ??= { id: e.pointerId, x: e.clientX, y: e.clientY }; });
   E.addEventListener('pointerup', (e) => { if (from?.id !== e.pointerId) return; const far = Math.hypot(e.clientX - from.x, e.clientY - from.y) > 30; from = null; if (S.end && (far || !e.target.closest('#toMenu'))) ended(far ? S.end.swipe() : S.end.tap()); });
   E.addEventListener('pointercancel', (e) => { if (from?.id === e.pointerId) from = null; }); }
-$('go').onclick = lock; $('undo').onclick = () => { spins++; spin = 0; S.turn = 0; menuLit(); }; $('back').onclick = () => { if (!S.loading) menu(true); }; $('toMenu').onclick = () => { if (S.end) ended(S.end.swipe()); };
+$('go').onclick = lock; $('undo').onclick = () => { spins++; spin = 0; S.turn = 0; menuLit(); }; $('back').onclick = () => { if (S.loading) return; if (NET === 'watch') { toGame({ brawl: 'leave' }); return; } if (NET) { toGame({ brawl: 'give' }); off(); } menu(true); }; $('toMenu').onclick = () => { if (S.end) ended(S.end.swipe()); };
 function nextRival() { let k = IDS.indexOf(S.ids[1]); do k = (k + 1) % IDS.length; while (IDS[k] === S.ids[0]); S.ids[1] = IDS[k]; start(); }
+// ---- online (brawl/net.js, docs/brawl.md "Online"): the game's page over us has the line to the server ----
+// you pick a fighter and wait; meanwhile the computer fights you, and a challenger comes into that fight. Then VS, and both phones play one fight
+const nameOf = (i) => (S.net?.crew.length ? S.net.crew[i].name : RIGGED[S.ids[i]].title);
+function lineUp() { const who = S.ids[0]; S.wears = null; toGame({ brawl: 'join', who, wear: outfitOf(who) }); S.ids[1] = any(others(who)); start(); }
+function off() { S.live = S.gone = false; S.wears = null; S.yaw0 = 0; S.net.drop(); document.body.classList.remove('live'); eye = null; } // no longer in a fight online
+const till = async (ok) => { while (!ok()) await new Promise((r) => setTimeout(r, 60)); };
+let meeting = 0;
+async function challenge() { // an opponent is there (looking on: two who fight)
+  const N = S.net, id = N.id, mine = ++meeting, still = () => mine === meeting && N.id === id && N.crew.length && !N.ended; await till(() => !S.loading || S.error || !still()); if (!still()) return;
+  board(false); if (!S.menu) { S.called = NET === 'watch' ? '' : 'Challenger!'; if (S.sound) thuds.play({ kind: 'hit', power: 1.6 }); try { navigator.vibrate?.([30, 50, 30]); } catch { /* not here */ } await new Promise((r) => setTimeout(r, 1100)); S.called = ''; if (!still()) return; }
+  S.live = false; S.ids = N.crew.map((c) => c.who); S.wears = N.crew.map((c) => c.wear ?? null); if (S.ids.some((w) => !IDS.includes(w))) return; await start(); if (S.error || !still()) return;
+  if (NET === 'watch') live(); else { toGame({ brawl: 'loaded' }); if (N.on) live(); else { menu(true); S.turn = 2; menuLit(); } } // VS stays until the other one is there too
+}
+function live() { const N = S.net; if (!N.on || S.live || S.loading) return; S.live = true; S.gone = false; S.end = null; S.foe = null; S.best = [0, 0]; S.match = N.match; S.bout = N.bout; S.yaw0 = N.seat === 1 ? Math.PI : 0; S.waits = false; S.round = 0; menu(false); document.body.classList.add('live'); for (const el of ['how', 'ending']) $(el).hidden = true; }
+function online(N, dt) { // a picture further in the fight online
+  if (S.match.round !== S.round && !N.ended) { S.round = S.match.round; S.bodies.forEach((b) => { b.reset(); b.c.place.visible = true; b.c.highlights.visible = S.glow; }); arena.reset(); hyper.reset(); gearFx.reset(); eye = null; tell(); $('combo').hidden = true; }
+  for (const e of N.run(dt)) happen(e);
+  if (N.ended && !S.end) { const { won, how } = N.ended; S.match = { phase: 'done', won, wins: [...N.match.wins], round: N.match.round, word: '' }; S.bout = N.bout; S.gone = how !== 'fought'; ending(); if (how !== 'fought') $('ending').querySelector('dl').prepend(Object.assign(document.createElement('dt'), { textContent: NET === 'watch' ? 'The other one left' : won ? 'You were away' : 'Your rival left' }), document.createElement('dd')); }
+}
+if (NET) {
+  document.body.classList.add('net');
+  addEventListener('message', (e) => {
+    if (e.source !== parent || !e.data?.arena) return; const what = S.net.take(e.data.arena);
+    if (what === 'pair') challenge(); if (what === 'go') { if (NET === 'watch') challenge(); else live(); } if (what === 'again' && S.live) { S.match = S.net.match; S.bout = S.net.bout; }
+    if (what === 'off') { const were = S.live || S.turn > 1; off(); if (NET === 'watch') toGame({ brawl: 'leave' }); else if (were) { menu(true); document.querySelector('#menu h1').textContent = 'Called off: your rival did not come'; } }
+  });
+  toGame({ brawl: 'ready' });
+}
+function waitLit() { const N = S.net, text = !N || S.menu ? '' : S.live ? (N.quiet > 2.5 && !S.end ? 'Waiting for the line…' : NET === 'watch' ? 'Looking on' : '') : N.waits ? 'Waiting for a challenger' : ''; if (waitLit.was !== text) { waitLit.was = text; $('wait').textContent = text; $('wait').hidden = !text; } }
 view.start(); (S.asApp = () => gameApp({ busy: () => $('menu').hidden }))();
-if (['a', 'b', 'rival'].some((k) => q.has(k))) start(false); else { S.loading = false; $('load').hidden = true; menu(true); }
+if (NET === 'watch') S.loading = false; else if (['a', 'b', 'rival'].some((k) => q.has(k))) start(false); else { S.loading = false; $('load').hidden = true; menu(true); }
 </script>
 </body>
 </html>

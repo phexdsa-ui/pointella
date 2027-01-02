@@ -75,11 +75,20 @@ beside the galaxy's rules: nothing of it is in a match's state. A report that no
 
 With no server (Chill offline) the same race of the clock runs on the phone. Messages: `race` in `server/lms/match.js` and `net.js`.
 
+## The Arena online
+
+Brawl against people ([brawl.md](../brawl.md#online) has the fight itself). Step 5 of the plan, built before the market, which waits for Dot Coins. Choices:
+
+- **The Arena's board** (`games/lms/arena-host.js`): Fight somebody (and who waits), Watch with up to four running fights, a key each with names and rounds, the
+  week's most wins, and Brawl against the computer as before. With no server only the last one.
+- You can only fight and watch at the Arena; the ferry goes there. The phone hears who waits and fights only while it is in that fair.
+- Nobody in the rest of the galaxy is told that somebody waits.
+
 ## Later
 
 In the plan's order: the market
-(needs Dot Coins, [roadmap.md](roadmap.md)), the arena online, Rift Breach to watch ("maybe we can even host rift there to watch").
+(needs Dot Coins, [roadmap.md](roadmap.md)), a tournament at the Arena, Rift Breach to watch ("maybe we can even host rift there to watch").
 
 Tests: `tests/test-lms-fairs.html` (touches, a real galaxy on a made-up socket), `server/test/fairs.test.js` (where they lie, the ferry, the
 takeover of an older galaxy), `tests/test-lms-race.html` and
-`server/test/race.test.js` (the race for real).
+`server/test/race.test.js` (the race for real), `tests/test-lms-arena.html` and `server/test/brawl.test.js` (the Arena online).

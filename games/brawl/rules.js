@@ -10,6 +10,7 @@
 //        land { power }, back (stands again after a combo), broke (out of a throw), over { who (won, -1: nobody), how: 'ko' | 'time' }
 //        charge { n } (one more is full), empty (a hyper without a charge), call { level }, hyper { level } (it goes off; .hyper: { level, by, at, ... } while its ships are there)
 //   b.me, b.rival      { x, z, y, face, act, at (ticks in it), move, seq (changes with every new act), guarding, taken (hits in a row), ... }
+//   b.save(), b.load(s)   the whole fight as plain data, and back
 //   b.combo, b.best    how many I have landed in a row, now and at most; b.freeze; b.left (ticks of the round), b.over; b.gap(i): how far fighter i has to reach
 // World: as tall as a figure of 10; a face of 0 looks to +z, so forward is (sin face, cos face).
 export const TPS = 60;
@@ -73,6 +74,13 @@ export function createBout({ gap = 8, wide = 0, mine = 0, fight = false } = {}) 
   const B = {
     me, rival, who, stick: me.stick, now: 0, freeze: 0, best: 0, hyper: null, left: RULE.time, over: null, fight, dist, to, gap: (i = 0) => reach(who[i]),
     get combo() { return rival.taken; },
+    // all of it as plain data, between two ticks, and back again (a fight online goes back a little when a move arrives late: net.js)
+    save: () => JSON.parse(JSON.stringify({ who, now: B.now, freeze: B.freeze, best: B.best, hyper: B.hyper, left: B.left, over: B.over, calm, out0 })),
+    load(s) {
+      const c = JSON.parse(JSON.stringify(s)); calm = c.calm; out0 = c.out0; due = [];
+      c.who.forEach((m, i) => { const f = who[i], stick = f.stick; for (const k of Object.keys(f)) if (!(k in m)) delete f[k]; Object.assign(f, m, { stick: Object.assign(stick, m.stick) }); });
+      for (const k of ['now', 'freeze', 'best', 'hyper', 'left', 'over']) B[k] = c[k];
+    },
     input(e, i = 0) {
       const f = who[i]; if (B.over) return;
       if (e.type === 'stick') { Object.assign(f.stick, { on: e.on, f: e.f, u: e.u, soon: e.soon }); return; }
