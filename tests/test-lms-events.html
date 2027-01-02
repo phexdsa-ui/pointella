@@ -71,6 +71,7 @@ try {
   check('an event for everybody, with its countdown', await until(() => /in 2 h 59 min|in 3 h 0 min/.test(card('Big Rift')?.querySelector('.ev-in').textContent), 3000), card('Big Rift')?.textContent);
   check('…a count on the tab and the dot on the disc', q('[data-tab="events"] b').textContent === '1' && $('cam-mail').classList.contains('new'));
   check('…its place a key, and a way to the Aerie', !!card('Big Rift').querySelector('.at') && !!keyOf(card('Big Rift'), 'Aerie'));
+  check('the Brawl cup of every week is there and asks nobody for an answer', /every week/.test(card('Brawl cup')?.textContent) && !card('Brawl cup').querySelector('[aria-pressed="true"]') && q('[data-tab="events"] b').textContent === '1', card('Brawl cup')?.textContent);
   check('the weekly ranking, without keys', card('Wing ranking') && !card('Wing ranking').querySelector('.pt-key') && /Mon|Sun|Mo|So|\d/.test(card('Wing ranking').querySelector('.ev-when').textContent));
   check('no New event without a Wing', !q('.ev-new'));
   await tap(card('Big Rift').querySelector('[data-a="yes"]'));

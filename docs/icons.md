@@ -342,6 +342,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `visor` | Dot visor | steel, sky | gear for the eyes |  |
 | `jetpack` | Jetpack | steel, sky, amber | gear for the back |  |
 | `amp` | Loudmouth | steel, dot, ink | Spike's amp |  |
+| `cup` | Cup | amber, peri, ink | the Brawl cup at the Arena |  |
 | `crown` | Crystal crown | sky, peri, steel | gear for the head |  |
 | `steelpad` | Steel pads | steel, sky | gear for the shoulders |  |
 | `scalepad` | Scale pads | mint, amber | gear for the shoulders |  |

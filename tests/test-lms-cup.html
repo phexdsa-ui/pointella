@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the Brawl cup</title>
+<!--
+  The Brawl cup at the Arena (docs/brawl.md "The cup"; games/brawl/cup.js, games/lms/arena-host.js), with touches in a real galaxy (the
+  server's own code on a made-up socket, its clock in hand): when the next one is, the hall opens, going in with a fighter, the draw breaks into
+  the fight against the computer, a round won, back on the board, the final's page comes up by itself, the cup won: coins, name, who met whom.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; margin-right: 420px; }
+  iframe.t { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { createFollower } from '../games/brawl/net.js';
+import { CUP } from '../games/brawl/cup.js';
+import { createFoe } from '../games/brawl/foe.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+for (const k of ['lms.token.cuplive.test', 'lms.galaxy.cuplive.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.cuplive.test');
+const SUNDAY = Date.UTC(2027, 0, 3, 18); let shift = SUNDAY - 2 * 3600000 - Date.now(); const clockTo = (ms) => { shift = ms - Date.now(); };
+const lobby = createLobby({ now: () => Date.now() + shift, seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+class FakeSocket {
+  constructor(url) { this.url = url; this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10)); this.onopen?.(); }, 10); }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now(), fr = null;
+const clock = setInterval(() => { const at = performance.now(); lobby.step((at - last) / 1000); last = at; for (const o of others) o.go(); }, 50), others = [];
+// somebody else at the Arena: 30 ms away, played by the computer (level) or standing still
+function other(id, who, level) {
+  const A = lobby.arena, later = (fn) => setTimeout(fn, 30), foe = level && createFoe(level, { seed: 5 }); let was = 0;
+  const f = createFollower({ send: (m) => later(() => A.input(id, JSON.parse(JSON.stringify(m)))) }), o = { f, id, enter: () => A.enter(id, { name: id, who }),
+    go() { f.run(0.05); if (foe && f.on && f.match.phase === 'fight' && f.duel.t !== was) { was = f.duel.t; foe.think(Object.assign(Object.create(f.bout), { input: (e) => f.put(e) }), 0); } } };
+  A.look(id, (m) => { const c = JSON.parse(JSON.stringify(m)); later(() => { f.take(c); if (c.do === 'pair') later(() => A.ready(id)); }); }); others.push(o); return o;
+}
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+try {
+  section('the board');
+  fr = document.createElement('iframe'); fr.className = 't'; fr.src = '../games/lms.html?test&galaxy&film=0&server=ws://arenalive.test/lms'; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.galView, 20000);
+  const w = fr.contentWindow, d = fr.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)], L = w.__lms, H = L.arenaHost, A = lobby.arena;
+  w.WebSocket = FakeSocket; w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(w);
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000), `sys ${L.net?.sys}`);
+  const gx = lobby.galaxy, token = w.localStorage.getItem('lms.token.arenalive.test'), team = gx.person(token).team, hub = gx.gal.fairs[0][0], at = (sys) => until(() => L.net.sys === sys && L.running, 15000), disc = $('cam-aerie');
+  if (L.galView.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  L.g.jump(L.ME, gx.gal.aeries[team]); await at(gx.gal.aeries[team]); L.g.jump(L.ME, hub); check('at the Arena', await at(hub));
+  await until(() => vis(disc) && disc.dataset.icon === 'punch', 3000); await tap(disc); await wait(300);
+  const row = (id) => q(`#fairBoard .wg-row[data-game="${id}"]`), says = (id) => row(id)?.textContent ?? '', enter = () => row('cup').querySelector('.fr-play'), more = () => row('cup').querySelector('.ar-more');
+  check('the next one on the board, not open yet', await until(() => /Next one: .*\d\d:\d\d/.test(says('cup')), 4000) && /Whoever loses is out/.test(says('cup')) && !vis(enter()) && !vis(more()), says('cup'));
+  const neat = (name) => { const keys = qa('#fairBoard .pt-key').filter(vis).map((b) => b.getBoundingClientRect()), pane = q('#fairBoard .wg-pane'); check(`${name}: keys big enough, none over another, nothing wider than the board`, keys.length > 5 && pane.scrollWidth <= pane.clientWidth + 1 && keys.every((a, i) => a.height >= 36 && a.right <= w.innerWidth && keys.every((b, k) => k <= i || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)), keys.length); };
+
+  section('the hall');
+  clockTo(SUNDAY - 10 * 60000); const bea = other('Bea', 'polar-bear', null); bea.enter();
+  check('ten minutes before: open, a clock, and who is in', await until(() => vis(enter()) && /Starts in (9:\d\d|10:00)/.test(says('cup')) && /In the hall: Bea/.test(says('cup')), 5000), says('cup')); neat('the hall open');
+  const D = H.door, P = () => D.frame?.contentWindow, S = () => P()?.__brawl, el = (id) => D.frame.contentDocument.getElementById(id), quick = () => { S().view.draw = () => {}; };
+  await tap(enter()); check('a tap: pick your fighter', D.isOpen && await until(() => S()?.menu && vis(el('roster')), 30000) && el('go').textContent === 'Go in'); safeCapture(P());
+  await tap(el('roster').querySelector('[data-who="captain"]')); await tap(el('go')); check('you are in', await until(() => A.cup.view(token).you === 'hall', 4000)); 
+  check('the computer fights you meanwhile, with the time to the start', await until(() => S().foe && !S().menu && !S().loading && vis(el('wait')), 60000) && /^The cup begins in \d:\d\d$/.test(el('wait').textContent), el('wait').textContent); quick();
+
+  section('the first round');
+  clockTo(SUNDAY); check('the draw: the semifinal breaks into that fight', await until(() => S().called === 'Semifinal!', 8000), S().called);
+  const mine = () => A.fights.find((F) => !F.done && F.crew.some((c) => c.id === token)), rival = () => mine().crew.find((c) => c.id !== token).id;
+  check('both loaded: it begins, against the computer under its fighter\'s name', await until(() => S().live, 90000) && rival().startsWith('cpu') && S().net.crew[1].name === '' && D.frame.contentDocument.querySelectorAll('.man b')[1].textContent.length > 2, S().error); quick();
+  check('the computer comes at you', await until(() => S().happened.some((e) => e.who === 1 || e.by === 1), 20000), S().happened.length);
+  A.leave(rival()); check('won: on to the next round', await until(() => S().end && vis(el('ending')), 6000) && el('ending').querySelector('footer').textContent.includes('on to the next round'), el('ending').textContent); await wait(1000); await tap(el('ending'));
+  check('you wait for it', await until(() => el('wait').textContent === 'Next round soon', 60000) && A.cup.view(token).you === 'in', el('wait').textContent); await until(() => !S().loading && !S().menu, 60000);
+  await tap(el('back')); await until(() => S().menu, 3000); await tap(el('leave')); check('back on the board you are still in it', await until(() => !D.isOpen && /You are still in it/.test(says('cup')), 5000) && /Semifinals/.test(says('cup')), says('cup')); check('with a key to go back in', vis(enter()));
+  check('the other fight is there to watch, with its round', await until(() => /Semifinals · /.test(says('duel')), 5000), says('duel')); await tap(more()); check('who meets whom', vis(q('#fairBoard .ar-tree')) && qa('.ar-round p').length === 2 && qa('.ar-round b.won').length === 1); neat('with the draw');
+
+  section('the final');
+  A.leave('Bea'); check('the next round is there to see', await until(() => qa('.ar-round').length === 2 && /Final/.test(says('cup')), 5000), says('cup')); shift += (CUP.pause + 1) * 1000;
+  check('its page comes up by itself', await until(() => D.isOpen, 6000)); await until(() => S()?.menu !== undefined, 30000); safeCapture(P()); check('and the final begins', await until(() => S().live && S().net.round === 2, 90000), S()?.error); quick();
+  await until(() => S().match.phase === 'fight', 8000); A.leave(rival()); check('won: the cup', await until(() => S().end && /Wins the cup/.test(el('ending').textContent), 6000) && !vis(el('toMenu')), el('ending').textContent);
+  await wait(1000); { const f = [...el('ending').querySelectorAll('.won b, footer > span')].map((x) => x.getBoundingClientRect()); check('its words fit on the screen', f.every((r) => r.left >= 0 && r.right <= P().innerWidth && r.bottom <= P().innerHeight), JSON.stringify(f.map((r) => [r.left | 0, r.right | 0]))); }
+  await tap(el('ending')); check('a tap leads to the board, your name and your coins on it', await until(() => !D.isOpen && /Last winner: /.test(says('cup')) && new RegExp(`You won it: ${CUP.coins[1]} Dot Coins`).test(says('cup')), 6000) && !vis(enter()), says('cup'));
+  check('the coins are on your account', await until(() => L.g.P(L.ME).pts.coins >= CUP.coins[1], 9000), L.g.P(L.ME).pts?.coins); check('the winner stands out in the final', q('.ar-round b.won')?.textContent === A.cup.view(token).won.name); neat('after it');
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); } finally { clearInterval(clock);  fr?.remove(); restore(); t.done(); }
+</script>

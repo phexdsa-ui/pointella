@@ -15,6 +15,7 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | 4 | Hypers: "a multi charge bar", "simple hyper uses one charge. ultra hyper all 3" (Phex): three small ships for one, the mothership for three | built |
 | 5 | The arcade: a ladder, a boss, music | |
 | 6 | Online for two, at the Arena in Last Man Standing ([Online](#online)) | built |
+| 7 | The weekly cup ([The cup](#the-cup)) | built |
 
 ## Files
 
@@ -26,6 +27,7 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | `coach.js` | training: `LESSONS` (every move, the fingers that make it, what has to happen), what went wrong, what comes next |
 | `match.js` | rounds: who has won how many, what is called out, when the next one starts |
 | `duel.js` | a whole fight of two people by ticks alone, kept and put back; seen from either side |
+| `cup.js` | the weekly cup: the hall, the draw, the rounds, places and coins |
 | `net.js` | online: the server's side (who waits, the fights, the week's wins) and a phone's |
 | `art/` | the fighters' pictures on the select screen, made by `tools/brawl-art.mjs` |
 | `roster.js` | who stands where on the select screen's roster, Random in the middle; how thick each fighter is, for online (`WIDE`: a new fighter needs a line) |
@@ -227,7 +229,26 @@ How it works: both phones and the server work out the same fight from the same g
 - A phone can only send gestures, at most 60 a second. Nothing of it touches the galaxy's rules. A server restart ends running fights with no winner.
 - Messages: `arena` in `server/lms/match.js` and `games/lms/net.js`; the page speaks to the game over it (`&net=fight`, `&net=watch`).
 
-Not there yet: a tournament, a rematch key, calling a friend to a fight.
+Not there yet: a rematch key, calling a friend to a fight.
+
+## The cup
+
+A tournament at the Arena every Sunday (Phex: "tournament"), the Brawl cup of Sunday's festival. Everything here is a choice made while building, for Phex to confirm.
+
+- **When**: Sunday 18:00 UTC (19:00 in Vienna, 20:00 in summer), one a week. It stands among everybody's events; who says yes there gets a mail half an hour before, and nobody gets a dot for not answering.
+- **Going in**: the hall opens half an hour before. The key on the Arena's board opens Brawl: pick a fighter and the computer fights you until the draw. There is no
+  signing up days ahead, so only who is there is drawn. Leaving takes you out again; a lost line puts you back in when it returns.
+- **The draw**: by chance, at most 32. The computer (Hard and Normal in turns, each a fighter of the roster) fills up to 4, 8, 16 or 32, so nobody is through without a
+  fight, and one person alone has a cup too. People meet the computer first where they can.
+- **Rounds**: whoever loses is out; the same fights as online. 20 s between two rounds. Another fighter may be picked for the next one. The page of your next fight comes up
+  by itself while you are at the Arena.
+- **Always a winner**: who does not load within 60 s, or is away for 10 s, is out. When nobody moves for 60 s, rounds won and then health decide. When neither came, neither goes on.
+- **Coins**: 150 Dot Coins for the winner, 80 for the second, 40 for both in the semifinals, 15 for everybody else. No fighting power. They wait until you are in the galaxy again.
+- **The board** shows who is in the hall, the round, who met whom and, until the next cup, the winner's name. All fights can be watched.
+- A win over a person also counts for the week's wins, one over the computer does not.
+
+How it works: `cup.js` has the draw and the rounds, `net.js` the fights (a computer fighter there is `foe.js`, sending gestures a little behind like a person far away). Every result
+is kept on the server's disk: a server that starts again goes on with the round. `arena.cup.places` gives the final places for what else the festival hangs on it.
 
 ## The select screen
 
@@ -280,4 +301,4 @@ Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends
 - The camera stands side-on to the two and stays on its side when they change places.
 - It is on the site, an app of its own ([game-apps.md](game-apps.md)) and in Last Man Standing's app (from the Aerie), not in the Pointella app: the models are not in there.
 - Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe (the launcher moved from up to down, then up).
-- Tests: `tests/test-brawl.html` (controls, every lesson of the training, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu, the dressing room, the ending), `tests/test-lms-arena.html` and `server/test/brawl.test.js` (online). How it feels and how fast it is, only a phone can say.
+- Tests: `tests/test-brawl.html` (controls, every lesson of the training, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu, the dressing room, the ending), `tests/test-lms-arena.html` and `server/test/brawl.test.js` (online), `tests/test-lms-cup.html` and `server/test/cup.test.js` (the cup). How it feels and how fast it is, only a phone can say.

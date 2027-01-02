@@ -70,6 +70,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #ending b { display: block; font: 400 clamp(38px, 15.5vw, 92px)/.95 var(--font-display); color: rgb(var(--g)); transform: skewX(-9deg); transform-origin: 0 100%; text-shadow: 0 .07em 0 #0b1022, 0 0 .4em rgb(var(--g) / .75); white-space: nowrap; animation: fromLeft .35s cubic-bezier(.2, 1, .3, 1); }
 #ending b + b { font-size: clamp(56px, 23vw, 138px); color: var(--ink); animation-delay: .12s; animation-fill-mode: backwards; }
 #ending dl { display: grid; grid-template-columns: max-content max-content; justify-content: start; gap: 4px 22px; margin: 12px 0 0; font-size: clamp(14px, 3.8vmin, 20px); color: var(--ink-muted); } #ending dd { margin: 0; font-family: var(--font-display); color: var(--mood-amber); }
+#toMenu[hidden] { display: none !important; }
 #ending footer { align-self: stretch; display: flex; align-items: center; gap: 8px 24px; min-height: 44px; margin-top: 10px; font-weight: 600; font-size: clamp(14px, 4.2vw, 17px); white-space: nowrap; color: var(--ink); } #ending footer span { animation: blink .8s infinite alternate; } #toMenu { min-height: 44px; padding: 0 10px; border: 0; background: none; font: inherit; color: var(--ink-muted); cursor: pointer; }
 #ending .ask { display: none; } #ending.count .won, #ending.over .won { display: none; }
 #ending.count, #ending.over { background: linear-gradient(rgba(5, 7, 15, .7), rgba(5, 7, 15, .1) 60%); justify-content: space-between; } #ending.count .ask, #ending.over .ask { display: block; align-self: center; text-align: center; padding-top: 4vh; }
@@ -208,6 +209,7 @@ body.dress :is(#menu, #top, #name, #call, #combo, #how, #coach, #moves) { visibi
 <script type="module">
 // The fighting game (docs/brawl.md): the menu, then a fight of up to three rounds against the computer, or practice.
 // ?a=<id>&b=<id> who, ?rival=train|easy|normal|hard: any of these starts at once, without the menu; ?rival=train&learn[=<lesson>] training: its list, or that move; ?voice=0 no sound; ?slow=1; ?glow=0 without the highlight dots; ?px=1 pixels a dot of the screen (at most 2)
+// ?in=lms&net=cup: the weekly cup (docs/brawl.md, "The cup"), otherwise like fight
 // ?in=lms&net=fight | watch: the Arena online (docs/brawl.md, "Online"): against people over the game's own line (games/lms/arena-host.js), or looking on
 // tests read window.__brawl (bout, bodies, gestures, seen: the last gestures, loading, error, frames, ms, cam, wide, hold: the clock stands, run(s): so much further)
 import * as THREE from 'three';
@@ -247,7 +249,7 @@ const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id]
 const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', dash: 'Dash back', roll: 'Roll', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick', hyper: 'Hyper', ultra: 'Ultra hyper' };
 const IN = q.get('in') === 'lms', LAST = 'brawl.fight', was = (() => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } })(), or = (list, ...o) => o.find((x) => list.includes(x)), RIVALS = ['train', ...Object.keys(LEVELS)];
 const S = window.__brawl = { ids: [or(IDS, q.get('a'), IN && q.get('me'), was.a, 'punk-man'), or(IDS, q.get('b'), was.b, 'polar-bear')], level: or(RIVALS, q.get('rival'), was.level, 'normal'), match: null, foe: null, menu: false, bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
-const NET = IN && ['fight', 'watch'].includes(q.get('net')) ? q.get('net') : null, toGame = (m) => parent.postMessage(m, location.origin);
+const NET = IN && ['fight', 'watch', 'cup'].includes(q.get('net')) ? q.get('net') : null, toGame = (m) => parent.postMessage(m, location.origin);
 S.net = NET ? createFollower({ send: (m) => toGame({ brawl: 'in', m }) }) : null; S.live = false; S.wears = null; S.yaw0 = 0; if (NET) S.level = 'normal'; // live: the fight on the screen is the one online; wears: what the two in it wear; yaw0: where the camera begins
 if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
 
@@ -601,7 +603,7 @@ function chance() { // the cursor runs over the roster, slower and slower, and s
 let spins = 0;
 function lock() { if (spin || S.turn > 1) return; spins++; if (S.sound) { thuds.unlock(); thuds.play({ kind: 'hit', power: 1 }); } try { navigator.vibrate?.(12); } catch { /* not here */ } if (NET) lineUp(); else if (S.turn === 0) { S.turn = 1; menuLit(); } else start(); }
 function menuLit() {
-  const T = S.turn; $('menu').classList.toggle('vs', T === 2); $('vs').hidden = T !== 2; $('undo').hidden = T !== 1; $('ring').dataset.level = S.level; document.querySelector('#menu h1').textContent = T ? 'Choose your rival' : 'Choose your fighter'; $('go').textContent = NET ? 'Fight' : T ? (S.level === 'train' ? 'Practice' : 'Fight') : 'Ready';
+  const T = S.turn; $('menu').classList.toggle('vs', T === 2); $('vs').hidden = T !== 2; $('undo').hidden = T !== 1; $('ring').dataset.level = S.level; document.querySelector('#menu h1').textContent = T ? 'Choose your rival' : 'Choose your fighter'; $('go').textContent = NET === 'cup' ? 'Go in' : NET ? 'Fight' : T ? (S.level === 'train' ? 'Practice' : 'Fight') : 'Ready';
   figs.forEach((f, i) => {
     const id = S.ids[i], picked = T > i, src = art(id, picked ? 'ready' : 'stand'), p = f.querySelector('img'); f.classList.toggle('wait', T < i); f.classList.toggle('locked', picked);
     if (p.src !== src) { p.src = src; p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
@@ -625,10 +627,10 @@ function ending() {
   S.end = createEnding({ lost: w === 1 && !S.live }); B.pose(move, part, openHand(move) ? 0.3 : 1); board(false); for (const id of ['combo', 'name', 'top']) $(id).hidden = true;
   const E = $('ending'); E.style.setProperty('--side', document.querySelectorAll('.man')[w].style.getPropertyValue('--side')); E.querySelector('b').textContent = nameOf(w); E.querySelector('b').style.fontSize = nameOf(w).length > 8 ? `${(cam.aspect > 1.25 ? 64 : 104) / nameOf(w).length}vw` : ''; // a player's name can be long
   E.querySelector('dl').replaceChildren(...row('Rounds', `${S.match.wins[w]} : ${S.match.wins[1 - w]}`), ...row('Time left', Math.ceil(S.bout.left / TPS)), ...row('Best combo', `${S.best[w]} ${S.best[w] === 1 ? 'hit' : 'hits'}`));
-  E.className = ''; E.hidden = false; E.querySelector('footer span').textContent = S.live ? (NET === 'watch' ? 'Tap: back to the Arena' : 'Tap: next fight') : w ? 'Tap to go on' : 'Tap: next rival'; if (S.sound) thuds.play({ kind: 'land', power: 1.4 });
+  { const b = E.querySelectorAll('.won b')[1], cup = S.live && S.net.round === 2; b.textContent = cup ? 'Wins the cup' : 'Wins'; b.style.fontSize = cup ? `${cam.aspect > 1.25 ? 5.5 : 9.5}vw` : ''; } $('toMenu').hidden = S.live && cupOver(); E.className = ''; E.hidden = false; E.querySelector('footer span').textContent = S.live ? (NET === 'watch' || cupOver() ? 'Tap: back to the Arena' : S.net.round ? 'Tap: on to the next round' : 'Tap: next fight') : w ? 'Tap to go on' : 'Tap: next rival'; if (S.sound) thuds.play({ kind: 'land', power: 1.4 });
 }
 function ended(what) { // what the end wants now
-  if (S.live && (what === 'next' || what === 'menu')) { if (NET === 'watch') toGame({ brawl: 'leave' }); else { off(); if (what === 'next') lineUp(); else menu(true); } return; }
+  if (S.live && (what === 'next' || what === 'menu')) { if (NET === 'watch' || cupOver()) toGame({ brawl: 'leave' }); else { off(); if (what === 'next') lineUp(); else menu(true); } return; }
   if (what === 'menu') menu(true); else if (what === 'again') again(); else if (what === 'next') nextRival();
   else if (what === 'count' || what === 'over') {
     const E = $('ending'), n = $('left'); E.className = what; E.querySelector('.ask b').textContent = what === 'over' ? 'Game over' : 'Continue?'; E.querySelector('footer span').textContent = 'Tap to fight on';
@@ -639,18 +641,19 @@ function ended(what) { // what the end wants now
   E.addEventListener('pointerdown', (e) => { e.preventDefault(); if (S.sound) thuds.unlock(); from ??= { id: e.pointerId, x: e.clientX, y: e.clientY }; });
   E.addEventListener('pointerup', (e) => { if (from?.id !== e.pointerId) return; const far = Math.hypot(e.clientX - from.x, e.clientY - from.y) > 30; from = null; if (S.end && (far || !e.target.closest('#toMenu'))) ended(far ? S.end.swipe() : S.end.tap()); });
   E.addEventListener('pointercancel', (e) => { if (from?.id === e.pointerId) from = null; }); }
-$('go').onclick = lock; $('undo').onclick = () => { spins++; spin = 0; S.turn = 0; menuLit(); }; $('back').onclick = () => { if (S.loading) return; if (NET === 'watch') { toGame({ brawl: 'leave' }); return; } if (NET) { toGame({ brawl: 'give' }); off(); } menu(true); }; $('toMenu').onclick = () => { if (S.end) ended(S.end.swipe()); };
+$('go').onclick = lock; $('undo').onclick = () => { spins++; spin = 0; S.turn = 0; menuLit(); }; $('back').onclick = () => { if (S.loading) return; if (NET === 'watch') { toGame({ brawl: 'leave' }); return; } if (NET) { S.joined = false; toGame({ brawl: 'give' }); off(); } menu(true); }; $('toMenu').onclick = () => { if (S.end) ended(S.end.swipe()); };
 function nextRival() { let k = IDS.indexOf(S.ids[1]); do k = (k + 1) % IDS.length; while (IDS[k] === S.ids[0]); S.ids[1] = IDS[k]; start(); }
 // ---- online (brawl/net.js, docs/brawl.md "Online"): the game's page over us has the line to the server ----
 // you pick a fighter and wait; meanwhile the computer fights you, and a challenger comes into that fight. Then VS, and both phones play one fight
-const nameOf = (i) => (S.net?.crew.length ? S.net.crew[i].name : RIGGED[S.ids[i]].title);
-function lineUp() { const who = S.ids[0]; S.wears = null; toGame({ brawl: 'join', who, wear: outfitOf(who) }); S.ids[1] = any(others(who)); start(); }
+const nameOf = (i) => ((S.net?.crew.length && S.net.crew[i].name) || RIGGED[S.ids[i]].title);
+const roundName = (left) => ({ 2: 'Final', 4: 'Semifinal', 8: 'Quarterfinal' })[left] ?? `Round of ${left}`, cupOver = (N = S.net) => N.round > 0 && (N.ended?.won !== 0 || N.round === 2); // no further round for you
+function lineUp() { const who = S.ids[0]; S.joined = true; S.wears = null; toGame({ brawl: 'join', who, wear: outfitOf(who) }); S.ids[1] = any(others(who)); start(); }
 function off() { S.live = S.gone = false; S.wears = null; S.yaw0 = 0; S.net.drop(); document.body.classList.remove('live'); eye = null; } // no longer in a fight online
 const till = async (ok) => { while (!ok()) await new Promise((r) => setTimeout(r, 60)); };
 let meeting = 0;
 async function challenge() { // an opponent is there (looking on: two who fight)
   const N = S.net, id = N.id, mine = ++meeting, still = () => mine === meeting && N.id === id && N.crew.length && !N.ended; await till(() => !S.loading || S.error || !still()); if (!still()) return;
-  board(false); if (!S.menu) { S.called = NET === 'watch' ? '' : 'Challenger!'; if (S.sound) thuds.play({ kind: 'hit', power: 1.6 }); try { navigator.vibrate?.([30, 50, 30]); } catch { /* not here */ } await new Promise((r) => setTimeout(r, 1100)); S.called = ''; if (!still()) return; }
+  board(false); if (!S.menu) { S.called = NET === 'watch' ? '' : N.round ? `${roundName(N.round)}!` : 'Challenger!'; if (S.sound) thuds.play({ kind: 'hit', power: 1.6 }); try { navigator.vibrate?.([30, 50, 30]); } catch { /* not here */ } await new Promise((r) => setTimeout(r, 1100)); S.called = ''; if (!still()) return; }
   S.live = false; S.ids = N.crew.map((c) => c.who); S.wears = N.crew.map((c) => c.wear ?? null); if (S.ids.some((w) => !IDS.includes(w))) return; await start(); if (S.error || !still()) return;
   if (NET === 'watch') live(); else { toGame({ brawl: 'loaded' }); if (N.on) live(); else { menu(true); S.turn = 2; menuLit(); } } // VS stays until the other one is there too
 }
@@ -665,11 +668,15 @@ if (NET) {
   addEventListener('message', (e) => {
     if (e.source !== parent || !e.data?.arena) return; const what = S.net.take(e.data.arena);
     if (what === 'pair') challenge(); if (what === 'go') { if (NET === 'watch') challenge(); else live(); } if (what === 'again' && S.live) { S.match = S.net.match; S.bout = S.net.bout; }
+    if (NET === 'cup') { const N = S.net; // the line was gone: into the hall again; over before it began: on, or back to the board
+      if (what === 'list' && S.joined && N.cup?.open && !N.cup.you) toGame({ brawl: 'join', who: S.ids[0], wear: outfitOf(S.ids[0]) });
+      if ((what === 'end' || what === 'off') && !S.live && N.ended) { if (what === 'off' || cupOver()) toGame({ brawl: 'leave' }); else { off(); lineUp(); } return; } }
     if (what === 'off') { const were = S.live || S.turn > 1; off(); if (NET === 'watch') toGame({ brawl: 'leave' }); else if (were) { menu(true); document.querySelector('#menu h1').textContent = 'Called off: your rival did not come'; } }
   });
   toGame({ brawl: 'ready' });
 }
-function waitLit() { const N = S.net, text = !N || S.menu ? '' : S.live ? (N.quiet > 2.5 && !S.end ? 'Waiting for the line…' : NET === 'watch' ? 'Looking on' : '') : N.waits ? 'Waiting for a challenger' : ''; if (waitLit.was !== text) { waitLit.was = text; $('wait').textContent = text; $('wait').hidden = !text; } }
+const cupWait = (c) => { if (!c?.you || c.you === 'out') return ''; if (c.you === 'in') return 'Next round soon'; const s = Math.max(0, Math.ceil((c.at - c.now - (performance.now() - c.heard)) / 1000)); return `The cup begins in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function waitLit() { const N = S.net, text = !N || S.menu ? '' : S.live ? (N.quiet > 2.5 && !S.end ? 'Waiting for the line…' : NET === 'watch' ? 'Looking on' : '') : NET === 'cup' ? cupWait(N.cup) : N.waits ? 'Waiting for a challenger' : ''; if (waitLit.was !== text) { waitLit.was = text; $('wait').textContent = text; $('wait').hidden = !text; } }
 view.start(); (S.asApp = () => gameApp({ busy: () => $('menu').hidden }))();
 if (NET === 'watch') S.loading = false; else if (['a', 'b', 'rival'].some((k) => q.has(k))) start(false); else { S.loading = false; $('load').hidden = true; menu(true); }
 </script>
