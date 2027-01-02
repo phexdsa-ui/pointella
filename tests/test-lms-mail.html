@@ -18,6 +18,7 @@
 import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
 import { createLobby } from '../server/lms/match.js';
 import { VERSION } from '../games/lms/sync.js';
+import { kOf } from '../games/lms/build.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -79,15 +80,18 @@ try {
   bob.say({ t: 'mail', do: 'send', who: mine, text: 'pirates at 520:510, <b>come</b>' });
   check('the pill and the dot', await until(() => /Mail from Bob/.test($('hintText').textContent) && $('cam-mail').classList.contains('new'), 3000), $('hintText').textContent);
   await tap($('cam-mail')); await tap(await until(() => item('Bob'), 3000) && item('Bob'));
-  check('as text, never as markup', await until(() => vis(q('.pp-body')), 3000) && !q('.pp-body b') && q('.pp-body').textContent.includes('<b>come</b>'));
-  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key fits`, fits()); }
+  const lines = () => [...d.querySelectorAll('#people .pp-chain .msg')], field = () => q('.pp-chain textarea');
+  check('his chain opens: as text, never as markup', await until(() => vis(q('.pp-chain')) && lines().length === 1, 3000) && !q('.pp-chain .tx b') && lines()[0].querySelector('.tx').textContent.includes('<b>come</b>') && q('.pp-chain .gl-name').textContent === 'Bob');
+  check('read: no dot any more', await until(() => !$('cam-mail').classList.contains('new'), 3000));
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340], [1100, 700]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); const l = q('.pp-chain .gl-lines').getBoundingClientRect(), s = q('.pp-chain .gl-write').getBoundingClientRect();
+    check(`${W}x${H}: every key fits, the letters over the field${W >= 680 ? ', the list beside them' : ''}`, fits() && l.height > 60 && l.bottom <= s.top && s.bottom <= H && vis(q('.pp-mail')) === (W >= 680), `${l.height | 0} ${s.bottom | 0}`); }
   frame.style.width = ''; frame.style.height = ''; await wait(100);
-  await tap(keyOf(d, 'Reply'));
-  check('Reply is to Bob', vis(q('.pp-text')) && q('.pp-to').textContent === 'To Bob' && !vis(q('.pp-whom')));
-  await tap(q('.pp-send')); check('an empty one stays', /Write something/.test(q('.pp-say').textContent));
-  q('.pp-text').value = 'on my way'; await tap(q('.pp-send'));
-  check('sent, with what it answers', await until(() => bob.last('mail').list[0]?.text === 'on my way' && q('.pp-say').textContent === 'Sent to Bob', 3000) && bob.last('mail').list[0].re.startsWith('pirates at'), q('.pp-say').textContent);
-  await tap(q('.pp-body .at'));
+  await tap(q('.pp-chain .gl-write button')); check('an empty one stays', bob.last('chains')?.list.at(0)?.last.me !== false);
+  field().value = 'on my way'; await tap(q('.pp-chain .gl-write button'));
+  check('the answer stands under it, at the right, and Bob has it in one chain too', await until(() => lines().length === 2 && lines()[1].classList.contains('mine') && field().value === '' && bob.last('chains').list.length === 1 && bob.last('chains').list[0].last.text === 'on my way', 3000));
+  bob.say({ t: 'mail', do: 'send', who: mine, text: 'good' });
+  check('his next letter comes in while you look, read at once', await until(() => lines().length === 3 && !L.peopleView.unread, 3000));
+  await tap(q('.pp-chain .at'));
   check('a tap on the place: the page goes, the map looks there', await until(() => !L.peopleView.isOpen && L.placeCard.isOpen, 3000));
 
   section('a place from the map');
@@ -98,7 +102,9 @@ try {
   check('a new mail with it', vis(q('.pp-text')) && /\d{3}:\d{3}/.test(q('.pp-text').value) && vis(q('.pp-in-to')), q('.pp-text').value);
   await tap(q('.pp-send')); check('it asks to whom', /To whom/.test(q('.pp-say').textContent));
   q('.pp-in-to').value = `Bob #${bob.last('me').no}`; await tap(q('.pp-send'));
-  check('sent', await until(() => bob.last('mail').list.length >= 2 && /520:510/.test(bob.last('mail').list.map((x) => x.text).join()), 3000));
+  check('sent, and it stands in Bob\'s chain', await until(() => bob.last('chains').list[0].last.text.includes('520:510') && vis(q('.pp-chain')) && /520:510/.test(lines().at(-1)?.textContent), 3000));
+  await tap(q('.pp-chain .danger')); await wait(50); check('your copy goes on a second tap only', lines().length > 0);
+  await tap(q('.pp-chain .danger')); check('…then it is gone, Bob keeps his', await until(() => vis(q('.pp-mail')) && !item('Bob'), 3000) && bob.last('chains').list.length === 1);
 
   section('the whole Wing, and while you were away');
   check('no Wing key without a Wing', !vis(q('.pp-towing')));
@@ -116,6 +122,21 @@ try {
   check('one mail says what was lost', await until(() => /Pirates destroyed your/.test(item('While you were away')?.textContent), 3000), item('While you were away')?.textContent);
   await tap(item('While you were away')); await tap(keyOf(d, 'Delete')); await tap(keyOf(d, 'Delete'));
   check('deleted with a second tap', await until(() => vis(q('.pp-mail')) && !item('While you were away'), 3000));
+
+  section('the repair card');
+  const far = gx.gal.systems.findIndex((x, i) => i !== me.sys && !gx.records.has(i)), st = (id, kind, f) => ({ id, kind, team: me.team, owner: 0, x: 300, y: 300, hp: kOf({ kind }).hp * f, lv: 1, built: true, since: 0 });
+  gx.records.set(far, { at: Date.now(), wore: Date.now(), deps: [], structs: [st(501, 'turret', 0.2), st(502, 'solar', 0.45)] }); for (const id of [501, 502]) gx.builder(far, id, token);
+  const P = () => [...lobby.matches].find((m) => m.sys === me.sys).g, seat = () => [...lobby.matches].find((m) => m.sys === me.sys).seats.get(token).pid; Object.assign(P().P(seat()), { ore: 500, ice: 500, gas: 500 });
+  lobby.step(61); lobby.step(0.1);
+  check('a mail says so', await until(() => item('2 structures need you')?.classList.contains('new'), 4000), says('.pp-item').join(' | '));
+  await tap(item('2 structures need you')); const rows = () => [...d.querySelectorAll('#people .mc-row')].filter(vis);
+  check('Nova\'s picture and each structure\'s icon are there', await until(() => q('.mc-face')?.naturalWidth > 0, 3000) && rows().length && rows().every((r) => r.querySelector('.ti').childElementCount > 0 || r.querySelector('.ti').style.cssText.length > 3), rows().map((r) => r.querySelector('.ti').outerHTML.slice(0, 80)).join(' '));
+  check('a card: each with its health, its time and what it costs; the worst first', await until(() => rows().length === 2, 3000) && /Turret/.test(rows()[0].textContent) && /gone in/.test(rows()[0].textContent) && rows().every((r) => r.querySelector('.mc-bar') && vis(r.querySelector('.mc-pay'))), rows().map((r) => r.textContent).join(' | '));
+  check('…and when the mail goes', /goes in/.test(q('.mc-foot').textContent), q('.mc-foot').textContent);
+  for (const [W, H] of [[320, 560], [412, 780], [780, 340]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(120); check(`${W}x${H}: every key of it fits`, fits()); }
+  frame.style.width = ''; frame.style.height = ''; await wait(100);
+  await tap(rows()[0].querySelector('.mc-pay')); check('one repaired: it leaves the card', await until(() => rows().length === 1 && /Solar/.test(rows()[0].textContent), 3000));
+  await tap(q('.mc-all')); check('Repair all: the mail goes by itself', await until(() => vis(q('.pp-mail')) && !item('need'), 3000) && gx.records.get(far).structs.every((s) => s.hp === kOf(s).hp));
 
   section('delete my data');
   await tap(q('[data-tab="you"]')); check('what is kept is told', /On the game's server/.test(q('.pp-more').textContent));

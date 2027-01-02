@@ -610,7 +610,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #wings .wg-name { flex: 1; min-width: 0; font: 400 16px/1.1 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #wings .wg-lv, #wings .k { font: 400 13px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
 #wings .wg-lv .k { margin-right: 3px; }
-#wings .wg-tabs { flex: none; }
+#wings .wg-tabs { flex: none; } #wings .pt-tab b { position: absolute; right: 3px; top: 3px; margin: 0; }
 #wings .wg-pane { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; overflow: hidden auto; touch-action: pan-y; }
 #wings .wg-sum { display: flex; align-items: center; gap: 8px; font: 400 15px/1 var(--font-display); color: var(--ink); flex: none; padding: 0 4px; }
 #wings .wg-sum .ti { width: 22px; height: 22px; }
@@ -1262,6 +1262,25 @@ body:is([data-fight], [data-space]) #hint { position: fixed; left: 50%; right: a
 /* a person's name in the chat or a list, to tap */
 .who { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 #chat .lines .who { padding: 4px 0; margin: -4px 0; }
+/* the Wing's overview and its notices (docs/lms/wings.md, wing-view.js, notice-list.js) */
+#wings .wg-over { gap: 12px; } #wings .wo-left, #wings .wo-right { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: none; }
+#wings .wo-banner { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 16px; border: 1.5px solid var(--w); background: linear-gradient(90deg, color-mix(in srgb, var(--w) 26%, transparent), color-mix(in srgb, var(--w) 5%, transparent)); } #wings .wo-banner .crest { flex: none; } #wings .wo-banner > span { min-width: 0; }
+#wings .wo-name { display: block; font: 400 22px/1.1 var(--font-display); color: var(--w); overflow-wrap: anywhere; } #wings .wo-sub { display: block; margin-top: 5px; font: 500 14px/1.2 var(--font-text); color: var(--ink-muted); }
+#wings .wo-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#wings .wo-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 9px 4px; border-radius: 14px; border: 1px solid transparent; background: var(--night-700); color: var(--ink); } #wings button.wo-tile { border-color: var(--rim-strong); cursor: pointer; }
+#wings .wo-tile .ti { width: 26px; height: 26px; } #wings .wo-tile .n { font: 400 17px/1 var(--font-display); } #wings .wo-tile .w { max-width: 100%; text-align: center; font: 500 13px/1.15 var(--font-text); color: var(--ink-muted); overflow-wrap: anywhere; }
+#wings .wo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; font: 400 16px/1.1 var(--font-display); color: var(--ink); }
+#wings .wg-row.nt { flex-wrap: wrap; flex: none; } #wings .nt-mid { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 3px; } #wings .nt-mid b { font-weight: 600; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; } #wings .nt-mid small { font-size: 13px; line-height: 1.25; color: var(--ink-muted); }
+#wings .wg-over .nt-mid b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; }
+#wings .nt-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; } #wings .nt-keys span { overflow-wrap: anywhere; } #wings .nt-none { margin: 0; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); }
+#wings .nt-top { display: flex; flex: none; } #wings .nt-mute { display: flex; align-items: center; gap: 10px; min-height: 44px; flex: none; color: var(--ink); font: 500 15px/1.2 var(--font-text); } #wings .nt-mute input { width: 24px; height: 24px; flex: none; accent-color: var(--dot); }
+#wings .nt-form { display: flex; flex-direction: column; gap: 10px; flex: 1 0 auto; } #wings .nt-head { font: 400 17px/1.1 var(--font-display); color: var(--ink); } #wings .nt-side, #wings .nt-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; } #wings .nt-two { display: flex; flex-direction: column; gap: 12px; }
+#wings .nt-form small { color: var(--ink-muted); font: 500 13px/1.25 var(--font-text); } #wings .nt-chips, #wings .nt-when, #wings .nt-opts { display: flex; flex-wrap: wrap; gap: 8px; } #wings .nt-chips .pt-chip { height: 44px; padding: 0 14px; background: var(--night-700); color: var(--ink-muted); cursor: pointer; } #wings .nt-chips .pt-chip.on { color: var(--dot-soft); background: var(--night-600); }
+#wings .nt-chips.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } #wings .nt-chips.week .pt-chip { padding: 0; justify-content: center; }
+#wings .nt-form :is(input, textarea) { box-sizing: border-box; min-width: 0; border-radius: 12px; border: 1.5px solid var(--rim-strong); background: var(--night-800); color: var(--ink); color-scheme: dark; font: 500 16px/1.3 var(--font-text); } #wings .nt-form input { height: 44px; padding: 0 12px; } #wings .nt-form textarea { width: 100%; padding: 10px 12px; resize: none; flex: none; }
+#wings .nt-when label { display: flex; align-items: center; gap: 6px; color: var(--ink-muted); font: 500 14px/1 var(--font-text); } #wings .nt-opts input { flex: 1 1 120px; } #wings .wg-why:empty { display: none; }
+@media (min-width: 700px) { #wings .wg-over:not([hidden]) { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-content: start; } #wings .nt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } }
+@media (max-height: 420px) { #wings .wg-tabs .pt-tab { flex-direction: row; gap: 6px; height: 40px; } #wings .wg-tabs .pt-tab.on { height: 44px; } #wings .wo-tile { padding: 6px 4px; } #wings .wo-tile .ti { width: 20px; height: 20px; } #wings .nt-form textarea { height: 48px; } }
 #wings .wg-row .who { min-height: 36px; font-weight: 500; }
 #cmdCard .cc-person { min-height: 44px; margin-top: 4px; }
 /* the mail (docs/lms/mail.md) */
@@ -1283,6 +1302,17 @@ body:is([data-fight], [data-space]) #hint { position: fixed; left: 50%; right: a
 #people .pp-re { padding-left: 10px; border-left: 3px dotted var(--rim-strong); overflow-wrap: anywhere; }
 #cam-mail.new::after { content: ''; position: absolute; right: 0; top: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--mood-rose); box-shadow: 0 0 8px var(--mood-rose); }
 #people .at { padding: 7px 12px; }
+/* a mail you can use (docs/lms/mail.md, mail-cards.js) */
+#people .mc { display: flex; flex-direction: column; gap: 10px; flex: none; padding: 14px; border-radius: 18px; border: 1px solid var(--rim-strong); background: var(--night-800); } #people .mc p { margin: 0; }
+#people .mc small { color: var(--ink-muted); font-size: 13px; } #people .mc-top { display: flex; align-items: center; gap: 12px; } #people .mc-top > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; } #people .mc-top .ti { width: 40px; height: 40px; flex: none; }
+#people .mc-face { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none; } #people .mc-rows { display: flex; flex-direction: column; gap: 7px; }
+#people .mc-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 12px; border-radius: 13px; background: var(--night-900); } #people .mc-row > .ti { width: 30px; height: 30px; flex: none; }
+#people .mc-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; } #people .mc-bar { height: 5px; margin-top: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--c) calc(var(--f) * 100%), var(--rim) 0); }
+#people .mc-pay { --c: var(--dot); } #people .mc .no { opacity: .55; } #people .mc-keys { display: flex; flex-wrap: wrap; gap: 8px; } #people .mc-keys .pt-key { flex: 1 1 130px; justify-content: center; }
+#people .mc-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; } #people .pp-goes { margin: 0; color: var(--ink-muted); font-size: 13px; }
+/* letters with one player (chain-list.js): a chain among the mails, and the chat-like page */
+#people .pp-item > .pt-mood { width: 24px; height: 24px; flex: none; align-self: center; box-sizing: border-box; border: 1.5px solid; border-radius: 8px; background: var(--night-900); box-shadow: none; display: grid; place-items: center; } #people .pp-item > .pt-mood::after { content: attr(data-ini); font: 400 12px/1 var(--font-display); }
+#people .gl-write textarea { flex: 1; min-width: 0; width: auto; min-height: 44px; max-height: 120px; resize: none; } #people .pp-chain .cl-older { align-self: center; margin: 0 auto 6px; display: flex; } #people .cl-re { display: block; margin-bottom: 3px; padding-left: 8px; border-left: 3px dotted var(--rim-strong); color: var(--ink-muted); font-size: 12px; }
 /* the group chats (docs/lms/mail.md, group-list.js); a line looks as in the chat panel */
 #chat #chatGroups { margin-top: auto; } #chat #chatGroups[hidden] + #chatTranslate { margin-top: auto; }
 #chat #chatTranslate em { position: absolute; right: 2px; top: 0; padding: 0 5px; border-radius: 9px; background: var(--night-900); color: var(--ink-muted); font: 400 10px/16px var(--font-display); }
@@ -1324,7 +1354,7 @@ body:is([data-fight], [data-space]) #hint { position: fixed; left: 50%; right: a
 #people .ev-by { align-self: flex-start; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--dot-soft); font: inherit; }
 #people p.ev-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 #people .pp-new-event > input { flex: 0 0 auto; }
-#people .ev-at { color-scheme: dark; }
+#people .ev-at { color-scheme: dark; } #people .ev-every { display: flex; align-items: center; gap: 10px; min-height: 44px; } #people .ev-every input { flex: none; width: 24px; height: 24px; accent-color: var(--dot); } #people .ev-again { color: var(--mood-mint); }
 
 /* ---------- the start: repairing your mothership (repair-view.js, docs/lms/repair-start.md) ----------
    body[data-fix="<scene>"]: the page's buttons wake one after another, each with the scene that needs it */

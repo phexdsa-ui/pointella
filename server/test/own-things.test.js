@@ -70,6 +70,11 @@ test('your own limits count over the galaxy, Repair all mends everywhere, saving
   run(lobby, 62); gx.records.get(far).wore = Date.now() - 2 * DAY; run(lobby, 62);
   const back = phone(lobby, 'Ann', ann.token); run(lobby, 1); back.say({ t: 'mail' });
   const text = JSON.stringify(back.last('mail').list);
-  for (const line of ['saved your turret', 'falls apart in a few hours', 'below half its health', 'fell apart: nobody repaired it']) assert.ok(text.includes(line), `${line}: ${text}`);
+  for (const line of ['saved your turret', 'fell apart: nobody repaired it']) assert.ok(text.includes(line), `${line}: ${text}`);
+  // the card: what is still to save, and one of it repaired from the mail
+  const card = () => back.last('mail').list.find((x) => x.kind === 'worn')?.things; gx.records.set(far, { ...gx.records.get(far), structs: [struct(503, 'turret', team, 0, 0.3), struct(504, 'solar', team, 0, 0.45)], at: Date.now(), wore: Date.now() }); for (const id of [503, 504]) gx.builder(far, id, ann.token); run(lobby, 62); back.say({ t: 'mail' });
+  assert.deepEqual(card().map((x) => [x.id, x.kind, x.sys, x.worn]).sort(), [[503, 'turret', far, 'half'], [504, 'solar', far, 'half']]);
+  Object.assign(m.g.P(back.pid), { ore: 500, ice: 500 }); back.say({ t: 'mend', sys: far, id: 503 }); assert.equal(back.last('mended').n, 1); assert.deepEqual(card().map((x) => x.id), [504]);
+  back.say({ t: 'mend' }); assert.equal(card(), undefined, 'all whole: the mail is gone');
   bob.close(); back.close(); run(lobby, CHILL_DROP_S + EMPTY_S + 2);
 });

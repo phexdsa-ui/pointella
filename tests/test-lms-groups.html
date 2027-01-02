@@ -125,9 +125,9 @@ try {
   check('gone from your list, Bob leads now', await until(() => vis(q('.pp-mail')) && !item('Gate guard') && bob.last('group').group.head === true, 3000));
 
   section('Delete read');
-  const mine = bob.last('group') && (bob.say({ t: 'people' }), bob.last('people').friends[0].id);
-  bob.say({ t: 'mail', do: 'send', who: mine, text: 'first' }); await until(() => item('first'), 3000); await tap(item('first')); await wait(100); await tap(keyOf(q('.pp-letter'), 'Back'));
-  bob.say({ t: 'mail', do: 'send', who: mine, text: 'second' }); await until(() => item('second'), 3000);
+  const gx = lobby.galaxy; gx.wings.act(bob.token, me.team, 'Bob', { do: 'found', name: 'Sky Talons', tag: 'SKYT' }); gx.wings.act(token, me.team, 'Ann', { do: 'apply', id: 1 }); gx.wings.act(bob.token, me.team, 'Bob', { do: 'accept', who: gx.idOf(token) });
+  bob.say({ t: 'mail', do: 'wing', text: 'first' }); await until(() => item('first'), 3000); await tap(item('first')); await wait(100); await tap(keyOf(q('.pp-letter'), 'Back'));
+  bob.say({ t: 'mail', do: 'wing', text: 'second' }); await until(() => item('second'), 3000);
   await tap(keyOf(d, 'Delete read')); check('it asks once more', !!item('first')); await tap(keyOf(d, 'Delete read'));
   check('the read one went, the new one stays', await until(() => !item('first') && item('second'), 3000));
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createPeople } from '../lms/people.js';
 import { createSocial } from '../lms/social.js';
 import { createMail, cleanMail, MAIL } from '../lms/mail.js';
+import { PAGE } from '../lms/chains.js';
 import { createGroups, GROUPS } from '../lms/groups.js';
 import { openDisk } from '../lms/disk.js';
 import { createLobby } from '../lms/match.js';
@@ -19,44 +20,68 @@ async function world(news = []) {
   return { disk, now, people, social, make, mail: make(), ann, bob, cat, id: (t) => people.of(t).id, later: (ms) => { clock += ms; }, befriend(a, b) { social.act(a, { do: 'ask', who: people.of(b).id }); social.act(b, { do: 'accept', who: people.of(a).id }); } };
 }
 
-test('a letter: cleaned, unread, read, kept, deleted; there after a restart', async () => {
-  const { mail, make, ann, bob, id } = await world();
+const with_ = (mail, me, who) => mail.chains.open(me, who)?.lines.map((x) => [x.me, x.text]);
+test('a letter: cleaned, into one chain on both sides, unread, seen; each side deletes its own; there after a restart', async () => {
+  const { mail, make, ann, bob, id } = await world(), [A, B] = [id(ann), id(bob)];
   assert.equal(cleanMail('  a\u0000b\r\nc\n\n\n\nd  '), 'ab\nc\n\nd'); assert.equal(cleanMail('x'.repeat(900)).length, MAIL.text);
-  assert.equal(mail.send(ann, id(bob), '  ').why, 'Write something first');
-  assert.equal(mail.send(ann, id(bob), 'Meet at C25 512:488', { re: 'where\nare you' }).to, bob);
-  const [x] = mail.view(bob).list; assert.deepEqual([x.name, x.text, x.re, x.read], ['Ann', 'Meet at C25 512:488', 'where are you', false]);
-  assert.equal(mail.view(bob).unread, 1); assert.ok(!JSON.stringify(mail.view(bob)).includes(ann), 'no key in it');
-  mail.act(bob, { do: 'read', n: x.n }); mail.act(bob, { do: 'keep', n: x.n, on: true });
-  const again = make(); assert.deepEqual([again.view(bob).unread, again.view(bob).list[0].kept], [0, true]);
-  assert.equal(again.act(ann, { do: 'del', n: x.n }).ok, false, 'not someone else\'s');
-  again.act(bob, { do: 'del', n: x.n }); assert.equal(make().view(bob).list.length, 0);
+  assert.equal(mail.send(ann, B, '  ').why, 'Write something first');
+  assert.equal(mail.send(ann, B, 'Meet at C25 512:488', { re: 'where\nare you' }).to, bob); mail.send(bob, A, 'coming'); mail.send(ann, B, 'good');
+  assert.equal(mail.view(bob).list.length, 0, 'not in the box'); assert.equal(mail.chains.list(B).length, 1, 'one chain');
+  const [c] = mail.chains.list(B); assert.deepEqual([c.name, c.who, c.last.text, c.last.me, c.unread], ['Ann', A, 'good', false, 1], 'writing back is having read');
+  assert.deepEqual(with_(mail, B, A), [[false, 'Meet at C25 512:488'], [true, 'coming'], [false, 'good']]); assert.equal(mail.chains.open(B, A).lines[0].re, 'where are you');
+  assert.ok(!JSON.stringify([mail.chains.list(B), mail.chains.open(B, A)]).includes(ann), 'no key in it');
+  mail.chains.seen(B, A); const again = make(); assert.equal(again.chains.list(B)[0].unread, 0); assert.equal(again.chains.open(A, B).lines.length, 3);
+  again.chains.del(B, A); const third = make(); assert.deepEqual([third.chains.list(B).length, third.chains.list(A).length], [0, 1], 'theirs stays');
+});
+
+test('a chain has no end: a year later all is there, in parts', async () => {
+  const { mail, make, ann, bob, id, later } = await world();
+  for (let i = 1; i <= PAGE + 20; i++) { assert.ok(mail.send(ann, id(bob), `n${i}`, { near: true }).ok); later(3600000 / MAIL.friends); }
+  later(400 * DAY); mail.sweep(); const m = make(), c = m.chains.open(id(bob), id(ann));
+  assert.deepEqual([c.lines.length, c.lines[0].text, c.more], [PAGE, 'n21', true]);
+  const o = m.chains.open(id(bob), id(ann), c.lines[0].n); assert.deepEqual([o.lines.length, o.lines[0].text, o.more], [20, 'n1', false]);
+});
+
+test('letters from before the chains move into them, an invitation stays a mail', async () => {
+  const { disk, make, ann, bob, id } = await world(), [A, B] = [id(ann), id(bob)], at = 1e12 - DAY, put = (n, x) => disk.put('mail', `${B}:${n}`, { n, at: at + n, read: false, kept: false, kind: 'player', from: A, name: 'Ann', text: `t${n}`, ...x });
+  put(2, { re: 'hm' }); put(1, { read: true }); put(3, { ev: 'e1', title: 'Hall night' });
+  const m = make(); assert.deepEqual(with_(m, B, A), [[false, 't1'], [false, 't2']]); assert.equal(m.chains.list(B)[0].unread, 1); assert.equal(m.chains.open(B, A).lines[0].at, at + 1);
+  assert.deepEqual(m.view(bob).list.map((x) => x.text), ['t3']); assert.equal(make().chains.open(B, A).lines.length, 2, 'once');
 });
 
 test('limits: strangers 3 an hour, friends and Wing more; friends only; the blacklist without a word', async () => {
-  const { mail, social, ann, bob, cat, id, later, befriend } = await world();
+  const w_ = await world(), { mail, social, ann, bob, cat, id, later, befriend } = w_;
+  const dan = T(9); w_.people.touch(dan, 'Dan', 0); mail.send(dan, id(ann), 'hello'); for (let i = 0; i < MAIL.strangers + 1; i++) assert.ok(mail.send(ann, id(dan), 'an answer').ok, 'who wrote to you gets an answer');
   for (let i = 0; i < MAIL.strangers; i++) assert.ok(mail.send(ann, id(i % 2 ? bob : cat), `n${i}`).ok);
   assert.match(mail.send(ann, id(bob), 'x').why, /not your friends/);
   assert.ok(mail.send(ann, id(bob), 'Wing', { near: true }).ok);
   later(3600000); assert.ok(mail.send(ann, id(bob), 'x').ok);
   mail.act(bob, { do: 'only', on: true }); assert.match(mail.send(ann, id(bob), 'x').why, /friends and their Wing only/);
   befriend(ann, bob); assert.ok(mail.send(ann, id(bob), 'friend').ok);
-  const n = mail.view(bob).list.length;
+  const n = mail.chains.open(id(bob), id(ann)).lines.length;
   social.act(bob, { do: 'block', who: id(ann) }); mail.act(bob, { do: 'only', on: false });
-  assert.deepEqual(mail.send(ann, id(bob), 'hey'), { ok: true, to: null }); assert.equal(mail.view(bob).list.length, n);
+  assert.deepEqual(mail.send(ann, id(bob), 'hey'), { ok: true, to: null }); assert.equal(mail.chains.open(id(bob), id(ann)).lines.length, n); assert.equal(mail.chains.open(id(ann), id(bob)).lines.at(-1).text, 'hey', 'it looks sent');
   assert.match(mail.send(bob, id(ann), 'x').why, /unblock/);
 });
 
-test('a full box drops the oldest, kept ones stay; 30 days', async () => {
-  const { mail, ann, bob, id, later, disk } = await world();
-  for (let i = 0; i < MAIL.box; i++) { assert.ok(mail.send(ann, id(bob), `n${i}`, { near: true }).ok); later(3600000 / MAIL.friends); }
-  const first = mail.view(bob).list.at(-1); mail.act(bob, { do: 'keep', n: first.n, on: true });
-  later(3600000); mail.send(ann, id(bob), 'last', { near: true });
+test('a full box drops the oldest, kept ones stay; every mail has its time', async () => {
+  const { mail, ann, bob, id, later, disk } = await world(), note = (text) => mail.event(id(bob), { id: 'e', title: 'Hall' }, text);
+  for (let i = 0; i < MAIL.box; i++) { assert.ok(note(`n${i}`)); later(1000); }
+  const first = mail.view(bob).list.at(-1); mail.act(bob, { do: 'keep', n: first.n, on: true }); note('last');
   const texts = mail.view(bob).list.map((x) => x.text); assert.equal(texts.length, MAIL.box);
   assert.ok(texts.includes('n0') && !texts.includes('n1') && texts[0] === 'last');
-  for (const x of mail.view(bob).list) mail.act(bob, { do: 'keep', n: x.n, on: true });
-  later(3600000); assert.match(mail.send(ann, id(bob), 'x').why, /full/);
+  for (const x of mail.view(bob).list) mail.act(bob, { do: 'keep', n: x.n, on: true }); assert.equal(note('x'), false, 'all kept: full');
   for (const x of mail.view(bob).list.slice(1)) mail.act(bob, { do: 'keep', n: x.n, on: false });
-  later(31 * DAY); mail.sweep(); assert.equal(disk.all('mail').length, 1);
+  assert.equal(mail.view(bob).list.at(-1).until - mail.view(bob).list.at(-1).at, MAIL.life.event * DAY);
+  later(8 * DAY); mail.sweep(); assert.equal(disk.all('mail').length, 1, 'events 7 days');
+  later(90 * DAY); mail.sweep(); assert.equal(disk.all('mail').length, 0, 'a kept one 90 days');
+});
+
+test('the repair card: one, with what needs it now, gone by itself when nothing does', async () => {
+  let need = [{ id: 1 }, { id: 2 }]; const w = await world(), mail = createMail({ disk: w.disk, people: w.people, social: w.social, now: w.now, things: () => need });
+  mail.worn(w.bob); mail.worn(w.bob); const v = mail.view(w.bob); assert.deepEqual([v.list.length, v.unread, v.list[0].things.length], [1, 1, 2]);
+  need = []; assert.equal(mail.view(w.bob).list.length, 0); assert.equal(w.disk.all('mail').length, 0);
+  need = [{ id: 1 }]; mail.worn(w.bob); w.later(4 * DAY); assert.equal(mail.view(w.bob).list.length, 0, '3 days');
 });
 
 test('while you were away: lines gather in one mail until it is read; news for everyone', async () => {
@@ -86,7 +111,8 @@ test('through the lobby: a letter, the Wing\'s mail, a lost building while away'
   ann.say({ t: 'galaxy', name: 'Ann', team: 0 }); bob.say({ t: 'galaxy', name: 'Bob', team: 0 });
   ann.say({ t: 'people' }); const who = ann.last('people').met[0].id; bob.say({ t: 'me' });
   ann.say({ t: 'mail', do: 'send', name: `Bob #${bob.last('me').no}`, text: 'hi' });
-  assert.equal(ann.last('mailed').to, 'Bob'); assert.deepEqual([bob.last('mail').unread, bob.last('mail').got.name], [1, 'Ann']);
+  assert.equal(ann.last('mailed').to, 'Bob'); assert.deepEqual([bob.last('chains').list[0].unread, bob.last('chains').got.name], [1, 'Ann']);
+  bob.say({ t: 'chains', do: 'open', who: bob.last('chains').list[0].who }); assert.deepEqual([bob.last('chain').chain.lines[0].text, bob.last('chains').list[0].unread, ann.last('chains').list[0].last.me], ['hi', 0, true]);
   bob.say({ t: 'mail', do: 'wing', text: 'x' }); assert.match(bob.last('no').why, /founder/);
   ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' }); bob.say({ t: 'wing', do: 'apply', id: 1 });
   bob.close(); ann.say({ t: 'wing', do: 'accept', who }); ann.say({ t: 'mail', do: 'wing', text: 'Meet at the Heart' });
@@ -109,9 +135,9 @@ test('delete my data: nothing of the person is left, in lists, mails, the Wing, 
   const copy = gx.copy(lobby.matches);
   ann.say({ t: 'erase' }); assert.equal(ann.last('erased'), undefined, 'not without sure');
   ann.say({ t: 'erase', sure: true }); assert.ok(ann.last('erased'));
-  bob.say({ t: 'people' }); bob.say({ t: 'mail' });
-  assert.equal(bob.last('people').friends.length, 0); assert.equal(bob.last('mail').list[0].name, 'Someone who left');
-  const rest = ['people', 'social', 'mail', 'mailbox', 'galaxy'].flatMap((k) => disk.all(k)); const text = JSON.stringify(rest);
+  bob.say({ t: 'people' }); bob.say({ t: 'chains' });
+  assert.equal(bob.last('people').friends.length, 0); assert.equal(bob.last('chains').list[0].name, 'Someone who left');
+  const rest = ['people', 'social', 'mail', 'mailbox', 'chain', 'chainline', 'galaxy'].flatMap((k) => disk.all(k)); const text = JSON.stringify(rest);
   assert.ok(!text.includes(ann.token) && !text.includes(who), 'neither key nor id'); assert.equal(gx.wings.size, 0);
   gx.take(JSON.parse(JSON.stringify(copy))); // the lobby cleans copies first (people.renewed): through a hello
   const next = createLobby({ seed: () => 5, disk, news: [], ...seal }), old = phone(next, { gal: gx.seed, galAt: Date.now() + 1e6 });
@@ -156,8 +182,8 @@ test('a group: blocked people are not heard, limits, 30 days, the last one out, 
   groups.act(bob, { do: 'leave', g }); assert.equal(disk.all('group').length, 0);
 });
 test('delete read: read mails go, kept and new ones stay', async () => {
-  const { mail, ann, bob, id } = await world([{ id: 'a', at: 1e12, title: 'Hello', text: 'x' }]);
-  for (const x of ['one', 'two', 'three']) mail.send(ann, id(bob), x, { near: true });
+  const { mail, bob, id } = await world([{ id: 'a', at: 1e12, title: 'Hello', text: 'x' }]);
+  for (const x of ['one', 'two', 'three']) mail.event(id(bob), { id: 'e', title: 'Hall' }, x);
   const by = (t) => mail.view(bob).list.find((x) => x.text === t).n; mail.act(bob, { do: 'read', n: by('one') }); mail.act(bob, { do: 'read', n: by('two') }); mail.act(bob, { do: 'keep', n: by('two'), on: true }); mail.act(bob, { do: 'read', n: 'news:a' });
   assert.ok(mail.act(bob, { do: 'tidy' }).ok); assert.deepEqual(mail.view(bob).list.map((x) => x.text), ['three', 'two']);
 });

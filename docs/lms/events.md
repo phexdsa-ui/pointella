@@ -19,7 +19,7 @@ The Aerie's board ([wings.md](wings.md), step 5) is something else: matches open
   `Date.UTC`, whose months count from 0. The list is empty until Phex wants one.
 - **For the Wing**: its founder and stewards make them on the page: a name, a time, a place ("C25 512:488", or Here for
   the place you look at) and a few words. From 5 minutes to 60 days ahead, ten at a time, an hour long (**choices**).
-  The maker counts as coming. To change one, cancel it and make it anew (**choice**).
+  "Every week" opens next week's as soon as one is over, and everybody answers anew. The maker counts as coming. To change one, cancel it and make it anew (**choice**).
 - **The Wing ranking**, every Monday at 00:00 UTC, stands there by itself.
 
 ## What it does
@@ -28,6 +28,7 @@ The Aerie's board ([wings.md](wings.md), step 5) is something else: matches open
   place is a key that takes you there ([coordinates.md](coordinates.md)).
 - **Yes, Maybe, No**, changed as often as you like. The Wing sees who comes by name; an event for everybody shows only
   the numbers. The tab's count and the Mail disc's dot say how many wait for your answer.
+- **Half an hour before**, those who said Yes or Maybe get a mail and the pill (**choice**).
 - **When it starts**, those who said Yes get a mail and, while playing, a pill over the map. A server that slept through
   the start by more than 15 minutes calls nobody (**choice**).
 - **Invite** brings a friend to an event, by mail, also from another Wing or team. Friends only, 20 an hour (**choice**).

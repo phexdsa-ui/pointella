@@ -1,0 +1,133 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing Wing notices</title>
+<!--
+  A Wing's notices and its overview (docs/lms/wings.md; games/lms/notice-list.js, wing-view.js, server/lms/notices.js) with touches: one
+  sent at once and answered in the mail, one on chosen days, a vote, a place, stopped, muted, the next event answered on the overview,
+  an event every week. As test-lms-events.html. The server's own checks: server/test/notices.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage(), KEY = 'lms.token.game.test';
+const forget = () => { for (const k of [KEY, `${KEY}.next`, 'lms.galaxy.game.test']) localStorage.removeItem(k); sessionStorage.removeItem('lms.copy.game.test'); };
+forget();
+const mapDisk = () => { const m = new Map(); return { all: (k) => [...(m.get(k) ?? [])].map(([key, v]) => [key, JSON.parse(v)]), put(k, key, v) { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(String(key), JSON.stringify(v)); }, del(k, key) { m.get(k)?.delete(String(key)); } }; };
+const kept = mapDisk(), disk = () => kept;
+let skip = 0;   // the server's clock runs ahead by this
+let lobby = createLobby({ seed: () => 5, disk: kept, news: [], calendar: [], now: () => Date.now() + skip });
+class FakeSocket {
+  constructor() {
+    this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 5)); this.onopen?.(); }, 5);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+let frame = null, w, d, $, q, L;
+async function open(query) {
+  frame?.remove(); frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test&server=ws://game.test/lms${query}`;
+  document.body.append(frame);
+  frame.contentWindow.WebSocket = FakeSocket;
+  await until(() => { if (frame.contentWindow) frame.contentWindow.WebSocket = FakeSocket; return frame.contentWindow?.__lms?.peopleView; }, 15000);
+  w = frame.contentWindow; d = frame.contentDocument; $ = (id) => d.getElementById(id); q = (s) => d.querySelector(s); L = w.__lms;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+}
+const fits = () => { const W = w.innerWidth; return [...d.querySelectorAll('#people button:not(.at), #people input:not([type="checkbox"])')].filter(vis).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W + 1 && r.height >= 40; }); };
+// a second phone, by hand
+function phone(name, team) {
+  const p = { got: [], last: (k) => p.got.findLast((m) => m.t === k) };
+  const c = lobby.connect((text) => { const m = JSON.parse(text); p.got.push(m); if (m.t === 'welcome') p.token = m.token; });
+  p.say = (m) => c.message(JSON.stringify(m)); p.close = () => c.close();
+  p.say({ t: 'hello', v: VERSION }); p.say({ t: 'galaxy', name, team }); return p;
+}
+const qa = (s) => [...d.querySelectorAll(s)], W = (s) => q(`#wings ${s}`), chip = (k) => W(`.nt-form [data-k="${k}"]`), row = (words) => qa('#wings .wg-news .nt').find((r) => r.textContent.includes(words));
+const typed = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+// every control of the Wing page on the screen, big enough, none over another
+const tidy = () => { const list = qa('#wings button, #wings .nt-form input').filter(vis).map((b) => ({ b, r: b.getBoundingClientRect(), p: b.closest('.wg-pane') })).filter(({ r, p }) => !p || (r.bottom <= p.getBoundingClientRect().bottom + 1 && r.top >= p.getBoundingClientRect().top - 1));
+  const wide = list.filter(({ r }) => r.left < 0 || r.right > w.innerWidth + 1 || r.height < 40), over = list.filter((a, i) => list.some((c, j) => j > i && a.r.left < c.r.right - 1 && c.r.left < a.r.right - 1 && a.r.top < c.r.bottom - 1 && c.r.top < a.r.bottom - 1));
+  return [...wide, ...over].map(({ b }) => b.className || b.textContent).join(' | '); };
+try {
+  await open('&chill'); const team = 1;
+  await until(() => L.net?.gal, 15000); const token = () => localStorage.getItem(KEY); await until(token, 5000);
+  const mine = L.g.P(L.ME)?.team ?? team, gx = lobby.galaxy, bob = phone('Bob', mine), cat = phone('Cat', mine); await until(() => bob.token && cat.token, 3000);
+  const me = token(); gx.wings.act(me, mine, 'Ann', { do: 'found', name: 'Sky Talons', tag: 'SKYT' }); const id = gx.wings.of(me);
+  for (const p of [bob, cat]) { gx.wings.act(p.token, mine, 'P', { do: 'apply', id }); gx.wings.act(me, mine, 'Ann', { do: 'accept', who: gx.idOf(p.token) }); }
+  const mailOf = (p, words) => p.last('mail')?.list.find((x) => x.kind === 'notice' && x.text.includes(words));
+
+  section('The overview');
+  L.net.wing(); await until(() => L.wingView.state.mine?.n === 3, 3000); L.wingToggle(true); await until(() => vis(W('.wg-over')), 2000);
+  check('the page opens on it: crest, name, three members, three online', W('.wo-banner canvas') && /Sky Talons/.test(W('.wo-banner').textContent) && /^3\//.test(qa('#wings .wo-tile .n')[0].textContent) && await until(() => qa('#wings .wo-tile .n')[1].textContent === '3', 2000), W('.wo-tiles').textContent);
+  check('its power is there, and it has no place yet this week', /[1-9]/.test(qa('#wings .wo-tile .n')[2].textContent) && qa('#wings .wo-tile .n')[3].textContent === '–');
+  check('no notice, no event yet', qa('#wings .wg-over .nt-none').length === 2); check('nothing over anything', !tidy(), tidy());
+
+  section('A notice at once, with Yes and No');
+  await until(() => W('.wo-new'), 3000); await tap(W('.wo-new')); check('New opens the form', vis(W('.nt-form')) && L.wingView.tab === 'news');
+  await tap(W('.nt-send')); check('without words it says so', /Write something/.test(W('.wg-why').textContent));
+  typed(W('.nt-text'), 'Hunt tonight'); await tap(chip('yesno')); check('the words stay while you choose', W('.nt-text').value === 'Hunt tonight' && chip('yesno').classList.contains('on')); check('the form: nothing over anything', !tidy(), tidy());
+  await tap(W('.nt-send')); check('sent: it is in the list, both got a mail', await until(() => row('Hunt tonight') && mailOf(bob, 'Hunt') && mailOf(cat, 'Hunt'), 3000) && /0 of 2 read/.test(row('Hunt tonight').textContent), W('.wg-news').textContent);
+  bob.say({ t: 'mail', do: 'read', n: mailOf(bob, 'Hunt').n }); bob.say({ t: 'notices', do: 'answer', id: mailOf(bob, 'Hunt').nid, a: 0 });
+  check('Bob read it and said yes: both counts move', await until(() => /1 of 2 read/.test(row('Hunt tonight').textContent) && /Yes 1/.test(row('Hunt tonight').textContent), 3000));
+  await tap(row('Hunt tonight').querySelector('.nt-a')); check('your own yes', await until(() => /Yes 2/.test(row('Hunt tonight').textContent) && row('Hunt tonight').querySelector('.nt-a').classList.contains('main'), 3000));
+
+  section('On chosen days, and a vote');
+  await tap(W('.nt-new')); typed(W('.nt-text'), 'Repair our station'); await tap(chip('days')); await tap(W('.nt-send')); check('without a day it asks for one', /which days/.test(W('.wg-why').textContent));
+  for (const k of ['1', '3']) await tap(chip(k)); await tap(W('.nt-send')); check('…then for a time', /what time/.test(W('.wg-why').textContent));
+  typed(W('.nt-time'), '20:00'); await tap(chip('vote')); qa('#wings .nt-opt').slice(0, 2).forEach((o, k) => typed(o, ['Now', 'Later'][k])); check('the vote\'s form: nothing over anything', !tidy(), tidy());
+  await tap(W('.nt-send')); check('it stands with its days and time, in your language', await until(() => row('Repair our station'), 3000) && /Tue, Thu at 20:00/.test(row('Repair our station').textContent), row('Repair our station')?.textContent);
+  check('nobody has it before its time', !mailOf(bob, 'Repair')); const next = bob.last('notices').list.find((n) => /Repair/.test(n.text)).next; skip = next - Date.now() + 1000; lobby.step(6);
+  check('at its time it comes', await until(() => mailOf(bob, 'Repair'), 3000)); check('the vote has its choices as keys', qa('#wings .wg-news .nt-a').filter((b) => /Now|Later/.test(b.textContent)).length === 2);
+
+  section('Stop');
+  const stop = () => row('Repair our station')?.querySelector('.nt-stop'); await tap(stop()); check('it asks once more', /Tap again/.test(stop().textContent)); await tap(stop()); check('gone', await until(() => !row('Repair our station'), 3000));
+
+  section('The next event, every week');
+  bob.say({ t: 'calendar' }); gx.wings.act(me, mine, 'Ann', { do: 'steward', who: gx.idOf(bob.token), on: true });
+  bob.say({ t: 'calendar', do: 'make', title: 'Core fight', at: Date.now() + skip + 7200000, weekly: true });
+  await tap(W('[data-tab="over"]')); check('it is on the overview, every week', await until(() => /Core fight/.test(W('.wo-right').textContent) && /every week/.test(W('.wo-right').textContent), 3000), W('.wo-right').textContent);
+  W('.wo-come').scrollIntoView(); await tap(W('.wo-come')); check('I come: said', await until(() => /You come/.test(W('.wo-come').textContent), 3000) && bob.last('calendar').list.find((e) => e.title === 'Core fight').n[0] === 2);
+  await tap(W('.wo-come')); check('a tap more: the events\' page', await until(() => vis(q('#people .pp-events')), 2000) && !L.wingView.isOpen && vis(q('#people .ev-again')));
+
+  section('A notice as a mail, with a place');
+  bob.say({ t: 'notices', do: 'make', text: 'Meet here', answer: 'place', place: L.peopleView && 'C00' }); await until(() => bob.last('notices').done || bob.last('no'), 1000);
+  bob.say({ t: 'notices', do: 'make', text: 'Who leads?', answer: 'yesno' }); await tap(q('#people [data-tab="mail"]'));
+  const item = (s) => qa('#people .pp-item').find((b) => vis(b) && b.textContent.includes(s)); check('it is in your mail', await until(() => item('Who leads?'), 3000)); await tap(item('Who leads?'));
+  const card = () => q('#people .pp-letter .mc'); check('a card from your Wing, with its keys', vis(card()) && /SKYT\] Bob/.test(card().textContent) && card().querySelectorAll('.nt-a').length === 2 && /goes in/.test(card().textContent), card()?.textContent);
+  await tap(card().querySelector('.nt-a')); check('answered in the mail', await until(() => card().querySelector('.nt-a').classList.contains('main') && bob.last('notices').list.find((n) => n.text === 'Who leads?').n[0] === 1, 3000));
+  L.peopleView.close();
+
+  section('Muted');
+  L.wingToggle(true); await tap(W('[data-tab="news"]')); await tap(W('.nt-mute input')); check('no repeats for me: the server knows', await until(() => W('.nt-mute input').checked && disk().all('unnotice').length === 1, 3000)); check('the list: nothing over anything', !tidy(), tidy());
+
+  section('On its side, and for a member');
+  frame.style.width = '840px'; frame.style.height = '390px'; await wait(200); await tap(W('[data-tab="over"]')); const a = W('.wo-left').getBoundingClientRect(), b = W('.wo-right').getBoundingClientRect();
+  check('the overview has two sides, nothing over anything', a.right <= b.left && !tidy(), tidy());
+  check('a member has no New', cat.last('notices').leads === false && bob.last('notices').leads === true);
+  L.wingView.notices({ kept: true, leads: false, list: [] }); check('…nor its key', !W('.wo-new')); await tap(W('[data-tab="news"]')); check('…nor in the tab', !W('.nt-new'));
+
+  section('A new rank while the page is open');
+  L.wingToggle(false); gx.wings.act(me, mine, 'Ann', { do: 'leave' }); gx.wings.act(me, mine, 'Ann', { do: 'apply', id }); gx.wings.act(bob.token, mine, 'Bob', { do: 'accept', who: gx.idOf(me) });
+  L.net.wing(); await until(() => L.wingView.state.mine?.role === 'member', 3000); L.wingToggle(true); await wait(300); check('back as a member: no New', L.wingView.state.mine?.role === 'member' && L.wingView.tab === 'over' && !W('.wo-new'), gx.wings.roleOf(me));
+  bob.say({ t: 'wing', do: 'steward', who: gx.idOf(me), on: true }); check('made a steward: New is there at once', await until(() => vis(W('.wo-new')), 3000), gx.wings.roleOf(me));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock); frame?.remove(); restore();
+t.done();
+</script>

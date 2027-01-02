@@ -4,10 +4,13 @@
 //
 //   const wv = createWingView({ before, send, onHall })   send(m): { do, ... } to the server (net.wing); onHall(mine): the hall key (hall-view.js); onCommander(member): a tap on the picture of a member's commander (commander-card.js); onWho(member): a tap on a member's name; onHangar(): the Hangar key (hangar-view.js)
 //   wv.take(state)       the server's 'wing' message: { mine, list, applied }
+//   wv.notices(m)        the server's 'notices' (notice-list.js); wv.calendar(m): its 'calendar', for the next event (event-list.js)
+//                        ask(m): { t: 'notices' | 'calendar', do, ... }; onEvents(): the events' page; here(), onShow(place): as notice-list.js
 //   wv.open() / wv.close() / wv.isOpen / wv.place(box)
 //   wv.state             the last state taken
 //
-// Tabs: your Wing (members, who waits, leave), your team's Wings (apply, report) and ✎ (found one, or for its
+// Tabs: the overview (crest, numbers, notices, the next event; Phex: "put them in a wing overview where the wings details can be seen"),
+// members (who waits, the hall, leave), notices, your team's Wings (apply, report) and ✎ (found one, or for its
 // founder and stewards: name, tag and crest). Names come from people: they only ever go in as text.
 import { WING, CREST_COLOURS, CREST_SHAPES, crestFrom, crestBit, crestOk, wingName, wingTag, levelAt, longTag } from './wings.js';
 import { LETTER } from './places.js';
@@ -17,7 +20,8 @@ import { dotIcons } from '../../ui/icons.js';
 import { nameOf, portraitOf } from './commander.js';
 import { SCHEMES } from '../../src/chars/gear/gear.js';
 import { RES_COLOUR } from './eco-view.js';
-import { wait, t as txt, inLang } from '../../ui/text.js';
+import { wait, short, when, language, t as txt, inLang } from '../../ui/text.js';
+import { createNoticeList } from './notice-list.js';
 import { createWindow } from '../../ui/window.js';
 
 const ROLE_ICON = { founder: 'command', steward: 'shield', member: '' };
@@ -25,14 +29,18 @@ const ROLE_WORD = { founder: txt('Founder'), steward: txt('Steward'), member: tx
 const NPC_ABOUT = { guard: txt('Your faction\'s own patrols. They keep the home side safe.'), fledglings: txt('Home of everyone without a Wing, until they join or found one.') };
 const days = (ms) => Math.ceil(ms / 86400000);
 
-export function createWingView({ before, send = () => {}, onHall = () => {}, onHangar = () => {}, onCommander = () => {}, onWho = () => {}, onGive = null, partner = null, doc = document }) {
+export function createWingView({ before, send = () => {}, onHall = () => {}, onHangar = () => {}, onCommander = () => {}, onWho = () => {}, onGive = null, partner = null, ask = () => {}, onEvents = () => {}, here = () => '', onShow = () => {}, doc = document }) {
   const win = createWindow({ id: 'wings', before, doc, say: '.wg-why', tabs: '.wg-tabs', row: 'wg-row', html: `<div class="wg-in pt-panel">
   <div class="wg-top"><span class="wg-crest"></span><b class="wg-name"></b><span class="wg-lv"></span><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
-  <nav class="pt-tabs wg-tabs" role="tablist">
-    <button class="pt-tab" role="tab" data-tab="mine" data-ic="wing" title="Your Wing"><b></b></button>
-    <button class="pt-tab" role="tab" data-tab="team" data-ic="team" title="Your team's Wings"><b></b></button>
-    <button class="pt-tab" role="tab" data-tab="edit" data-ic="build" title="Found a Wing, or its name, tag and crest"></button>
+  <nav class="pt-tabs stack wg-tabs" role="tablist">
+    <button class="pt-tab" role="tab" data-tab="over" data-ic="wing" title="Your Wing at a glance"><span>Overview</span></button>
+    <button class="pt-tab" role="tab" data-tab="mine" data-ic="people" title="Your Wing"><span>Members</span><b></b></button>
+    <button class="pt-tab" role="tab" data-tab="news" data-ic="mail" title="Your Wing's notices"><span>Notices</span><b></b></button>
+    <button class="pt-tab" role="tab" data-tab="team" data-ic="team" title="Your team's Wings"><span>All Wings</span><b></b></button>
+    <button class="pt-tab" role="tab" data-tab="edit" data-ic="build" title="Found a Wing, or its name, tag and crest"><span></span></button>
   </nav>
+  <div class="wg-pane wg-over" hidden><div class="wo-left"><div class="wo-banner"></div><div class="wo-tiles"></div></div><div class="wo-right"></div></div>
+  <div class="wg-pane wg-news" hidden></div>
   <div class="wg-pane wg-mine" hidden><div class="wg-sum"></div><div class="wg-sum wg-bank"></div><div class="wg-rows wg-apps"></div><div class="wg-rows wg-members"></div>
     <div class="wg-keys"><button class="pt-key wg-hangar" data-ic="treasure" title="Hangar: the looks out of your treasures" aria-label="Hangar"></button><button class="pt-key main wg-hall" data-ic="hall" title="Your hall: build and dress it" aria-label="Your hall"></button><button class="pt-key danger wg-leave" data-ic="back" title="Leave the Wing. Tap twice" aria-label="Leave the Wing"></button></div></div>
   <div class="wg-pane wg-team" hidden><div class="wg-rows wg-list"></div><p class="wg-none" hidden><i class="ti big" data-ic="wing"></i></p></div>
@@ -44,11 +52,13 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
       <div class="wg-crestkeys"><div class="wg-shapes"></div><button class="pt-key wg-sym" title="Mirror: left-right, or both ways"></button><button class="pt-key wg-roll" data-ic="shift" title="A new crest" aria-label="A new crest"></button></div></div>
     <div class="wg-sw"><span class="wg-swl">A</span><span class="wg-swa"></span></div>
     <div class="wg-sw"><span class="wg-swl">B</span><span class="wg-swb"></span></div>
-    <p class="wg-why" aria-live="polite"></p>
     <div class="wg-keys"><button class="pt-key main wg-save" data-ic="ok" title="Found the Wing" aria-label="Found the Wing"></button></div>
   </div>
+  <p class="wg-why" aria-live="polite"></p>
 </div>` });
-  const { el, $, row, key, text, icon, say } = win;
+  const { el, $, row, key, wordKey, text, icon, say } = win;
+  const notices = createNoticeList({ pane: $('.wg-news'), ask: (m) => ask({ t: 'notices', ...m }), say, wordKey, text: win.tag, icon, row, here, onShow: (p) => { api.close(); onShow(p); }, doc });
+  let events = [];
   let open = false, tab = 'team', state = { mine: null, list: [], applied: [] }, draft = null, armed = null;
 
   // a member's commander, small (docs/gear.md): a tap shows them large
@@ -63,7 +73,8 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
   function show(t) {
     tab = t;
     win.mark(t);
-    for (const p of ['mine', 'team', 'edit']) $(`.wg-${p}`).hidden = p !== t;
+    say(''); notices.form(false);
+    for (const p of ['over', 'mine', 'news', 'team', 'edit']) $(`.wg-${p}`).hidden = p !== t;
     if (t === 'edit') startDraft();
     fill();
   }
@@ -125,6 +136,27 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
   $('.wg-hangar').addEventListener('click', () => onHangar());
   $('.wg-leave').addEventListener('click', twice('leave', () => send({ do: 'leave' }), txt('Tap again to leave your Wing')));
 
+  // ---------- the overview ----------
+  function overview(m) {
+    const words = text('span', ''), b = $('.wo-banner'); words.append(text('wo-name', m.name), text('wo-sub', [`[${longTag(m.team, m.tag)}]`, m.since ? txt('since {day}', { day: new Date(m.since).toLocaleDateString(language() === 'en' ? [] : language(), { day: 'numeric', month: 'long', year: 'numeric' }) }) : ''].filter(Boolean).join(' · ')));
+    b.style.setProperty('--w', crestColour(m.crest.a)); b.replaceChildren(crestCanvas(m.crest, 72), words);
+    const tile = (ic, n, word, go, title = word) => { const t = doc.createElement(go ? 'button' : 'div'); t.className = 'wo-tile'; t.title = title; if (go) { t.type = 'button'; t.addEventListener('click', go); } t.append(icon(ic), text('n', n), text('w', word)); return t; };
+    $('.wo-tiles').replaceChildren(
+      tile('people', `${m.n}/${WING.maxMembers}`, txt('Members'), () => show('mine')), tile('online', `${m.online ?? 1}`, txt('Online now')), tile('power', short(m.power ?? 0), txt('Power'), null, txt('Everybody\'s ship level and structures, and the ships of who plays now')),
+      tile('crown', m.place ? `#${m.place}` : '–', txt('This week'), () => show('team'), txt('Your Wing\'s place in your team by this week\'s points')), tile('ore', short(m.bank ?? 0), txt('Wing bank'), () => show('mine')),
+      tile('hall', m.building ? wait((m.building.at - Date.now()) / 1000, { tight: true, seconds: false }) : m.hall ? ['', 'I', 'II', 'III', 'IV'][m.tier] || 'I' : '–', txt('Hall'), () => onHall(state.mine)));
+    const head = (w, k) => { const h = doc.createElement('div'); h.className = 'wo-head'; h.append(text('', w), ...(k ? [k] : [])); return h; }, none = (w) => { const p = doc.createElement('p'); p.className = 'nt-none'; p.textContent = w; return p; };
+    const rows = notices.rows(2), next = events.find((e) => e.kind !== 'rank'), ev = [];
+    if (next) {
+      const r = row('nt'), mid = doc.createElement('div'), small = doc.createElement('small'), name = doc.createElement('b'); mid.className = 'nt-mid'; name.textContent = next.kind === 'wing' ? next.title : inLang(next.title); small.textContent = [when(next.at), next.weekly ? txt('every week') : ''].filter(Boolean).join(' · '); mid.append(name, small);
+      const keys = doc.createElement('div'); keys.className = 'nt-keys'; keys.append(wordKey('ok', next.mine === 'yes' ? txt('You come') : txt('I come'), txt('Say yes to it'), () => (next.mine === 'yes' ? onEvents() : ask({ t: 'calendar', do: 'answer', id: next.id, a: 'yes' })), `wo-come${next.mine === 'yes' ? '' : ' main'}`));
+      r.append(icon('date'), mid, keys); ev.push(r);
+    }
+    const wants = []; if (m.apps?.length) { const r = row('app wo-wants'); r.append(icon('help'), text('nm', txt('Waiting to join: {n}', { n: m.apps.length })), wordKey('people', txt('Show'), txt('See who wants to join'), () => show('mine'), 'main')); wants.push(r); }
+    $('.wo-right').replaceChildren(...wants, head(txt('Notices'), notices.leads ? wordKey('plus', txt('New'), txt('Write to your whole Wing, once or again and again'), () => { show('news'); notices.form(true); }, 'wo-new') : null), ...(rows.length ? rows : [none(txt('No notices yet.'))]),
+      head(txt('Next'), wordKey('date', txt('Events'), txt('All events'), () => onEvents(), 'wo-events')), ...(ev.length ? ev : [none(txt('No event planned.'))]));
+  }
+
   // ---------- filling the page from the state ----------
   function fill() {
     const m = state.mine;
@@ -132,11 +164,13 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
     const top = $('.wg-crest'); top.replaceChildren(icon('wing')); dotIcons(top);   // the Wing disc's own icon (Phex: "same icon + text title")
     $('.wg-name').textContent = m ? txt('Wing · [{tag}] {name}', { tag: longTag(m.team, m.tag), name: m.name }) : txt('Wings');   // a title on every page (Phex: "if i see a title per opened menu")
     $('.wg-lv').innerHTML = m ? `<span class="k">LV</span>${m.level}` : '';
-    el.querySelector('[data-tab="mine"]').hidden = !m;
+    for (const k of ['over', 'mine', 'news']) el.querySelector(`[data-tab="${k}"]`).hidden = !m;
+    el.querySelector('[data-tab="news"] b').textContent = notices.count || ''; el.querySelector('[data-tab="edit"] span').textContent = m ? txt('Name') : txt('Found');
     el.querySelector('[data-tab="mine"] b').textContent = m ? `${m.n}` : '';
     el.querySelector('[data-tab="team"] b').textContent = `${state.list.length}`;
-    if (!m && tab === 'mine') { show('team'); return; }
+    if (!m && ['over', 'mine', 'news'].includes(tab)) { show('team'); return; }
     if (m) {
+      overview(m);
       const next = levelAt(m.level + 1);
       $('.wg-sum').innerHTML = '';
       $('.wg-sum').append(icon('people'), text('n', `${m.n}/${WING.maxMembers}`), icon('upgrade'), text('n', m.level >= 10 ? `${m.points}` : `${m.points}/${next}`), ...(m.tier ? [text('k', ['', 'I', 'II', 'III', 'IV'][m.tier])] : []));
@@ -190,14 +224,16 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
     get tab() { return tab; },
     show,
     take(s) {
-      const had = !!state.mine, gone = had && !s.mine;
+      const had = !!state.mine, gone = had && !s.mine, who = (x) => `${x?.id ?? ''} ${x?.role ?? ''}`, other = who(state.mine) !== who(s.mine);   // another Wing or another rank: other notices and events
       state = { mine: s.mine ?? null, list: s.list ?? [], applied: s.applied ?? [] };
-      armed = null;
-      if (open && (had !== !!state.mine || gone)) { draft = null; show(state.mine ? 'mine' : 'team'); return; }
+      armed = null; if (open && other) { ask({ t: 'notices' }); ask({ t: 'calendar' }); }
+      if (open && (had !== !!state.mine || gone)) { draft = null; show(state.mine ? 'over' : 'team'); return; }
       if (open && tab === 'edit' && state.mine) startDraft();
       if (open) fill();
     },
-    open() { open = true; el.hidden = false; doc.body.dataset.wings = ''; armed = null; show(state.mine ? 'mine' : 'team'); send(null); },
+    notices(m) { if (m.kept === false) return; notices.take(m); if (open) fill(); },
+    calendar(m) { if (m.kept === false) return; events = m.list ?? []; if (open) fill(); },
+    open() { open = true; el.hidden = false; doc.body.dataset.wings = ''; armed = null; show(state.mine ? 'over' : 'team'); send(null); ask({ t: 'notices' }); ask({ t: 'calendar' }); },
     close() { open = false; el.hidden = true; delete doc.body.dataset.wings; },
     place(box) { const s = $('.wg-in').style; s.left = `${box.left}px`; s.top = `${box.top}px`; s.right = `${box.right}px`; s.bottom = `${box.bottom}px`; },
   };

@@ -97,6 +97,34 @@ the trophy ring, which tells its own story.
   50, then ×1.8 a level, lv 10 at about 5,500).
 
 
+### The overview
+
+Phex: "i also would put them in a wing overview where the wings details can be seen" ([mock-up](../mocks/lms/wing-overview.jpg)).
+The Wing page opens on it, for whoever is in a Wing (`wing-view.js`):
+
+- **Banner**: crest, name, tag and the day it was founded.
+- **Six numbers**: members, who is online, power (everybody's ship level and structures, and the ships of who plays now), its place
+  this week, the bank, the hall. A tap on members, week, bank or hall leads there.
+- **Waiting to join**, for the founder and stewards, only when somebody waits.
+- **Notices**, the next two, and **Next**: the coming Wing event with its I come key ([events.md](events.md)).
+
+### Notices
+
+Phex: "we also need wing mails with some more rules. like reoccuring notification and so on", and "yes" to these rules. The
+numbers are **choices** (`NOTICE` in `server/lms/notices.js`).
+
+- **Who writes**: the founder and stewards, five running at a time. Sending at once shares the three a day with the mail to the whole Wing.
+- **How often**: once (now, or at a day and time), every day, or on chosen weekdays, with a last day. Times are the writer's own;
+  everybody reads them in theirs. A server that slept through a time by more than an hour skips it.
+- **To**: everybody, the stewards, or who has been away for three days.
+- **Answer**: none, yes or no, a vote with two to four choices, or a key that shows a place on the map. The numbers stand on the keys.
+- **It comes as a mail card** ([mail.md](mail.md#cards)). A repeat takes the place of the one before, so they never pile up, and
+  it stays up to seven days.
+- **Read by**: the list says "24 of 30 read". Who read it is not shown by name.
+- **No repeating notices for me**: a tick under the list, for each member.
+- **Stop** takes a second tap. A notice without repeats leaves the list three days after it went out.
+- Everybody gets this while in the game. There is no message to a phone whose game is closed.
+
 ### The game's own two Wings
 
 Phex (2026-12-30) wants two by default, one of each in every faction. They stand last in the list of Wings, say in a line what they are, and
