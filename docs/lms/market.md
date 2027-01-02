@@ -10,6 +10,8 @@ you get from opening treadures (not everything is valueable)", and Dot Coins are
   first, one of each kind a day; Ivan's own stock fills the rest, for fun, and pays nothing. The page says which is which.
 - **A piece sold is gone and brings 3 to 15 Dot Coins**: its price by 200 (`PAY` and `coinsFor` in `games/relic/rules.js`). That is less than a rare
   treasure brings (25, [profile.md](profile.md)). While you push the price the coins it pays stand beside it. No sale: the piece stays yours.
+- **Anybody can be the first customer**, and Doge does not come every day (Phex: "the doge first customer rule must go in LMS"). In Relic dealer on its own
+  he still opens every day.
 - **No limit a day**: it is limited by the treasures you win (in the plan Phex said "go" to).
 - In the Market only Dot Coins have the coin sign. A price is a plain number there, so nobody takes 2,000 for coins.
 - The workshop and what was made in it stay out of it. Offline, Ivan sells only his own stock.

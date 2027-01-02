@@ -19,11 +19,12 @@ function play(D, over = 1) {
 const sell = (M, token, deal, n, junk, over, purse) => { const D = phoneDay(deal); let m; for (let i = 0; i <= n; i++) m = play(D, over); return M.sale(token, { id: deal.id, n, ...m }, junk, (c) => { purse.n += c; return true; }); };
 
 test('your junk comes first, his own stock fills the day; the phone and the server play the same day', () => {
-  const M = createMarket({ rand: seeded(3) });
+  const M = createMarket({ rand: seeded(3) }), first = new Set(); let without = 0;
   for (const [junk, own] of [[{}, 0], [{ duck: 4 }, 1], [{ duck: 1, mug: 1, clock: 1 }, 3], [{ duck: 1, mug: 1, clock: 1, cone: 1, lava: 1, gnome: 2, disco: 1 }, 5]]) for (let i = 0; i < 20; i++) {
     const d = M.open('a', junk); assert.equal(d.coming.length, 5); assert.equal(d.coming.filter((c) => c.own).length, own, JSON.stringify([junk, d.coming]));
-    assert.ok(d.coming.every((c) => c.ask >= 0 && c.own === (junk[c.good] > 0))); assert.equal(new Set(d.coming.map((c) => c.good)).size, 5); assert.equal(d.coming[0].who, 'doge');
+    assert.ok(d.coming.every((c) => c.ask >= 0 && c.own === (junk[c.good] > 0))); assert.equal(new Set(d.coming.map((c) => c.good)).size, 5); assert.equal(new Set(d.coming.map((c) => c.who)).size, 5); first.add(d.coming[0].who); if (d.coming.every((c) => c.who !== 'doge')) without++;
   }
+  assert.ok(first.size > 5 && first.has('doge') && without > 10, 'anybody comes first, and Doge not every day');
 });
 
 test('a sale: one piece gone, paid by its price, once', () => {
