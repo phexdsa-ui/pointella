@@ -63,7 +63,7 @@ const ivanBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_
 export const RIGGED = {
   'green-man': { title: 'Jade', shape: 'green-man-high.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
   mechanic: { title: 'Nova', made: 'Rodin', texture: 'mechanic-tex.glb', tune: mechanic, shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'],
-    looks: { coat: { title: 'New Year', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], arms: { free: [0.12, 0.34] }, tune: mechanicCoat } } },
+    looks: { coat: { title: 'New Year', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], phone: ['coat-phone.glb', 'hair.glb'] /* her curls are thin tubes: in fewer triangles they turn to shreds */, arms: { free: [0.12, 0.34] }, tune: mechanicCoat } } },
   captain: { title: 'Marek', texture: 'captain-tex.glb', tune: captain, shape: 'captain-high.glb', rigged: 'captain.glb', lines: 'captain-low.glb', angle: 0.8, minLen: 1.5, tint: ['40,140,150', '60,90,200'] },
   raider: { title: 'Rook', texture: 'raider-tex.glb', tune: raider, shape: 'raider-high.glb', rigged: 'raider.glb', lines: 'raider-low.glb', angle: 1.0, minLen: 2, tint: ['40,190,190', '90,110,220'] },
   'punk-man': { title: 'Spike', texture: 'punk-man-tex.glb', tune: punkMan, shape: 'punk-man-high.glb', rigged: 'punk-man.glb', lines: 'punk-man-low.glb', angle: 1.0, minLen: 2, tint: ['50,100,230', '40,190,170'] },
@@ -73,7 +73,7 @@ export const RIGGED = {
     looks: { coat: { title: 'Long coat', first: true, day: true, small: true, made: 'Rodin', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], phone: ['coat-phone.glb', 'hair-phone.glb'], gun: true, arms: { free: [0.12, 0.34] }, tune: femmeFataleCoat } } },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'],
-    looks: { coat: { title: 'Ball gown', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'hair.glb'], bars: gownBars, soft: 0.12, tune: delindaCoat } } },
+    looks: { coat: { title: 'Ball gown', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'hair.glb'], phone: ['skirt-phone.glb', 'hair-phone.glb'], bars: gownBars, soft: 0.12, tune: delindaCoat } } },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
   // the Aerie's queen, an AI. Her curls and jewels are pieces she always wears (`worn`); `guest` for now: no colour map, so no gear, and Brawl's roster is full
   // `below`: the pieces from the waist down, left away where only her head and shoulders show

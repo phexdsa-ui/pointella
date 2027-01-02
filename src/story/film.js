@@ -13,10 +13,11 @@ import { cutOf, FILMS } from './shots.js';
 
 const GUESTS = [['captain', { jaw: true }], ['delinda', { small: true }], ['mechanic', { small: true }], ['polar-bear', { small: true }]]; // who is only in the opening
 
-export async function createStory(stage, { film: name = 'opening', dots, light = false, step = async () => {} } = {}) {
+// light: what a phone gets. more (with light): the step in between, everybody whole but in fewer triangles and smaller pictures (docs/new-year-film.md, "Three sizes")
+export async function createStory(stage, { film: name = 'opening', dots, light = false, more = false, step = async () => {} } = {}) {
   const { shots, needs } = FILMS[name], both = needs.length > 1; let intro = null, armada = null; stage.scene.background = new THREE.Color(0, 0, 0);
   if (needs.includes('party')) { // the New Year film: one set of its own (party/party.js)
-    const { createParty } = await import('./party/party.js'), film = createFilm(stage, { lean: light }), party = await createParty(stage, { film, dots, light, step }), S = { name, party, people: party.people, intro: null, armada: null, film, draw() { film.draw(); }, set clock(t) { party.clock = t; }, view: (c, at, faces, change) => party.view(c, at, faces, change) }; S.cut = cutOf(S, shots, {}, FILMS[name].beat); return S;
+    const { createParty } = await import('./party/party.js'), film = createFilm(stage, { lean: light }), party = await createParty(stage, { film, dots, light, more: light && more, step }), S = { name, party, people: party.people, intro: null, armada: null, film, draw() { film.draw(); }, set clock(t) { party.clock = t; }, view: (c, at, faces, change) => party.view(c, at, faces, change) }; S.cut = cutOf(S, shots, {}, FILMS[name].beat); return S;
   }
   if (needs.includes('concert')) { // the New Year's concert (concert/concert.js): it stands in the party's place, the page asks both the same things
     const { createConcert } = await import('./concert/concert.js'), film = createFilm(stage, { lean: light }), party = await createConcert(stage, { film, light, step }), S = { name, party, people: party.people, intro: null, armada: null, film, draw() { film.draw(); }, set clock(t) { party.clock = t; }, view: (c, at, faces, change) => party.view(c, at, faces, change) }; S.cut = cutOf(S, shots, {}, FILMS[name].beat); return S;
