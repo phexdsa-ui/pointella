@@ -3329,8 +3329,6 @@ window.POINTELLA_WORDS = { id: 'fr', words: {
 "Active": "Actifs",
 "{n} player online now": {"one": "{n} joueur en ligne", "many": "{n} joueurs en ligne", "other": "{n} joueurs en ligne"},
 "Players a day": "Joueurs par jour",
-"Your {a} at {b} falls apart in a few hours: repair it": "S'effondre dans quelques heures, répare : {a}, {b}",
-"Your {a} at {b} is below half its health: repair it": "Sous la moitié de son état, répare : {a}, {b}",
 "Trading post": "Comptoir d'échange",
 "Ivan sells it": "Ivan le vend",
 "At least {n}": "Au moins {n}",

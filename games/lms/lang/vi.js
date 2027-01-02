@@ -3329,8 +3329,6 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Active": "Hoạt động",
 "{n} player online now": {"other": "{n} người chơi đang online"},
 "Players a day": "Người chơi mỗi ngày",
-"Your {a} at {b} falls apart in a few hours: repair it": "Sẽ sụp đổ trong vài giờ, hãy sửa: {a}, {b}",
-"Your {a} at {b} is below half its health: repair it": "Dưới nửa độ bền, hãy sửa: {a}, {b}",
 "Trading post": "Trạm trao đổi",
 "Ivan sells it": "Ivan bán giúp",
 "At least {n}": "Ít nhất {n}",
