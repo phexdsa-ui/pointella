@@ -313,7 +313,7 @@ thousands of scraps that fewer triangles would smear, so the small one gets a pi
 
 Someone who wears a coat or a cape on an ordinary day has a small model of that look: `bake-small.mjs <id>:<look>` (needs `PW_MODULES` too) puts the clothes on in a
 browser without a window, lets them settle, and makes one piece of body and cloth, tied to the body's bones, with no swinging points of its own:
-`models/<id>/<look>/small.glb`, about 0.9 MB (Vesper, Nyx, Ivan). `smallFiles(id)` in `rigged.js` says what such a place loads.
+`models/<id>/<look>/small.glb`, about 0.9 MB (Vesper, Nyx, Ivan; Nova and Delinda in their party looks). Its picture sorts the triangles by piece and brightness first, because from afar a tile takes a little of those beside it: a white lining beside the blue outside drew white lines on the coat. `smallFiles(id)` in `rigged.js` says what such a place loads.
 
 ### Who wears what where
 
@@ -332,9 +332,10 @@ ordinary day, and `dayLook(id)` gives it. A new place that shows a character ask
 
 - Nova and Delinda: picked by Phex ("Parties only, work clothes on duty"). Vesper, Nyx and Ivan: a **choice** Phex was told, to confirm.
 - The places: the ship's rooms (`src/station/people.js`), the chill opening, the Relic dealer, the talking frame, the story scenes, Brawl and the staged fight, the
-  commander in the Hangar with the small portraits, the pirates' intro, and the Characters page, where they come up in it first. The parties and the concert dress their stars themselves.
+  commander in the Hangar with the small portraits, the pirates' intro, and the Characters page, where they come up in it first. The parties and the concert dress their stars themselves; their guests, and on a phone their stars, come in `partyLook(id)` (`party: true` on a look, else the ordinary day's).
 - **Gear** is measured on the body without the coat: with a piece or a colour on, someone comes in that one (`firstLook`, and `bare` in `gear.js`), and back when the last comes off.
-- Still as before: the promo pictures, and the guests in the party's and the concert's crowd.
+- Still as before: the promo pictures. The concert's orchestra and guests wear evening dress, painted on by the shader.
+- Future: her card in Last Man Standing shows the white suit (the ship's AI). Her armour (battles) and her gown (the Aerie's queen) wait for a place in the game where she appears.
 - The portraits in dots (`games/lms/cast-dots.js`) of Vesper, Nyx and Ivan are drawn from these looks in 3D, 30 x 36 dots, each mouth read off a grid again.
 
 ### Cloth and hair for a phone

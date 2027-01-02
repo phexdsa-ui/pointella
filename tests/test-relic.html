@@ -62,6 +62,7 @@ try {
   check('the ranks go up with the day', rankOf(0) === 'Junk man' && rankOf(99999) === 'Legend of the trade' && rankOf(2500) !== rankOf(2499));
 
   section('the page, with touches');
+  { const page = await (await fetch('../games/relic.html')).text(); check('the next customer\'s files are fetched early from where the site keeps them (keep.js), not by a plain fetch', /ahead = .*keepFetch\(u\)/.test(page) && !/[^.\w]fetch\(u\)/.test(page)); }
   localStorage.removeItem('dotface:board:relic'); localStorage.removeItem('dotface:best:relic');
   localStorage.removeItem('pointella.relic.made'); // what the workshop made comes to the shop too
   frame.src = '../games/relic.html?voice=0&quick=1&seed=3&px=0.5';

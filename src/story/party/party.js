@@ -14,6 +14,7 @@ import { loadPiece, pieceMesh } from '../../ships/pieces.js';
 import { clip, mixPose, poseAt } from '../../chars/moves/play.js';
 import { bake, clamp, createFlashes, createLights, createSparks, ease, hold, mix, SCALE, seeded, span } from '../intro/kit.js';
 import { createPeople } from '../intro/people.js';
+import { partyLook } from '../../chars/cast/rigged.js';
 import { createCrowd, danceAt, DANCES, KINDS, thin as simpler } from './crowd.js';
 import { createFest, DECK, PLACES } from './fest.js';
 import { createFireworks } from './fireworks.js';
@@ -50,7 +51,7 @@ export async function createParty(stage, { film, dots: HEAD_DOTS = [], light = f
   { const g = new THREE.CylinderGeometry(0.9, 1.3, 38, 12), f = new THREE.CylinderGeometry(5, 6, 1.4, 16); for (const [x, z] of [[-26, 34], [26, 34], [-20, -14], [20, -14]]) { const a = new THREE.Mesh(g, steel), b = new THREE.Mesh(f, steel); a.position.set(x, 19, ZS + z); b.position.set(x, 0.7, ZS + z); ship.legs ??= new THREE.Group(); ship.legs.add(a, b); } ground.add(ship.legs); const frame = new THREE.Mesh(new THREE.BoxGeometry(22, 4, 24), steel); frame.position.set(0, HINGE[1] + 16.8, HINGE[2] + 11); ship.hatch = new THREE.Group(); ship.hatch.add(frame); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(2, 16, 24), steel); p.position.set(s * 9.8, HINGE[1] + 7.2, HINGE[2] + 11); ship.hatch.add(p); } ground.add(ship.hatch); }
 
   // ---- the stars and the guests
-  const people = await createPeople(ground, { around: mirror, cast: light ? STARS.map(([id, how]) => [id, WHOLE.includes(id) ? { ...how, phone: true } : { small: true }]) : STARS /* a phone: only Ivan is whole, the camera stays off the others' faces (shots.js). Five whole ones were 900 MB and two million triangles in one picture, and it hung when they came out of the ship */, step: (a, text) => step(0.24 + a * 0.46, text) }), P = people; P.light = light; for (const [id, o] of Object.entries(P.who)) { o.home.traverse((x) => { if (x.isMesh) { x.receiveShadow = true; if (x.material.envMap) x.material.envMapIntensity = 0.9; } }); }
+  const people = await createPeople(ground, { around: mirror, cast: light ? STARS.map(([id, how]) => [id, WHOLE.includes(id) ? { ...how, phone: true } : { small: true, look: partyLook(id) }]) : STARS /* a phone: only Ivan is whole, the camera stays off the others' faces (shots.js). Five whole ones were 900 MB and two million triangles in one picture, and it hung when they came out of the ship */, step: (a, text) => step(0.24 + a * 0.46, text) }), P = people; P.light = light; for (const [id, o] of Object.entries(P.who)) { o.home.traverse((x) => { if (x.isMesh) { x.receiveShadow = true; if (x.material.envMap) x.material.envMapIntensity = 0.9; } }); }
   // Ivan's hair keeps its form here, down to the tips (Phex: "hairs need fixing"): softer, it slid round his neck, jumped to the other side and frayed where he turned his head
   for (const x of people.who.warrior.c.worn?.swing.at ?? []) if (x.p.name === 'hair') { x.p.stiff = 1.4; x.deep *= 0.3; }
   // whoever is small in the picture is drawn in fewer triangles, and shadows and the floor's mirror always (Ivan alone is 600 000, and was drawn up to four times a picture)

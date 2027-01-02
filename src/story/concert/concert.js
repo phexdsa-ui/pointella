@@ -19,6 +19,7 @@ import { createPeople } from '../intro/people.js';
 import { createFireworks } from '../party/fireworks.js';
 import { createConfetti, createLamps, pick } from '../party/lamps.js';
 import { buildTextured } from '../../chars/cast/build-textured.js';
+import { partyLook } from '../../chars/cast/rigged.js';
 import { createActor } from '../../chars/moves/play.js';
 import { createHall, PLAN } from './hall.js';
 import { build, drumOf, wood } from './instruments.js';
@@ -72,7 +73,7 @@ export async function createConcert(stage, { film, light = false, step = async (
     of(new THREE.CylinderGeometry(0.09, 0.12, 3.6, 8).translate(0, 1.8, 0), m); of(new THREE.CylinderGeometry(0.9, 1.0, 0.16, 16).translate(0, 0.08, 0), m); of(new THREE.BoxGeometry(2.3, 1.4, 0.06).rotateX(0.9).translate(0, 3.75, 0), m); return of(new THREE.PlaneGeometry(1.9, 1.3).rotateX(-0.9 + PI).rotateZ(PI).translate(0, 3.8, -0.04), paper); })(); void desk;
   const seats = [...crowd.seats, { p: PLACE['polar-bear'].p, yaw: PLACE['polar-bear'].yaw, h: 2.1 }, { p: PLACE.delinda.p, yaw: PLACE.delinda.yaw, h: 2.6 }, { p: PLACE.future.p, yaw: PLACE.future.yaw, h: 2.6 }];
   // ---- the stars
-  const people = await createPeople(root, { around: mirror, cast: light ? STARS.map(([id, how]) => [id, WHOLE.includes(id) ? how : { small: true }]) : STARS, step: (a, text) => step(0.48 + a * 0.34, text) }), P = people; for (const o of Object.values(P.who)) o.home.traverse((x) => { if (x.isMesh) { x.receiveShadow = true; if (x.material.envMap) x.material.envMapIntensity = 0.7; } });
+  const people = await createPeople(root, { around: mirror, cast: light ? STARS.map(([id, how]) => [id, WHOLE.includes(id) ? how : { small: true, look: partyLook(id) }]) : STARS, step: (a, text) => step(0.48 + a * 0.34, text) }), P = people; for (const o of Object.values(P.who)) o.home.traverse((x) => { if (x.isMesh) { x.receiveShadow = true; if (x.material.envMap) x.material.envMapIntensity = 0.7; } });
   for (const x of P.who.warrior.c.worn?.swing.at ?? []) if (x.p.name === 'hair') { x.p.stiff = 1.4; x.deep *= 0.3; } // as at the party: his hair keeps its form
   P.who.future.home.traverse((x) => { if (x.isMesh) x.material.color?.multiplyScalar(0.72); });
   if (light) { for (const m of [P.who.future.c.model, ...P.who.future.c.worn.meshes]) thin(m, 0.028); halve(P.who.future.home); }
