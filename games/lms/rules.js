@@ -41,7 +41,7 @@ import { createRepair, broken, fleetsNow } from './repair.js';
 import { installJump } from './travel.js';
 import { playOf } from './zones.js';
 import { XP, XP_MAX, xpOf, levelAt } from './levels.js';
-import { freshStaff, installStaff, factor, hasUnique, spend, DO_SKILL } from './staff.js';
+import { freshStaff, installStaff, factor, hasUnique, leadOf, spend, DO_SKILL } from './staff.js';
 import { freshPoints, passPoints, deedsOf, addDeed, installPoints } from './points.js';
 import { gateOf, WARDEN } from './walls.js';
 import { ruinsOf } from './ancients.js';
@@ -77,7 +77,7 @@ export const FLAGS = Object.freeze({
   jam: Object.freeze({ id: 'jam', name: txt('Jammer'), icon: '≋', about: txt('The enemy fleet it aims at loses its effect (swarm, volley, pulse).') }),
   burst: Object.freeze({ id: 'burst', name: txt('Burster'), icon: '✺', about: txt('Hits harder against two or more enemy fleets: some of its damage splashes on.') }),
 });
-export const FLAG_IDS = Object.keys(FLAGS);
+export const FLAG_IDS = Object.keys(FLAGS);   // what each becomes in Chill: flagships.js
 export const DEFAULT_FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
 
 export const TEAMS = Object.freeze([
@@ -100,7 +100,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 49;   // 49: a command crew, its trees, gear and skills, three months to level 15 (staff.js, fittings.js, levels.js); 48: things of your own to build, three drills a deposit, decay (build.js); 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 50;   // 50: flagships with levels, ranks and a way of their own (flagships.js); 49: a command crew, its trees, gear and skills, three months to level 15 (staff.js, fittings.js, levels.js); 48: things of your own to build, three drills a deposit, decay (build.js); 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -188,13 +188,21 @@ export function effectNow(f, T) { return T < (f.jamUntil ?? 0) ? OFF[f.type] : e
 export function hasFlag(f, id, T) { return f.flag === id || (f.mod === id && T < (f.modUntil ?? 0)); }
 
 // How hard fleet u hits a target of type tt, with u's modifiers; fx: u's effect now.
-export function hitCounter(u, tt, fx, T) {
+// L: what its flagship has become (staff.js leadOf), for the flagship's own effect, not for one picked up on the map.
+export function hitCounter(u, tt, fx, T, L = null) {
   let c = counter(u.type, tt);
   if (!tt) return c;
-  if (hasFlag(u, 'shift', T) && fx.on) { if (TYPES[tt].beats === u.type) c = RULES.strong; else if (TYPES[u.type].beats === tt) c = 1; }
-  if (hasFlag(u, 'pierce', T) && c < 1) c = 1;
+  const S = L?.flag === 'shift' ? L : null;
+  if (hasFlag(u, 'shift', T) && (fx.on || (S?.longer && T >= (u.jamUntil ?? 0) && sinceOn(u.type, u.fx) < S.longer))) { if (TYPES[tt].beats === u.type) c = 1 + (RULES.strong - 1) * (S?.more ?? 1); else if (TYPES[u.type].beats === tt) c = 1; }
+  if (S?.first && u.fx < S.first) c = Math.max(c, RULES.strong);
+  if (hasFlag(u, 'pierce', T) && c < 1) c = L?.flag === 'pierce' ? 1 + (1 - c) * (L.more - 1) + (L.nose ?? 0) : 1;
   return c;
 }
+// seconds since a type's effect last went off, t seconds into a battle (Infinity: it was not on yet)
+export function sinceOn(type, t) { const [len, end] = type === 'dart' ? [4, 4] : type === 'lance' ? [3.5, 3.5] : [3, 1]; return t < end ? Infinity : (t - end) % len; }
+// how much of a hit gets through a Bulwark, and how fast it flies
+export const guardTakes = (f, T, L) => (!hasFlag(f, 'guard', T) ? 1 : L?.flag === 'guard' ? 1 - (1 - RULES.guard) * L.more - (L.fortress ?? 0) : RULES.guard);
+export const guardSpeed = (f, T, L) => (!hasFlag(f, 'guard', T) ? 1 : Math.min(1, RULES.guardSpeed + (L?.light ?? 0)));
 
 export function counter(a, b) {
   if (!a || !b) return 1;
@@ -828,7 +836,7 @@ export function createGame(opts = {}) {
   };
 
   // how fast a fleet flies now, and when it gets where it is going (null when it is not flying)
-  g.speedOf = (f) => Math.min(f.pace ?? Infinity, TYPES[f.type].speed * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1) * factor(P(f.owner), 'speed', f.type));
+  g.speedOf = (f) => Math.min(f.pace ?? Infinity, TYPES[f.type].speed * guardSpeed(f, g.T, leadOf(P(f.owner), f)) * factor(P(f.owner), 'speed', f.type));
   g.eta = (f) => {
     if (!f || f.state !== 'move') return null;
     if (forms.of(f)) return forms.eta(f);
@@ -1209,7 +1217,7 @@ export function createGame(opts = {}) {
     const life = new Map(), soft = new Map();   // hit points left; how much of a hit gets through
     for (const t of units) {
       life.set(t, Math.max(0, t.ships * hpOf(t) - t.dmg));
-      soft.set(t, effectNow(t, g.T).def * (g.T < P(t.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(t, 'guard', g.T) ? RULES.guard : 1));
+      soft.set(t, effectNow(t, g.T).def * (g.T < P(t.owner).fortifyUntil ? RULES.fortify : 1) * guardTakes(t, g.T, leadOf(P(t.owner), t)));
     }
     const sides = new Map();   // team -> { owner: one of it, foes, all: their hit points, of: [per type], soft: [per type, the mean], fire: [per type], guns: who shot }
     const side = (owner) => {
@@ -1227,23 +1235,27 @@ export function createGame(opts = {}) {
     for (const u of units) {
       u.fx += dt;
       if (u.retreat > 0 || g.T < (u.charmUntil ?? 0)) continue;
-      const q = side(u.owner), fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1, me = P(u.owner);
-      let d = full(u) * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * testDmg(u.owner) * factor(me, 'dmg', u.type);
+      const q = side(u.owner), fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1, me = P(u.owner), L = leadOf(me, u);
+      let d = (L?.dmg ?? 1) * full(u) * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * testDmg(u.owner) * factor(me, 'dmg', u.type);
       if (me.staff) {   // the unique skills that hit (staff.js)
         if (u.ships <= u.start * DO_SKILL.last && hasUnique(me, 'laststand')) d *= 2;
         if (units.length === 2 && hasUnique(me, 'duel')) d *= DO_SKILL.duel;
         if (hasUnique(me, 'pincer') && units.some((t) => t !== u && t.owner === u.owner)) d *= DO_SKILL.pincer;
       }
-      if (!q.foes.length) { if (msAlive && hostile(ms.id, u.owner)) hull.push([u.owner, d * factor(me, 'siege', u.type) * hitCounter(u, ms.type, fx, g.T)]); continue; }   // nobody left before it: the mothership
+      if (!q.foes.length) { if (msAlive && hostile(ms.id, u.owner)) hull.push([u.owner, d * factor(me, 'siege', u.type) * (1 + (L?.breaker ?? 0)) * hitCounter(u, ms.type, fx, g.T, L)]); continue; }   // nobody left before it: the mothership
       if (!(q.all > 0)) continue;
       // Burster: against two or more fleets a share splashes on
-      const more = q.foes.length > 1 && hasFlag(u, 'burst', g.T) ? 1 + RULES.burst : 1;
-      shoot(q, u, u.did, d * more, (type) => hitCounter(u, type, fx, g.T));
+      const more = q.foes.length > 1 && hasFlag(u, 'burst', g.T) ? 1 + (L?.flag === 'burst' ? RULES.burst * L.more + (L.big ?? 0) : RULES.burst) : 1;
+      if (L?.backfire && msAlive && hostile(ms.id, u.owner)) hull.push([u.owner, d * L.backfire * hitCounter(u, ms.type, fx, g.T, L)]);
+      shoot(q, u, u.did, d * more, (type) => hitCounter(u, type, fx, g.T, L));
       // Jammer: the fleet it aims at, the biggest of the type it beats, has no effect for a moment
-      if (hasFlag(u, 'jam', g.T)) { const k = `aim ${u.type}`; q[k] ??= most(q.foes.some((t) => TYPES[u.type].beats === t.type) ? q.foes.filter((t) => TYPES[u.type].beats === t.type) : q.foes); jams.push(q[k]); }
+      if (hasFlag(u, 'jam', g.T)) { const k = `aim ${u.type}`; q[k] ??= most(q.foes.some((t) => TYPES[u.type].beats === t.type) ? q.foes.filter((t) => TYPES[u.type].beats === t.type) : q.foes);
+        const J = L?.flag === 'jam' ? L : null, s = RULES.jamS * (J?.more ?? 1) + (J?.long ?? 0); jams.push([q[k], s]);
+        if (J?.wide && q.foes.length > 1 && g.T % 2 < 2 * J.wide) jams.push([q[`${k} 2`] ??= most(q.foes.filter((t) => t !== q[k])), 0.15]);   // Wide jam: the next biggest too
+      }
     }
     if (msAlive) { const q = side(ms.id); if (q.foes.length && q.all > 0) shoot(q, ms, (ms.did ??= [0, 0, 0]), RULES.guns * RULES.dps * dt * testDmg(ms.id) * half * factor(ms, 'guns') * (hasUnique(ms, 'keepaway') ? DO_SKILL.keep : 1), () => 1); }
-    for (const t of jams) t.jamUntil = g.T + RULES.jamS;
+    for (const [t, s] of jams) t.jamUntil = Math.max(t.jamUntil ?? 0, g.T + s);   // never shorter than Pull the plug made it
     for (const [owner, d] of hull) {
       const p = ms;
       if (p.defeated) break;
@@ -1300,7 +1312,7 @@ export function createGame(opts = {}) {
   }
 
   function endBattle(b, teams) {
-    if (teams.size === 1) for (const p of g.players) if (p.staff && teams.has(p.team)) { const won = p.fleets.filter((f) => f.battle === b.id && f.ships > 0).map((f) => f.type); if (won.length) g.staffWon?.(p.id, won); }
+    if (teams.size === 1) for (const p of g.players) if (p.staff && teams.has(p.team)) { const won = p.fleets.filter((f) => f.battle === b.id && f.ships > 0).flatMap((f) => [f.type, f.flag]); if (won.length) g.staffWon?.(p.id, won); }
     g.battles = g.battles.filter((x) => x !== b);
     for (const f of g.fleets) {
       if (f.beaten === b.id) f.beaten = null;
@@ -1386,7 +1398,7 @@ export function createGame(opts = {}) {
     let w = f.path[0];
     while (f.path.length > 1 && Math.hypot(w.x - f.x, w.y - f.y) < 18) { f.path.shift(); w = f.path[0]; }
     if (f.path.length === 1) w = to;
-    const own = TYPES[f.type].speed * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1), sp = (slot ? own : Math.min(own, f.pace ?? own)) * (g.T < f.boostUntil ? RULES.boost : 1);
+    const own = TYPES[f.type].speed * guardSpeed(f, g.T, leadOf(P(f.owner), f)), sp = (slot ? own : Math.min(own, f.pace ?? own)) * (g.T < f.boostUntil ? RULES.boost : 1);
     const dx = w.x - f.x, dy = w.y - f.y, l = Math.hypot(dx, dy);
     if (l > 0.01) {
       const s = Math.min(l, sp * dt);
@@ -1451,7 +1463,7 @@ export function createGame(opts = {}) {
         u.fx += dt;
         if (u.retreat > 0) continue;
         const fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1;
-        hit += full(u) * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1) * testDmg(u.owner) * factor(P(u.owner), 'dmg', u.type) * factor(P(u.owner), 'hunt', u.type);
+        hit += (leadOf(P(u.owner), u)?.dmg ?? 1) * full(u) * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1) * testDmg(u.owner) * factor(P(u.owner), 'dmg', u.type) * factor(P(u.owner), 'hunt', u.type);
         m.by = u.owner;
       }
       if (m.kin.length) {
@@ -1488,7 +1500,7 @@ export function createGame(opts = {}) {
           for (const id of who) { const q = P(id), n = spend(q, 'diamond') ? 2 : 1; q.treasures += n; q.found[m.kind] = (q.found[m.kind] ?? 0) + n; }
           if (m.warden) g.wardenWins.push({ T: g.T, teams: [...new Set(who.map((id) => P(id).team))].sort() });
           ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y, ...(m.warden && { warden: true }) });
-          for (const id of who) g.staffBeast?.(id, units.filter((u) => u.owner === id).map((u) => u.type), !!m.warden, who.some((q) => q !== id && P(q).team === P(id).team));
+          for (const id of who) g.staffBeast?.(id, units.filter((u) => u.owner === id).flatMap((u) => [u.type, u.flag]), !!m.warden, who.some((q) => q !== id && P(q).team === P(id).team));
         } else {
           p.points += M.pts;
           ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: M.pts, x: m.x, y: m.y });
@@ -1500,7 +1512,7 @@ export function createGame(opts = {}) {
       const big = units.find((u) => u.id === m.loud) ?? units.reduce((a, c) => (full(c) > full(a) ? c : a));   // Loudmouth: the one that shouted
       for (const u of units) {
         const share = u === big ? 0.6 : 0.4 / Math.max(1, units.length - 1);
-        const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(u, 'guard', g.T) ? RULES.guard : 1);
+        const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * guardTakes(u, g.T, leadOf(P(u.owner), u));
         u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (play?.monDps ?? 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
         const hp = TYPES[u.type].hp / g.size[u.type] * factor(P(u.owner), 'hp', u.type);
         while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }

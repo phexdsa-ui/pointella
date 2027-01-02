@@ -92,6 +92,7 @@ until rules 39. Then **Phex** (2026-12-29, on Darts alone losing clearest to a m
 | ≋ Jammer | The fleet it aims at (the biggest of the type it beats) loses its effect for a moment |
 | ✺ Burster | Against two or more fleets part of its damage splashes on: so much more in all |
 
+- In Chill each has levels, ranks and one of two ways of its own: [crew-gear.md](crew-gear.md), "Flagships".
 - **choice**: lilac modifier orbs give a second flagship modifier for 90 s.
 
 ## Skills

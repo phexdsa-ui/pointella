@@ -32,7 +32,7 @@ import { RANKS } from './ranks.js';
 import { insets } from './hud.js';
 import { longTag } from './wings.js';
 import { guardName } from './guard.js';
-import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
+import { TEAMS, BONUS_KINDS, FLAGS, MONSTERS, RULES } from './rules.js';
 import { dotIcon, dotIcons } from '../../ui/icons.js';
 import { iconText } from './words.js';
 import { STRUCT } from './build.js';
@@ -55,7 +55,7 @@ const HOLD_MS = 8000;   // a teammate's message stays on the line this long befo
 const markLine = (who, e) => (e.kind === 'event' ? txt(':fl-event: {who} planted a flag: {name}, {time}', { who, name: MARK_EVENTS[e.what].name(), time: startsAt(e.at) })
   : e.kind === 'rally' ? txt(':fl-rally: {who} planted a rally flag. Tap it to join', { who }) : e.kind === 'tp' ? txt(':fl-tp: {who}: teleport here, place {n}', { who, n: e.n }) : e.kind === 'prime' ? txt(':fl-prime: {who} marked the primary target', { who }) : txt(':fl-defend: {who}: defend this', { who }));
 
-const rankedName = (key) => PLACES[key]?.name ?? nameOf(key);   // a ship type, your mothership or somebody of the crew
+const rankedName = (key) => PLACES[key]?.name ?? FLAGS[key]?.name ?? nameOf(key);   // a ship type, your mothership, a flagship or somebody of the crew
 // What an event is called in the chat; null: not worth a line. [text, team of the dot]
 export function eventLine(g, me, e) {
   const who = (pid) => (pid === me ? txt('You') : g.P(pid).name), mine = e.pid === me, team = g.P(me).team;

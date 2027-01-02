@@ -12,6 +12,7 @@
 //     (Phex: "i would add a damage modifier or a call bot aid option") and Call bot aid (every bot on your
 //     team sends its free fleets to you), in a game of your own (online the server keeps the game)
 //   - the other version: the preview (main, dev server) from the released game, and back
+//   - online, how many play: now, and for the last seven days the most at once and all who were active (server/lms/counts.js)
 //   - an info line, and Take the badge off
 //
 //   isTester()            this phone has the code
@@ -157,6 +158,14 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
   const RELEASED_PAGE = 'https://phexdsa-ui.github.io/pointella/lms/games/lms.html';
   $('tsOther').addEventListener('click', () => { const to = info().released ? PREVIEW : RELEASED_PAGE; try { loc.href = to; } catch { hint(to, 5000); } });
   $('tsOff').addEventListener('click', () => { forget(); speed = 1; setSpeed(1); const { g, me } = info(); if (g?.testDmg) delete g.testDmg[me]; info().net?.tester?.(''); show(); onChange(false); hint(txt('Tester badge off'), 2000); });
+  // how many play (online only): asked for when the tab opens, drawn when the answer comes
+  function numbers({ now = 0, days = [] }) {
+    const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+    $('tsNow').textContent = txn(now, '{n} player online now', '{n} players online now');
+    const row = (cells, tag) => { const tr = document.createElement('tr'); for (const c of cells) { const x = document.createElement(tag); x.textContent = c; tr.append(x); } return tr; };
+    $('tsDays').querySelector('table').replaceChildren(row([txt('Day'), txt('Most at once'), txt('Active')], 'th'), ...days.map((d) => row([day(d.day), d.most, d.active], 'td')));
+    $('tsDays').hidden = false;
+  }
   function show() {
     const on = isTester(), t = tab();
     if (t) t.hidden = !on;
@@ -166,6 +175,7 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
     $('tsOther').textContent = released ? txt('Play the preview (newest)') : txt('Play the released game');
     $('tsInfo').textContent = `${version || '?'} · ${server ? new URL(server).host : txt('no server')}`;
     showSpeed();
+    if (!info().net?.numbers?.()) $('tsDays').hidden = true;
   }
-  return { show, get speed() { return speed; }, text };
+  return { show, numbers, get speed() { return speed; }, text };
 }

@@ -3,9 +3,9 @@
 // something", "connected to a find or a mission": the level alone opens a promotion, the colour comes with what it asks for. Lists, so
 // more can follow when there are more levels (Phex: "we will add more levels after the alpha").
 //   RANK_AT[n]            the level rank n + 1 can begin at      RANKS[n]   { name, col (a mood's token), marks }
-//   UPS[kind][n]          what the step to rank n + 2 asks for: { deed, n, text, luck }   kind: crew · ships · ship (the mothership)
+//   UPS[kind][n]          what the step to rank n + 2 asks for: { deed, n, text, luck }   kind: crew · ships · flags (flagships) · ship (the mothership)
 //                         luck: with that chance each time it is done at once, and for certain after n times
-//   kindOf(key)           a key is 'ship', 'dart', 'lance', 'ward' or a character's id
+//   kindOf(key)           a key is 'ship', 'dart', 'lance', 'ward', a flagship (FLAG_KEYS) or a character's id
 //   rankOf(st, key)       1 to 5, of a staff (staff.js)           upOf(st, key, level)   { rank, at, open, n, of, text } of the next one; null: the last
 //   addUp(st, key, level, deed, n, rand)   counts it, when that is what is asked for; true: promoted
 //   cleanRanks(st, o, keys)
@@ -15,7 +15,8 @@ export const RANK_AT = Object.freeze([1, 4, 7, 10, 13]);
 const rank = (name, col, marks) => Object.freeze({ name, col, marks });
 export const RANKS = Object.freeze([rank(txt('Rookie'), 'ink-muted', 1), rank(txt('Proven'), 'mood-mint', 2), rank(txt('Veteran'), 'mood-sky', 3), rank(txt('Elite'), 'mood-lilac', 4), rank(txt('Legend'), 'mood-amber', 5)]);
 const SHIP_KEYS = ['dart', 'lance', 'ward'];
-export const kindOf = (key) => (key === 'ship' ? 'ship' : SHIP_KEYS.includes(key) ? 'ships' : 'crew');
+export const FLAG_KEYS = Object.freeze(['guard', 'jam', 'burst', 'shift', 'pierce']);
+export const kindOf = (key) => (key === 'ship' ? 'ship' : SHIP_KEYS.includes(key) ? 'ships' : FLAG_KEYS.includes(key) ? 'flags' : 'crew');
 // each character's own mission, done while they command or sit in a seat (choices)
 const OWN = {
   warrior: ['hunter', 5, txt('Beat {n} monsters', { n: 5 })], 'punk-man': ['pirates', 25, txt('Shoot down {n} pirates', { n: 25 })], 'punk-woman': ['traveller', 10, txt('Jump to another system {n} times', { n: 10 })],
@@ -27,6 +28,7 @@ const up = (deed, n, text, luck = 0) => Object.freeze({ deed, n, text, luck });
 export const UPS = Object.freeze({
   crew: [up('talk', 1, txt('Talk with them')), (who) => up(...OWN[who]), up('lost', 6, txt('Find what they lost, in a treasure'), 0.25), up('wardenCmd', 1, txt('Beat a Warden with them as commander'))],
   ships: [up('win', 5, txt('Win {n} fights with them', { n: 5 })), up('print', 10, txt('Find their plans on a pirate'), 0.15), up('beast', 3, txt('Beat {n} monsters', { n: 3 })), up('warden', 1, txt('Beat a Warden with them'))],
+  flags: [up('win', 5, txt('Win {n} fights led by it', { n: 5 })), up('beast', 1, txt('Beat a monster with it')), up('part', 6, txt('Find its missing part in a treasure'), 0.25), up('warden', 1, txt('Beat a Warden with it'))],
   ship: [up('builder', 3, txt('Build or raise {n} structures', { n: 3 })), up('restorer', 1, txt('Repair an ancient ruin')), up('traveller', 20, txt('Jump to another system {n} times', { n: 20 })), up('wardenTeam', 1, txt('Beat a Warden with a teammate'))],
 });
 export const rankOf = (st, key) => st?.rank?.[key] ?? 1;

@@ -8,22 +8,24 @@
 //   TREES[tree]                 { name, icon, at: [levels of its lines], skills: [nine places] }   a skill gives POINTS[line] for its place
 //   opens(from, to)             may you go from that skill of a line to that one of the next (0 to 2; null: the first line)
 //   UNIQUE[who]                 [{ id, name, about, tap }] two skills only they have: one of them at UNIQ_AT as commander, earlier in a seat
-//   freshStaff()                { cmd, seats, crew: { who: { xp, trees, uniq, set } }, gear: { piece: xp }, found, goal: { who, from }, wait: { crew, trees, places }, redo, ships }   wait: seconds left
+//   freshStaff()                { cmd, seats, crew: { who: { xp, trees, uniq, set } }, gear: { piece: xp }, found, goal: { who, from }, wait: { crew, trees, places }, redo, ships, flags: { flagship: { xp, way } } }   wait: seconds left, a flagship's way beside the places
 //   cleanStaff(o)               from the network or a copy, rebuilt
 //   crewLevel(p, who)           1 to the ship's level
 //   boostOf(ship, level)        how much faster they learn when they are behind
 //   pointsOf(c, level)          { place: n } the outfitting points their skills give
 //   uniquesOf(p)                the unique skills that work now: [{ who, id, n }]
+//   leadOf(p, f)                what the flagship of that fleet is worth now (flagships.js leadFrom); null outside Chill
 //   passStaff(st, s)            s seconds go by, also while you are away
 //   installStaff(g, { ev, yes, no, near })
 //     g.crew(pid, m)            the one command. m.do: pick { who, tree, skill } · uniq { who, n } · redo { who } · crew { cmd, seats: [{ who, skill }] } ·
-//                               seat { i, who, skill } (an empty one) · fit { place, set: [three pieces or null] } · mission { who } · talk { who } · dock { sid } · undock
+//                               seat { i, who, skill } (an empty one) · fit { place, set: [three pieces or null] } · mission { who } · talk { who } · way { flag, n } · dock { sid } · undock
 //     g.staffXp(pid, n, e)      what you do teaches them (the rules call it with every event that brings XP)
 //     g.findPiece(pid, id)      the server's: a piece of 3 points found; found again it gains a level
 //     g.staffTick(dt)
 import { levelAt, XP_MAX } from './levels.js';
 import { PLACES, PLACE_IDS, PIECES, SHIPS, costOf, boonOf, sumBoons, pieceLevel, GEAR_NEED, GEAR_TOP } from './fittings.js';
-import { rankOf, rankAt, upOf, addUp, cleanRanks } from './ranks.js';
+import { FLAG_KEYS, rankOf, rankAt, upOf, addUp, cleanRanks } from './ranks.js';
+import { WAY_AT, isFlag, leadFrom } from './flagships.js';
 import { STEP } from './repair.js';
 import { t as txt } from '../../ui/text.js';
 
@@ -82,7 +84,7 @@ export const boostOf = (ship, level) => 1 + CATCH_UP * Math.max(0, ship - 2 - le
 
 const openPlace = () => [null, null, null], freshSet = () => Object.fromEntries(PLACE_IDS.map((k) => [k, openPlace()]));
 export const freshOne = () => ({ xp: 0, trees: { war: [], work: [], travel: [] }, uniq: null, set: freshSet() });
-export const freshStaff = () => ({ cmd: READY[0], seats: SEATS.map(() => null), crew: Object.fromEntries(READY.map((w) => [w, freshOne()])), gear: {}, found: {}, goal: null, wait: { crew: 0, trees: 0, places: {}, skills: {} }, redo: 0, rank: {}, up: {}, ships: { dart: 0, lance: 0, ward: 0 } });
+export const freshStaff = () => ({ cmd: READY[0], seats: SEATS.map(() => null), crew: Object.fromEntries(READY.map((w) => [w, freshOne()])), gear: {}, found: {}, goal: null, wait: { crew: 0, trees: 0, places: {}, skills: {} }, redo: 0, rank: {}, up: {}, ships: { dart: 0, lance: 0, ward: 0 }, flags: Object.fromEntries(FLAG_KEYS.map((k) => [k, { xp: 0, way: null }])) });
 
 const num = (v, top = XP_MAX) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(Math.floor(v), top) : 0), obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const cleanWalk = (w) => { const out = []; if (Array.isArray(w)) for (const s of w.slice(0, 3)) { if (![0, 1, 2].includes(s) || !opens(out.at(-1) ?? null, s)) break; out.push(s); } return out; };
@@ -98,10 +100,11 @@ export function cleanStaff(o) {
   out.seats = SEATS.map((_, i) => { const s = Array.isArray(o.seats) ? o.seats[i] : null; if (!s || !out.crew[s.who] || s.who === out.cmd || seats.has(s.who) || ![0, 1].includes(s.skill)) return null; seats.add(s.who); return { who: s.who, skill: s.skill }; });
   for (const id of Object.keys(PIECES)) { const n = num(obj(o.gear)[id], GEAR_NEED[GEAR_TOP]); if (n) out.gear[id] = n; if (PIECES[id].cost === 3 && obj(o.found)[id]) out.found[id] = 1; }
   const q = o.goal; if (q && MISSIONS[q.who] && !out.crew[q.who]) out.goal = { who: q.who, from: num(q.from, 1e9) };
-  const u = obj(o.wait), left = (v, top) => num(v, top); out.wait = { crew: left(u.crew, WAIT.crew), trees: left(u.trees, WAIT.trees), places: {}, skills: {} }; for (const k of Object.keys(SKILL_WAIT)) { const n = left(obj(u.skills)[k], SKILL_WAIT[k]); if (n) out.wait.skills[k] = n; } for (const k of PLACE_IDS) { const n = left(obj(u.places)[k], WAIT.place); if (n) out.wait.places[k] = n; }
+  const u = obj(o.wait), left = (v, top) => num(v, top); out.wait = { crew: left(u.crew, WAIT.crew), trees: left(u.trees, WAIT.trees), places: {}, skills: {} }; for (const k of Object.keys(SKILL_WAIT)) { const n = left(obj(u.skills)[k], SKILL_WAIT[k]); if (n) out.wait.skills[k] = n; } for (const k of [...PLACE_IDS, ...FLAG_KEYS]) { const n = left(obj(u.places)[k], WAIT.place); if (n) out.wait.places[k] = n; }
   const arm = num(o.arm, DO_SKILL.arm); if (arm) out.arm = arm;
   out.redo = num(o.redo, 20); for (const k of SHIPS) out.ships[k] = num(obj(o.ships)[k]);
-  return cleanRanks(out, o, ['ship', ...SHIPS, ...Object.keys(out.crew)]);
+  for (const k of FLAG_KEYS) { const q = obj(obj(o.flags)[k]); out.flags[k] = { xp: num(q.xp), way: [0, 1].includes(q.way) ? q.way : null }; }
+  return cleanRanks(out, o, ['ship', ...SHIPS, ...FLAG_KEYS, ...Object.keys(out.crew)]);
 }
 
 // a phone's crew command, rebuilt from what it may hold (sync.js cleanArgs); the rules check whether it may be done
@@ -116,6 +119,7 @@ export function cleanCrewAsk(m) {
     case 'seat': return who && Number.isInteger(m.i) && skill !== null ? { do: 'seat', i: m.i, who, skill } : null;
     case 'fit': return Object.hasOwn(PLACES, m.place) && Array.isArray(m.set) && m.set.length === 3 && m.set.every(piece) ? { do: 'fit', place: m.place, set: [...m.set] } : null;
     case 'use': return Object.values(UNIQUE).flat().some((u) => u.tap && u.id === m.id) ? { do: 'use', id: m.id, fid: Number.isInteger(m.fid) ? m.fid : null } : null;
+    case 'way': return isFlag(m.flag) && [0, 1].includes(n) ? { do: 'way', flag: m.flag, n } : null;
     case 'dock': return { do: 'dock', sid: Number.isInteger(m.sid) ? m.sid : null };
     case 'undock': return { do: 'undock' };
     default: return null;
@@ -125,7 +129,7 @@ export function cleanCrewAsk(m) {
 export const shipLevel = (p) => levelAt(p.xp ?? 0);
 export const crewLevel = (p, who) => Math.min(levelAt(p.staff?.crew[who]?.xp ?? 0), shipLevel(p));
 // the level a rank looks at, of any of its keys (ranks.js)
-export const levelOfKey = (p, key) => (key === 'ship' ? shipLevel(p) : SHIPS.includes(key) ? Math.min(levelAt(p.staff.ships[key]), shipLevel(p)) : crewLevel(p, key));
+export const levelOfKey = (p, key) => (key === 'ship' ? shipLevel(p) : SHIPS.includes(key) || isFlag(key) ? Math.min(levelAt(isFlag(key) ? p.staff.flags[key].xp : p.staff.ships[key]), shipLevel(p)) : crewLevel(p, key));
 export const promotion = (p, key) => (p.staff ? upOf(p.staff, key, levelOfKey(p, key)) : null);
 const QUICK = 0.75;   // Elite: their skills rest a quarter less
 export function pointsOf(c, level) {
@@ -164,7 +168,13 @@ export function boonsOf(p) {
   }
   is.all = sumBoons(is.all); memo.set(st, { ship, is }); return is;
 }
-const touch = (st) => { memo.delete(st); };
+const leads = new WeakMap();
+export function leadOf(p, f) {
+  const st = p?.staff, k = f?.flag; if (!st || !st.flags[k]) return null;
+  let all = leads.get(st); if (!all) leads.set(st, all = {});
+  return all[k] ??= leadFrom(rankOf(st, k), st.flags[k].way, k);
+}
+const touch = (st) => { memo.delete(st); leads.delete(st); };
 // one number of them as a factor: 1.03 for +3 %, 0.97 for a wait that is 3 % shorter
 export const factor = (p, key, type = 'all') => { const n = boonsOf(p)?.[type]?.[key] ?? 0; return n ? 1 + (['boostWait', 'comeback', 'build', 'teleport', 'jump', 'epWait', 'mpWait'].includes(key) ? -n : n) / 100 : 1; };
 // what your fitted gear counts in your power: 30 for each of its points, a fifth of that more for each level (choices)
@@ -236,6 +246,13 @@ export function installStaff(g, { ev, yes, no }) {
       if (had.some((id, i) => id && id !== set[i])) { if (!docked(p)) return DOCK; if (st.wait.places[place] > 0) return wait(st.wait.places[place]); st.wait.places[place] = WAIT.place; }
       mine(p, st.cmd).set[place] = [...set]; return '';
     },
+    // a flagship's way: the first time at once, the other one later needs the dock and a place's wait
+    way(p, { flag, n }) {
+      const q = p.staff.flags[flag], w = p.staff.wait.places; if (!q || ![0, 1].includes(n) || q.way === n) return '?';
+      if (rankOf(p.staff, flag) < WAY_AT) return txt('Needs the rank Veteran');
+      if (q.way !== null) { if (!docked(p)) return DOCK; if (w[flag] > 0) return wait(w[flag]); w[flag] = WAIT.place; }
+      q.way = n; return '';
+    },
     mission(p, { who }) { const M = MISSIONS[who]; if (!M || mine(p, who) || who === 'mechanic') return '?'; p.staff.goal = { who, from: p.deeds[M.deed] ?? 0 }; return ''; },
     dock(p, { sid }) {
       if (docked(p) || p.docking) return '?'; if (!calm(p)) return FIGHT; if (p.tpTo) return txt('Your ship is on its way');
@@ -270,20 +287,23 @@ export function installStaff(g, { ev, yes, no }) {
     learn(st.cmd, 1); for (const s of st.seats) if (s) learn(s.who, 0.5);
     const fight = FIGHTS.has(e?.type), set = st.crew[st.cmd].set, out = SHIPS.filter((k) => p.fleets.some((f) => f.type === k && f.state !== 'home'));
     if (fight) for (const k of out) st.ships[k] = Math.min(XP_MAX, st.ships[k] + Math.ceil(n / out.length * 2));   // twice: fights are a part of what you do (choice)
+    if (fight) { const led = FLAG_KEYS.filter((k) => p.fleets.some((f) => f.flag === k && f.state !== 'home')); for (const k of led) st.flags[k].xp = Math.min(XP_MAX, st.flags[k].xp + Math.ceil(n / led.length * 2)); }
     for (const place of PLACE_IDS) if (SHIPS.includes(place) ? fight && out.includes(place) : place === 'ship' ? fight : !fight) for (const id of set[place]) if (id) st.gear[id] = Math.min(GEAR_NEED[GEAR_TOP], (st.gear[id] ?? 0) + n);
     touch(st);
   };
   // what you did (points.js deedsOf), for the promotions: your mothership's, and of those who serve
   g.staffDeed = (pid, deed, n) => { const p = g.P(pid); if (!p?.staff || p.away) return; up(p, 'ship', deed, n); for (const who of serving(p)) up(p, who, deed, n); if (deed === 'pirates') { const k = SHIPS.find((t) => { const q = promotion(p, t); return q?.open && q.deed === 'print'; }); if (k) up(p, k, 'print', n); } };
-  g.staffWon = (pid, types) => { const p = g.P(pid); if (p?.staff) for (const k of new Set(types)) if (SHIPS.includes(k)) up(p, k, 'win', 1); };
+  // a fight won, types: the ships that were in it and the flagships that led them
+  const flew = (types) => [...new Set(types)].filter((k) => SHIPS.includes(k) || isFlag(k));
+  g.staffWon = (pid, types) => { const p = g.P(pid); if (p?.staff) for (const k of flew(types)) up(p, k, 'win', 1); };
   // a monster you fought is beaten: with which ships, was it a Warden, and with a teammate?
   g.staffBeast = (pid, types, warden, together) => {
-    const p = g.P(pid); if (!p?.staff) return; g.staffWon(pid, types); for (const k of new Set(types)) if (SHIPS.includes(k)) { up(p, k, 'beast', 1); if (warden) up(p, k, 'warden', 1); }
+    const p = g.P(pid); if (!p?.staff) return; g.staffWon(pid, types); for (const k of flew(types)) { up(p, k, 'beast', 1); if (warden) up(p, k, 'warden', 1); }
     if (warden) { up(p, p.staff.cmd, 'wardenCmd', 1); if (together) up(p, 'ship', 'wardenTeam', 1); }
     luck(p, warden ? 1 : FIND.monster);
   };
   // a treasure opened; coins: how rare it was (points.js COINS)
-  g.staffOpen = (pid, coins) => { const p = g.P(pid); if (!p?.staff) return; for (const who of serving(p)) up(p, who, 'lost', 1); luck(p, FIND.coins.find(([n]) => coins >= n)?.[1] ?? 0); };
+  g.staffOpen = (pid, coins) => { const p = g.P(pid); if (!p?.staff) return; for (const who of serving(p)) up(p, who, 'lost', 1); const k = FLAG_KEYS.find((f) => { const q = promotion(p, f); return q?.open && q.deed === 'part'; }); if (k) up(p, k, 'part', 1); luck(p, FIND.coins.find(([n]) => coins >= n)?.[1] ?? 0); };
   // the strongest pieces are found: one you do not have yet before one again
   function luck(p, k) {
     if (!(k > 0) || g.rand() >= k) return; const all = Object.keys(PIECES).filter((id) => PIECES[id].cost === 3), left = all.filter((id) => !p.staff.found[id]), from = left.length ? left : all;

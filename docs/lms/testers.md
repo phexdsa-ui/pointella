@@ -50,6 +50,8 @@ the menu.
   ore 2000, ice 1000, gas 600, energy 2000, crystal 100, antimatter 50): only
   in a game of your own. Online the server keeps time and the banks, so they
   are off there (**choice**: no cheats in matches with other people).
+- **Players a day**, online only: how many are online now, and for the last seven days the most at once and all who were
+  active ([Player numbers](#player-numbers)).
 - **The other version**: from the released game, *Play the preview (newest)*:
   main's page on the dev server; from the preview, *Play the released game*.
   Not in the app, whose pages stay its own.
@@ -71,6 +73,21 @@ the menu.
 
 These are the choices made for "what a tester needs to be able to do"; Phex
 can add to the list.
+
+## Player numbers
+
+Phex: "you could add some statistic counters like concurrent active players and total active players per day requestable".
+`server/lms/counts.js` counts them for each day, from midnight to midnight in Vienna:
+
+- **most at once**, and when that was; looked at every 5 s;
+- **active**: everybody who was connected for a minute or longer that day, each once (**choice**: the minute). Who only looks at
+  the start screen and never played is not counted.
+
+Kept on the server's disk for 400 days, only numbers. For the running day it also keeps which player numbers it has counted, so a
+restart counts nobody twice; that list goes with the day. Without a disk the numbers start again with the server.
+
+Three ways to ask: the **Tester tab**; `/players?code=1234` on the server (30 days, JSON); and **`/players`** on our Discord, for
+Phex only ([../discord-server.md](../discord-server.md)). The count starts with the release that brings it.
 
 ## Gaps
 

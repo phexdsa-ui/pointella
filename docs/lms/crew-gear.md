@@ -1,7 +1,7 @@
-# Your command crew, its gear, and ranks
+# Your command crew, its gear, ranks and flagships
 
-Step 3 of the [roadmap](roadmap.md), its last part but the flagships (Chill only). Rules: `games/lms/staff.js` (crew), `fittings.js`
-(gear), `ranks.js`. Page: `staff-view.js`, `staff.css`, two tabs of the [profile](profile.md). Keys: `skills-view.js`. Tests:
+Step 3 of the [roadmap](roadmap.md), its last part (Chill only). Rules: `games/lms/staff.js` (crew), `fittings.js`
+(gear), `ranks.js`, `flagships.js`. Page: `staff-view.js`, `staff.css`, two tabs of the [profile](profile.md). Keys: `skills-view.js`. Tests:
 `tests/test-lms-staff.html` (rules), `tests/test-lms-crew-page.html` (with touches). **Choice** marks what Phex has not confirmed.
 
 The idea in one line, in Phex's words: "not direct stat bonus but outfitting points which will upgrade rooms or ships with gear [...] the
@@ -90,16 +90,38 @@ Rookie, Proven, Veteran, Elite, Legend: steel, mint, sky, lilac, amber, with one
 too. For the crew, each ship type and the mothership; cards take a soft fill of the colour ([mock-up](../mocks/lms/crew-ranks.jpg)).
 Phex: every colour "needs to be connected to a find or a mission". The level (1, 4, 7, 10, 13) only opens a promotion:
 
-| To | Crew | Ship types | Mothership |
-| --- | --- | --- | --- |
-| Proven | a talk | win 5 fights | build 3 |
-| Veteran | a mission of their own | their plans, from a pirate | an ancient ruin |
-| Elite | find what they lost, in a treasure | 3 monsters | 20 jumps |
-| Legend | a Warden with them as commander | a Warden | a Warden with a teammate |
+| To | Crew | Ship types | Mothership | Flagships |
+| --- | --- | --- | --- | --- |
+| Proven | a talk | win 5 fights | build 3 | win 5 fights under it |
+| Veteran | a mission of their own | their plans, from a pirate | an ancient ruin | a monster |
+| Elite | find what they lost, in a treasure | 3 monsters | 20 jumps | its missing part, in a treasure |
+| Legend | a Warden with them as commander | a Warden | a Warden with a teammate | a Warden |
 
 Levels go on while a promotion is open. Finds are certain after a few tries. None needs a fight against players. What a rank opens: seat
 skills and a quarter less waiting (Elite) for the crew; gear of 2 and 3 points, and half the price of the strongest (Elite), for ships and
 rooms; command and logistics of your own ([own-things.md](own-things.md)) for the mothership. The deeds are a **choice**.
+
+A Legend is gold on the map, for everybody: a golden trail behind a ship type's or a flagship's fleet, a golden shield dome.
+
+## Flagships
+
+Phex: "sounds good. but give it ranks based on level". The Gear tab has a second page for them. Each of the five has XP of its own, from the
+fights it flies in, a level (never above the ship's) and a rank. What a rank brings (**choice**): each half a percent more damage for its
+fleet, Proven an effect a tenth stronger, Veteran the choice of one of two ways, Elite that way stronger, Legend the golden trail.
+
+| Flagship | One way (Veteran, Elite) | Or the other |
+| --- | --- | --- |
+| Bulwark | Fortress: takes 3%, 6% less on top | Light armour: 7% slower instead of 15%, then not at all |
+| Jammer | Wide jam: a second fleet half of the time, then always | Long jam: 3 s, 5 s longer |
+| Burster | Big blast: 5%, 10% more splash | Backfire: 10%, 20% of its damage also on the mothership its enemies defend |
+| Shifter | Long shift: a quarter, half a second longer than the effect | First strike: strong against all for the first 1 s, 2 s |
+| Piercer | Steel nose: 5%, 10% harder on its counter | Hull breaker: 10%, 20% harder on motherships |
+
+The first pick works at once. The other way later needs the dock, and then 8 hours go by, as with a place's gear. A flagship's effect picked
+up on the map stays the plain one.
+
+In bot fights of equal fleets a Legend with its way, against a Rookie of the same kind, is worth at most about 10% more ships when it leads
+all five fleets, and under 5% when it leads one. First strike (5 s in the draft) and Fortress (10%) were cut for that.
 
 ## One new part at a time
 

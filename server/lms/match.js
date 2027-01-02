@@ -71,6 +71,7 @@ import { createMail, MAIL } from './mail.js';
 import { createGroups } from './groups.js';
 import { createEvents } from './events.js';
 import { createNotices } from './notices.js';
+import { createCounts } from './counts.js';
 import { powerOf } from '../../games/lms/points.js';
 import { levelAt } from '../../games/lms/levels.js';
 import { NEWS, EVENTS as CALENDAR } from '../../games/lms/calendar.js';
@@ -333,6 +334,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   let matches = [], listed = '', copyIn = COPY_S, where = '';
   const testers = new Set();   // tokens of phones that showed the code since this server started (a phone shows it on every hello)
   const tester = (token) => testers.has(token);
+  const counts = createCounts({ disk, now });   // how many play, day by day (counts.js)
+  const hereNow = () => [...socks.keys()].map((t) => (people ? people.of(t)?.id : t)).filter(Boolean);   // a visitor who only looks is no player yet
   const reports = [];          // testers' bug reports, newest last, REPORTS at most (in memory: the log keeps them too)
   const gx = galaxy ? createGalaxy({ seed: galaxy, explore, now }) : null;
   // who the players are and what the server keeps on its disk (people.js, disk.js); no disk: nothing new to keep
@@ -647,6 +650,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     get reports() { return reports; },
     // GET /reports?code=...: the testers' reports, newest first; null: wrong code
     reportsFor: (code) => (testerCode && code === testerCode ? [...reports].reverse() : null),
+    // GET /players?code=...: the days' player numbers, newest first (counts.js); null: wrong code
+    playersFor: (code, n = 30) => (testerCode && code === testerCode ? { now: hereNow().length, days: counts.days(n) } : null),
     stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0), ...(gx && { awake: systems().length }), disk: !!disk }),
     step(dt) {
       triesIn -= dt; if (triesIn <= 0) { triesIn = 60; tries = 0; }
@@ -655,6 +660,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         for (const t of events.again) tellEvents(t);
         const out = notices.due(); for (const [t, name, tag] of out.mailed) tellMail(t, { got: { name: `[${tag}] ${name}` } }); for (const t of out.touched) tellNotices(t);
       }
+      counts.step(dt, hereNow);
       if (mail && (sweepIn -= dt) <= 0) { sweepIn = 3600; mail.sweep(); groups.sweep(); }
       saveIn -= dt; if (saveIn <= 0) { saveIn = SAVE_S; if (systems().length) save(); }
       takeOver(dt);
@@ -674,7 +680,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (now !== listed) { listed = now; for (const send of waiting) send(now); }
     },
     handover() {
-      save();
+      save(); counts.save();
       sendGalaxy(true);
       for (const m of matches) if (seal && !m.g.over && m.people()) m.send(copyText(m, true));
       matches = [];
@@ -1159,6 +1165,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (people?.retired(token)) { end(); say({ t: 'moved' }); return; }   // signed out from another phone, or deleted there
           if (Object.hasOwn(mine, m.t)) { mine[m.t](m); return; }
           if (m.t === 'tester') { testerCheck(m.code); return; }
+          if (m.t === 'numbers') { if (testers.has(token)) say({ t: 'numbers', now: hereNow().length, days: counts.days(7) }); return; }   // the Tester tab
           if (m.t === 'report') { report(m); return; }
           if (m.t === 'galcopy') {
             if (galWant && typeof m.data === 'string') { galWant = false; gx.take(opened(m.data), (sys) => !!awake(sys)); if (galNext) outside.galaxy(galNext); galNext = null; }

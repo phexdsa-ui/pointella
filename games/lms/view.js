@@ -42,6 +42,7 @@ import { fxPainter } from './fx-gl.js';
 import { FX_SIZE, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from './monster-fx.js';
 import { WAIT, hasUnique } from './staff.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
+import { rankOf } from './ranks.js';
 import { drawHallSite } from './hall-site.js';
 import { drawFair } from './fair-art.js';
 import { FAIRS } from './fairs.js';
@@ -162,7 +163,7 @@ export function createView(canvas, g, opts = {}) {
 
   // the shield dome's moments: when it went up, where it was hit (Phex: the shield "really well visible - like a bubble")
   const shieldFx = new Map();
-  const domeOf = (p) => { const fx = shieldFx.get(p.id); return { up: fx ? (T - fx.up) / 0.6 : 1, hits: (fx?.hits ?? []).map((h) => ({ a: h.a, age: T - h.t })), left: p.shieldUntil - g.T }; };
+  const domeOf = (p) => { const fx = shieldFx.get(p.id); return { up: fx ? (T - fx.up) / 0.6 : 1, hits: (fx?.hits ?? []).map((h) => ({ a: h.a, age: T - h.t })), left: p.shieldUntil - g.T, gold: rankOf(p.staff, 'ship') >= 5 }; };
   const mark = (m) => { marks.push({ t: 0, life: 1, ...m }); if (marks.length > 120) marks.shift(); };
 
   // what happened -> the field and the marks
@@ -653,7 +654,8 @@ export function createView(canvas, g, opts = {}) {
       // ships: lit little bodies of dots once there is room (looks.js), plain dots when far out
       const ss = 5 * sc, head = Math.atan2(sin, cos), look3 = view.fleetOf?.(f.owner) ?? null;   // look3: the ships its player picked (fleets.js)
       // a treasure's fleet look (deco.js): a trail behind every ship, an engine glow
-      const fdeco = ss >= 3 && !docked ? view.decoOf?.(f.owner)?.fleet : null;
+      // Legends (ranks.js), for everyone to see: that type of ship, or the flagship that leads it, leaves gold behind
+      const worn = ss >= 3 && !docked ? view.decoOf?.(f.owner)?.fleet : null, st = ss >= 3 && !docked ? g.P(f.owner).staff : null, legend = st && (rankOf(st, f.type) >= 5 || rankOf(st, f.flag) >= 5), fdeco = legend ? { ...worn, trail: 'gold' } : worn;
       if (fdeco && (fdeco.trail || fdeco.glow)) for (let i = 0; i < n; i++) {
         const [lx, ly] = form(i), x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
         if (fdeco.glow) drawGlow(ctx, x, y, ss, head, fdeco.glow);

@@ -9,7 +9,7 @@ import { planSync, publish, runSteps } from './sync.js';
 const HOUR = 3600000;
 const PRIVATE = 64; // only the one who asked sees the answer
 
-export async function startBot({ token, dir, layout, news = [], api, every = HOUR, backoff, log = console.log, onFatal = () => {} }) {
+export async function startBot({ token, dir, layout, news = [], api, every = HOUR, backoff, log = console.log, onFatal = () => {}, players = async () => { throw Error('no game server given'); } }) {
   const rest = createRest({ token, ...(api ? { api } : {}) });
   const file = join(dir, 'state.json');
   let state;
@@ -89,8 +89,14 @@ export async function startBot({ token, dir, layout, news = [], api, every = HOU
       }
       return follow(i, { content: has ? `${role.emoji} You no longer have **${role.name}**.` : `${role.emoji} You have **${role.name}** now.` });
     }
-    if (!/^(\/setup$|apply:|publish:)/.test(what)) return;
+    if (!/^(\/setup$|\/players$|apply:|publish:)/.test(what)) return;
     if (i.member.user.id !== owner) return answer(i, 4, { flags: PRIVATE, content: 'Only the owner of this server can do that.' });
+    if (what === '/players') {   // how many play the game, day by day: only Phex sees the answer
+      await answer(i, 5, { flags: PRIVATE });
+      let said;
+      try { said = playersText(await players()); } catch (e) { log(`players: ${e.message}`); said = 'The game\'s server does not answer with its numbers. Try again in a minute.'; }
+      return follow(i, { content: said });
+    }
     if (what.startsWith('publish:')) {
       await answer(i, 5, { flags: PRIVATE });
       let said;
@@ -127,7 +133,8 @@ export async function startBot({ token, dir, layout, news = [], api, every = HOU
     // only on servers of the bot's own owner; anywhere else it does nothing
     if (g.owner_id !== owner) return log('added to a server that is not ours: nothing done');
     guilds.set(g.id, { size: g.member_count });
-    await rest.put(`/applications/${app.id}/guilds/${g.id}/commands`, [{ name: 'setup', type: 1, description: 'Show what the bot would change here, and do it', default_member_permissions: '0' }]);
+    await rest.put(`/applications/${app.id}/guilds/${g.id}/commands`, [{ name: 'setup', type: 1, description: 'Show what the bot would change here, and do it', default_member_permissions: '0' },
+      { name: 'players', type: 1, description: 'How many play the game, day by day', default_member_permissions: '0' }]);
     await look(g.id);
   }
 
@@ -138,6 +145,13 @@ export async function startBot({ token, dir, layout, news = [], api, every = HOU
   } });
   const clock = setInterval(() => { for (const id of guilds.keys()) look(id); }, every);
   return { look, stop() { clearInterval(clock); line2.stop(); return line.catch(() => {}); } };
+}
+
+// The answer to /players, from the game server's { now, days: [{ day, most, at, active }] } (server/lms/counts.js).
+export function playersText({ now, days }, zone = 'Europe/Vienna') {
+  const date = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone });
+  return pages([`**Online now: ${now}**`, ...days.slice(0, 14).map((d) => `${date(d.day)}: **${d.active}** active, at most **${d.most}** at once${d.most && d.at ? ` (${clock(d.at)})` : ''}`)])[0];
 }
 
 // Lines put together into messages Discord takes (2000 letters).

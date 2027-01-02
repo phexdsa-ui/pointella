@@ -6,13 +6,16 @@
 //     kit        the window's { tag, icon, key, wordKey } (ui/window.js)      state()   the player (rules.js), or null outside Chill
 //     ask(m)     the command crew, answers { ok, why }                   talk(who) they say a line
 //     docks()    { sid } of a station to dock at here, or null           redraw()  the page is to be drawn again       up()  held upright?
+// Gear has two pages: ships and rooms, and the five flagships (flagships.js).
 //   sv.gear() / sv.crew()     the tab's nodes        sv.side(tab)   the left column's nodes, or null: yours as always
 //   sv.key(tab)               what would look different now       sv.home(tab)   back to its first page       sv.back(tab)   one page back; false: none
 //   sv.news(p)                something to pick or to talk about: a dot on the tab
 //   boonText(key, n)          '+0.5% Damage'
 import { PLACES, PLACE_IDS, PIECES, SHIPS, GIVES, GEAR_TOP, GEAR_NEED, boonOf, costOf, pieceLevel } from './fittings.js';
 import { CREW, MISSIONS, POINTS, SEATS, SEAT_AT, TREES, TREE_IDS, UNIQUE, UNIQ_AT, boonsOf, crewLevel, goalNews, levelOfKey, mayFit, opens, pointsOf, promotion, redoCost, roomOpen, shipLevel } from './staff.js';
-import { RANKS, rankOf } from './ranks.js';
+import { FLAG_KEYS, RANKS, RANK_AT, rankOf } from './ranks.js';
+import { DMG, WAYS, WAY_AT, WAY_TOP, isFlag, leadFrom } from './flagships.js';
+import { FLAGS, RULES } from './rules.js';
 import { NEED } from './levels.js';
 import { nameOf, portraitOf } from './commander.js';
 import { num, t as txt, tn as txn } from '../../ui/text.js';
@@ -26,7 +29,7 @@ export const boonText = (key, n) => { const G = GIVES[key], minus = (n < 0) !== 
 export function createStaffView({ kit, state, ask, talk = () => {}, docks = () => null, redraw = () => {}, up = () => false }) {
   const { tag, icon, wordKey } = kit, $n = (cls, ...kids) => { const d = tag('div', cls); d.append(...kids.filter(Boolean)); return d; };
   const but = (cls, fn, ...kids) => { const b = tag('button', cls); b.type = 'button'; b.append(...kids.filter(Boolean)); b.addEventListener('click', fn); return b; };
-  let place = null, spot = 0, piece = null, who = null, page = 'trees', tree = 'war', sel = null, seat = null, pickSkill = null, draft = null, sure = false, said = '';
+  let kin = 'rooms', flag = null, rung = null, place = null, spot = 0, piece = null, who = null, page = 'trees', tree = 'war', sel = null, seat = null, pickSkill = null, draft = null, sure = false, said = '';
   const go = (fn) => () => { said = ''; sure = false; fn(); redraw(); };
   const send = (m, then) => { const r = ask(m); said = r?.ok ? '' : r?.why && r.why !== '?' ? r.why : ''; if (r?.ok) then?.(); redraw(); return !!r?.ok; };
   const paint = (el, n) => { el.style.setProperty('--rk', `var(--${RANKS[n - 1].col})`); el.dataset.rank = n; return el; };
@@ -61,15 +64,51 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
   // ---------- gear ----------
   function gear() {
     const p = state(); if (!p?.staff) return [note(txt('Your crew and its gear are part of Chill'))];
-    if (place) return onePlace(p);
+    if (flag) return oneFlag(p); if (place) return onePlace(p);
+    if (kin === 'flags') return flagships(p);
     const have = myPoints(p), grid = $n('sf-places'), ship = shipLevel(p);
     for (const pl of PLACE_IDS) {
       const P = PLACES[pl], open = roomOpen(pl, ship), set = mySet(p, pl), ranked = SHIPS.includes(pl) || pl === 'ship', n = rankOf(p.staff, keyOf(pl)), all = have[pl] ?? 0, spent = costOf(set.filter(Boolean)), img = tag('span', 'im'); img.style.backgroundImage = pic(pl);
       const first = set.filter(Boolean)[0], what = first ? boonText(...boonOf(first, p.staff.gear[first])[0]) : all ? txt('Nothing fitted yet') : txt('No points yet');
-      const b = but(`sf-pl${open ? '' : ' shut'}`, go(() => { place = pl; spot = 0; piece = null; }), img, $n('tx', tag('b', '', P.name), ranked ? paint($n('rk', marks(n), tag('span', '', `${RANKS[n - 1].name} ${levelOfKey(p, keyOf(pl))}`)), n) : null, open && all ? points(Math.min(spent, all), all) : null, tag('small', '', open ? what : txt('Opens at ship level {n}', { n: { refinery: 4, engine: 8, observ: 11 }[pl] }))));
+      const b = but(`sf-pl${open ? '' : ' shut'}`, go(() => { place = pl; spot = 0; piece = null; }), img, $n('tx', tag('b', '', P.name.replace('Observatory', 'Obser\u00advatory').replace('Mothership', 'Mother\u00adship')), ranked ? paint($n('rk', marks(n), tag('span', '', `${RANKS[n - 1].name} ${levelOfKey(p, keyOf(pl))}`)), n) : null, open && all ? points(Math.min(spent, all), all) : null, tag('small', '', open ? what : txt('Opens at ship level {n}', { n: { refinery: 4, engine: 8, observ: 11 }[pl] }))));
       b.dataset.place = pl; if (ranked) paint(b, n); if (all > spent && open) b.classList.add('free'); grid.append(b);
     }
-    return [grid, note(txt('{name} brings the points. Each place spends its own.', { name: nameOf(p.staff.cmd) }))];
+    return [kinds(), grid, note(txt('{name} brings the points. Each place spends its own.', { name: nameOf(p.staff.cmd) }))];
+  }
+  // the two pages of this tab
+  function kinds() { const sw = $n('sf-sw kinds'); for (const [id, ic, word] of [['rooms', 'upgrade', txt('Ships and rooms')], ['flags', 'flag', txt('Flagships')]]) { const b = wordKey(ic, word, word, go(() => { kin = id; }), kin === id ? 'on' : ''); b.dataset.kin = id; b.setAttribute('aria-pressed', String(kin === id)); sw.append(b); } return sw; }
+  const wayOf = (p, k) => (rankOf(p.staff, k) >= WAY_AT ? WAYS[k][p.staff.flags[k].way] ?? null : null);
+  function flagships(p) {
+    const grid = $n('sf-places');
+    for (const k of FLAG_KEYS) {
+      const n = rankOf(p.staff, k), w = wayOf(p, k), img = tag('span', 'im'); img.style.backgroundImage = pic(k);
+      const b = paint(but('sf-pl', go(() => { flag = k; pickSkill = null; rung = null; }), img, $n('tx', tag('b', '', FLAGS[k].name), paint($n('rk', marks(n), tag('span', '', `${RANKS[n - 1].name} ${levelOfKey(p, k)}`)), n), bar(levelK(p.staff.flags[k].xp, levelOfKey(p, k))), tag('small', '', w ? w.name : n >= WAY_AT ? txt('Choose its way') : txt('Choice at {rank}', { rank: RANKS[WAY_AT - 1].name })))), n);
+      b.dataset.flag = k; if (n >= WAY_AT && !w) b.classList.add('free'); grid.append(b);
+    }
+    return [kinds(), grid, note(txt('A flagship learns in the fights it flies in.'))];
+  }
+  const share = (n) => `${num(Math.round(n * 1000) / 10)}%`;
+  // what each rank brings
+  const brings = (k, n) => [txt('Every rank makes its fleet hit {n} harder.', { n: share(DMG) }), txt('Its effect is a tenth stronger.'), txt('You choose its way.'), txt('Its way gets stronger.'), txt('Its fleet leaves a golden trail that everyone can see.')][n - 1];
+  function oneFlag(p) {
+    const n = rankOf(p.staff, flag), had = p.staff.flags[flag].way, pick = pickSkill ?? (wayOf(p, flag) ? had : 0), W = WAYS[flag], lad = $n('sf-lad');
+    RANKS.forEach((r, i) => { const b = paint(but(`sf-rg${i < n ? '' : ' no'}${i === n - 1 ? ' now' : ''}${rung === i ? ' on' : ''}`, go(() => { rung = rung === i ? null : i; }), marks(i + 1), tag('b', '', r.name), tag('small', '', txt('Level {n}', { n: RANK_AT[i] }))), i + 1); b.dataset.rung = i + 1; lad.append(b); });
+    const cards = W.map((w, i) => { const c = card(w.icon, w.name, w.about, pick === i, go(() => { pickSkill = i; rung = null; }), n >= WAY_AT ? '' : txt('From the rank {rank}', { rank: RANKS[WAY_AT - 1].name })); c.dataset.way = w.id; return c; }), w = W[pick];
+    const run = () => send({ do: 'way', flag, n: pick }, () => { pickSkill = null; });
+    const act = n < WAY_AT || had === pick ? null : had === null ? $n('sf-act', wordKey('ok', txt('Pick'), txt('One of the two'), run, 'main sf-go')) : change(p, p.staff.wait.places[flag], txt('Change'), 'ok', run);
+    const foot = rung !== null ? det(RANKS[rung].name, brings(flag, rung + 1), null) : det(w.name, n < WAY_AT ? txt('From the rank {rank}', { rank: RANKS[WAY_AT - 1].name }) : had === pick ? txt('This is its way') : n >= WAY_TOP ? txt('An Elite is even better at it') : txt('It gets stronger with the rank Elite'), act);
+    return [lad, $n('sf-two ways', cards[0], tag('span', 'or', txt('or')), cards[1]), foot];
+  }
+  // what it is worth now, as lines: its effect, the damage of its ranks, its way
+  function nowOf(p, k) {
+    const n = rankOf(p.staff, k), L = leadFrom(n, p.staff.flags[k].way, k), out = [], add = (name, v) => out.push([name, v]);
+    if (k === 'guard') { add(txt('Damage taken'), `−${share((1 - RULES.guard) * L.more + (L.fortress ?? 0))}`); const s = Math.min(1, RULES.guardSpeed + (L.light ?? 0)); if (s < 1) add(txt('Speed'), `−${share(1 - s)}`); }
+    if (k === 'jam') add(txt('Stays jammed'), txt('{n} s', { n: num(Math.round((RULES.jamS * L.more + (L.long ?? 0)) * 10) / 10) }));
+    if (k === 'burst') { add(txt('Splash'), `+${share(RULES.burst * L.more + (L.big ?? 0))}`); if (L.backfire) add(txt('On motherships'), `+${share(L.backfire)}`); }
+    if (k === 'shift') { add(txt('Against its counter'), `+${share((RULES.strong - 1) * L.more)}`); if (L.longer) add(txt('Lasts longer'), txt('{n} s', { n: num(L.longer) })); if (L.first) add(txt('First strike'), txt('{n} s', { n: num(L.first) })); }
+    if (k === 'pierce') { const c = (1 - RULES.weak) * (L.more - 1) + (L.nose ?? 0); add(txt('Against its counter'), c ? `+${share(c)}` : txt('Full damage')); if (L.breaker) add(txt('On motherships'), `+${share(L.breaker)}`); }
+    if (n > 1) add(txt('Fleet damage'), `+${share(L.dmg - 1)}`);
+    return out;
   }
   function onePlace(p) {
     const P = PLACES[place], set = mySet(p, place), S = P.spots[spot], now = set[spot], show = $n('sf-show'), list = $n('sf-list'), all = myPoints(p)[place] ?? 0; show.style.backgroundImage = pic(place);
@@ -141,7 +180,8 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
     return [...(sw ? [sw] : []), wrap, last, pickBar(p, c, lv)];
   }
   function switcher() { const sw = $n('sf-sw'); for (const [id, ic, word] of [['trees', 'command', txt('As commander')], ['seat', 'inside', txt('In a seat')]]) { const b = wordKey(ic, word, word, go(() => { page = id; sel = null; }), page === id ? 'on' : ''); b.dataset.page = id; b.setAttribute('aria-pressed', String(page === id)); sw.append(b); } return sw; }   // upright over the page, else in the left column
-  const skillCard = (u, on, fn, shut = '') => { const b = but(`sf-sk${on ? ' on' : ''}${shut ? ' shut' : ''}`, fn ?? (() => {}), $n('d', icon(SKILL_ICON[u.id])), tag('b', '', u.name), tag('small', '', u.about), shut ? tag('small', 'why', shut) : null); b.dataset.skill = u.id; if (fn) b.setAttribute('aria-pressed', String(on)); return b; };
+  const card = (ic, name, about, on, fn, shut = '') => { const b = but(`sf-sk${on ? ' on' : ''}${shut ? ' shut' : ''}`, fn ?? (() => {}), $n('d', icon(ic)), tag('b', '', name), tag('small', '', about), shut ? tag('small', 'why', shut) : null); if (fn) b.setAttribute('aria-pressed', String(on)); return b; };
+  const skillCard = (u, on, fn, shut) => { const b = card(SKILL_ICON[u.id], u.name, u.about, on, fn, shut); b.dataset.skill = u.id; return b; };
   function oneTree(c, k, lv) {
     const T = TREES[k], walk = c.trees[k], box = $n('sf-tree'); box.dataset.tree = k; box.style.setProperty('--w', `var(--${TREE_COL[k]})`);
     if (!up()) { const h = $n('hd', icon(T.icon), tag('b', '', T.name)); box.append(h); }
@@ -169,6 +209,12 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
   function side(tab) {
     const p = state(); if (!p?.staff) return null;
     const back = (fn) => kit.key('back', txt('Back'), go(fn), 'sf-back');
+    if (tab === 'gear' && flag) {
+      const img = tag('span', 'pf-pic'), lv = levelOfKey(p, flag), xp = p.staff.flags[flag].xp, ship = shipLevel(p), does = $n('sf-does'); img.style.backgroundImage = pic(flag);
+      for (const [name, v] of nowOf(p, flag)) does.append($n('r', tag('small', '', name), tag('b', '', v)));
+      const more = !NEED[lv + 1] ? txt('The highest level') : lv >= ship ? txt('At the top until your ship is level {n}', { n: ship + 1 }) : txt('{n} to go', { n: num(NEED[lv + 1] - xp) });
+      return [$n('pf-hd', img, $n('g', tag('b', 'pf-name', FLAGS[flag].name), tag('small', '', FLAGS[flag].about)), back(() => { flag = null; })), $n('sf-lv', $n('r', tag('small', '', txt('Flagship level')), tag('b', '', String(lv))), bar(levelK(xp, lv)), tag('small', '', more)), rankBox(p, flag), does];
+    }
     if (tab === 'gear' && place) {
       const all = myPoints(p)[place] ?? 0, spent = costOf(mySet(p, place).filter(Boolean)), img = tag('span', 'pf-pic'), does = $n('sf-does'), B = boonsOf(p), fight = new Set(mySet(p, place).filter(Boolean).flatMap((id) => boonOf(id, p.staff.gear[id]).map(([k]) => k))); img.style.backgroundImage = pic(place);
       for (const k of fight) { const n = (SHIPS.includes(place) ? B[place] : B.all)[k] ?? 0; does.append($n('r', tag('small', n < 0 ? 'bad' : '', boonText(k, n)))); } if (!fight.size) does.append(note(txt('Nothing fitted yet')));
@@ -185,14 +231,14 @@ export function createStaffView({ kit, state, ask, talk = () => {}, docks = () =
     }
     return null;
   }
-  const quiet = (p) => { const S = p.staff; return [S.cmd, S.seats, S.crew, S.gear, S.found, S.goal, goalNews(p), S.rank, S.up, S.ships, S.redo, Math.ceil(S.wait.crew / 3600), Object.entries(S.wait.places).map(([k, v]) => [k, Math.ceil(v / 3600)]), S.wait.trees > 0, p.docked, p.docking && Math.ceil(p.docking.left), shipLevel(p), docks()?.sid]; };
+  const quiet = (p) => { const S = p.staff; return [S.cmd, S.seats, S.crew, S.gear, S.found, S.goal, goalNews(p), S.rank, S.up, S.ships, S.flags, S.redo, Math.ceil(S.wait.crew / 3600), Object.entries(S.wait.places).map(([k, v]) => [k, Math.ceil(v / 3600)]), S.wait.trees > 0, p.docked, p.docking && Math.ceil(p.docking.left), shipLevel(p), docks()?.sid]; };
   return {
     gear, crew, side,
     key: (tab) => { const p = state(); return (tab === 'gear' || tab === 'crew') && p?.staff ? JSON.stringify(quiet(p)) : ''; },
-    home(tab) { said = ''; sure = false; if (tab === 'gear') { place = null; piece = null; } else { who = null; sel = null; seat = null; } },
-    back(tab) { if (tab === 'gear' && place) { place = null; piece = null; return true; } if (tab === 'crew' && who) { who = null; sel = null; return true; } return false; },
-    news(p) { if (!p?.staff) return {}; const have = myPoints(p); return { crew: [p.staff.cmd, ...p.staff.seats.filter(Boolean).map((s) => s.who)].some((w) => toPick(p, w)), gear: PLACE_IDS.some((pl) => { const set = mySet(p, pl), left = (have[pl] ?? 0) - costOf(set.filter(Boolean)); return left > 0 && PLACES[pl].spots.some((s, i) => !set[i] && s.pieces.some((id) => PIECES[id].cost <= left && !mayFit(p, id))); }) }; },
-    openPlace(pl) { place = PLACES[pl] ? pl : null; spot = 0; piece = null; }, openWho(w, on = 'trees') { who = CREW.includes(w) ? w : null; page = on; },
-    get place() { return place; }, get who() { return who; }, get draft() { return draft; },
+    home(tab) { said = ''; sure = false; if (tab === 'gear') { place = null; piece = null; flag = null; kin = 'rooms'; } else { who = null; sel = null; seat = null; } },
+    back(tab) { if (tab === 'gear' && flag) { flag = null; return true; } if (tab === 'gear' && place) { place = null; piece = null; return true; } if (tab === 'crew' && who) { who = null; sel = null; return true; } return false; },
+    news(p) { if (!p?.staff) return {}; const have = myPoints(p); return { crew: [p.staff.cmd, ...p.staff.seats.filter(Boolean).map((s) => s.who)].some((w) => toPick(p, w)), gear: FLAG_KEYS.some((k) => rankOf(p.staff, k) >= WAY_AT && p.staff.flags[k].way === null) || PLACE_IDS.some((pl) => { const set = mySet(p, pl), left = (have[pl] ?? 0) - costOf(set.filter(Boolean)); return left > 0 && PLACES[pl].spots.some((s, i) => !set[i] && s.pieces.some((id) => PIECES[id].cost <= left && !mayFit(p, id))); }) }; },
+    openFlag(k) { kin = 'flags'; flag = isFlag(k) ? k : null; place = null; }, openPlace(pl) { flag = null; place = PLACES[pl] ? pl : null; spot = 0; piece = null; }, openWho(w, on = 'trees') { who = CREW.includes(w) ? w : null; page = on; },
+    get place() { return place; }, get flag() { return flag; }, get who() { return who; }, get draft() { return draft; },
   };
 }

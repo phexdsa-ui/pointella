@@ -14,7 +14,7 @@
 //                                             for a try-out that ends with the server; none: no recovery codes
 //   TRANSLATE_KEY=... TRANSLATE_REGION=...    Microsoft Translator's key and region (translate.js, docs/lms/translate.md); none: phones translate themselves
 //   LEADERS=Ann #4821,Bob #1234               who may order a rally's attack, besides the testers (docs/lms/flags.md)
-//   TESTER_CODE=1234                          the code that makes a phone a tester (docs/lms/testers.md); /reports?code=... lists their reports
+//   TESTER_CODE=1234                          the code that makes a phone a tester (docs/lms/testers.md); /reports?code=... lists their reports, /players?code=... the players of each day
 //
 // The matches are in match.js.
 
@@ -58,6 +58,10 @@ export async function startServer({ port = 8080, host = '127.0.0.1', origins = O
     if (path === '/reports') {   // the testers' bug reports, newest first (docs/lms/testers.md)
       const list = lobby.reportsFor(new URL(req.url, 'http://x').searchParams.get('code') ?? '');
       return list ? end(200, 'application/json', JSON.stringify(list, null, 1)) : end(403, 'text/plain', 'the tester code, please: /reports?code=...');
+    }
+    if (path === '/players') {   // how many play, day by day (counts.js, docs/lms/testers.md)
+      const got = lobby.playersFor(new URL(req.url, 'http://x').searchParams.get('code') ?? '');
+      return got ? end(200, 'application/json', JSON.stringify(got, null, 1)) : end(403, 'text/plain', 'the tester code, please: /players?code=...');
     }
     if (path === '/') { res.writeHead(302, { location: '/games/lms.html?online' }); return res.end(); }
     const file = join(ROOT, path);
