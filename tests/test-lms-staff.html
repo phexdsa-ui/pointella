@@ -11,9 +11,10 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { createGame, RULES, TYPES } from '../games/lms/rules.js';
-import { CREW, READY, MISSIONS, TREES, TREE_IDS, POINTS, UNIQUE, UNIQ_AT, SEATS, SEAT_AT, WAIT, TREES_COST, SKILL_WAIT, DO_SKILL, freshOne, freshStaff, cleanStaff, cleanCrewAsk, crewLevel, boostOf, pointsOf, opens, boonsOf, factor, hasUnique, redoCost, goalNews, passStaff, promotion, restOf } from '../games/lms/staff.js';
-import { rankOf, upOf } from '../games/lms/ranks.js';
+import { createGame, hitCounter, sinceOn, guardTakes, guardSpeed, FLAG_IDS, RULES, TYPES } from '../games/lms/rules.js';
+import { CREW, READY, MISSIONS, TREES, TREE_IDS, POINTS, UNIQUE, UNIQ_AT, SEATS, SEAT_AT, WAIT, TREES_COST, SKILL_WAIT, DO_SKILL, freshOne, freshStaff, cleanStaff, cleanCrewAsk, crewLevel, boostOf, pointsOf, opens, boonsOf, factor, hasUnique, redoCost, goalNews, passStaff, promotion, restOf, leadOf } from '../games/lms/staff.js';
+import { FLAG_KEYS, rankOf, upOf } from '../games/lms/ranks.js';
+import { WAYS, DMG, leadFrom } from '../games/lms/flagships.js';
 import { OWN, lastsFor } from '../games/lms/build.js';
 import { PLACES, PLACE_IDS, PIECES, GIVES, GROW, GEAR_NEED, GEAR_TOP, FIGHT_CAP, boonOf, sumBoons, pieceLevel } from '../games/lms/fittings.js';
 import { NEED, MAX_LEVEL } from '../games/lms/levels.js';
@@ -113,6 +114,40 @@ try {
     check('far behind they learn faster, and less so as they catch up', boostOf(15, 1) === 4 && boostOf(15, 9) === 2 && boostOf(15, 13) === 1 && boostOf(15, 15) === 1);
     st.crew.warrior.set.bridge[0] = 'bridge-helm-1'; st.crew.warrior.set.dart[0] = 'dart-guns-1'; p.fleets[0].state = 'hold'; p.fleets[0].type = 'dart'; g.staffXp(0, 10, { type: 'unload' }); check('room gear learns from work, ship gear from fights', st.gear['bridge-helm-1'] === 10 && !st.gear['dart-guns-1']); g.staffXp(0, 10, { type: 'kill' }); check('…', st.gear['dart-guns-1'] === 10 && st.gear['bridge-helm-1'] === 10 && st.ships.dart > 0);
     check('three months to level 15: each level takes longer', NEED.length === MAX_LEVEL + 1 && NEED[15] === 135000 && NEED[3] <= 1500);
+  }
+
+  section('flagships: a level, a rank and one way of two');
+  {
+    check('the five of the game, each with two ways', FLAG_KEYS.length === 5 && FLAG_KEYS.every((k) => FLAG_IDS.includes(k) && WAYS[k].length === 2 && WAYS[k].every((w) => w.n[1] > w.n[0])));
+    const W = world(15), { g, p, st } = W, f = p.fleets[0]; f.flag = 'guard'; for (const q of p.fleets.slice(1)) q.flag = 'jam';
+    check('a new one is a Rookie and worth what it always was', rankOf(st, 'guard') === 1 && leadOf(p, f).dmg === 1 && guardTakes(f, 0, leadOf(p, f)) === RULES.guard && guardSpeed(f, 0, leadOf(p, f)) === RULES.guardSpeed);
+    for (const q of p.fleets) q.state = 'home'; f.state = 'hold'; g.staffXp(0, 50, { type: 'kill' }); check('it learns in the fights it flies in, the ones at home do not', st.flags.guard.xp === 100 && st.flags.jam.xp === 0, JSON.stringify(st.flags));
+    g.staffXp(0, 50, { type: 'built' }); check('…and only in fights', st.flags.guard.xp === 100);
+    check('no way before Veteran', !W.do({ do: 'way', flag: 'guard', n: 0 }).ok);
+    st.flags.guard.xp = NEED[15]; g.staffWon(0, ['dart', 'guard']); check('five fights won under it, counted', promotion(p, 'guard').n === 1 && promotion(p, 'guard').of === 5); for (let i = 0; i < 4; i++) g.staffWon(0, ['guard']); check('Proven: half a percent more damage, its effect a tenth stronger', rankOf(st, 'guard') === 2 && leadOf(p, f).dmg === 1 + DMG && Math.abs(guardTakes(f, 0, leadOf(p, f)) - 0.725) < 1e-9);
+    g.staffBeast(0, ['guard'], false, false); check('a monster beaten: Veteran', rankOf(st, 'guard') === 3);
+    check('pick one: at once, no dock', W.do({ do: 'way', flag: 'guard', n: 0 }).ok && st.flags.guard.way === 0 && Math.abs(guardTakes(f, 0, leadOf(p, f)) - (0.725 - WAYS.guard[0].n[0])) < 1e-9); check('the same again does nothing', !W.do({ do: 'way', flag: 'guard', n: 0 }).ok);
+    check('the other one needs the dock', !W.do({ do: 'way', flag: 'guard', n: 1 }).ok); dockNow(W); check('…docked it goes, and then it waits', W.do({ do: 'way', flag: 'guard', n: 1 }).ok && st.wait.places.guard === WAIT.place && !W.do({ do: 'way', flag: 'guard', n: 0 }).ok); check('Light armour: hardly slower', guardSpeed(f, 0, leadOf(p, f)) > RULES.guardSpeed && guardSpeed(f, 0, leadOf(p, f)) < 1);
+    for (let i = 0; i < 6; i++) g.staffOpen(0, 10); check('its part is in a treasure, after six for certain: Elite, and not slower at all', rankOf(st, 'guard') === 4 && guardSpeed(f, 0, leadOf(p, f)) === 1, rankOf(st, 'guard'));
+    g.staffBeast(0, ['guard'], true, false); check('a Warden: Legend, in gold', rankOf(st, 'guard') === 5 && leadOf(p, f).gold);
+    const back = cleanStaff(JSON.parse(JSON.stringify(st))); check('all of it comes along', back.flags.guard.way === 1 && back.flags.guard.xp === st.flags.guard.xp && back.rank.guard === 5 && back.wait.places.guard > 0); check('nonsense does not', cleanStaff({ flags: { guard: { xp: -5, way: 7 } } }).flags.guard.way === null && cleanCrewAsk({ do: 'way', flag: 'nope', n: 0 }) === null && cleanCrewAsk({ do: 'way', flag: 'jam', n: 2 }) === null && cleanArgs(g, 'crew', [{ do: 'way', flag: 'jam', n: 1 }])?.[0].flag === 'jam');
+    p.xp = NEED[3]; check('never past your ship\'s level', promotion(p, 'jam').open === false); check('a battle has none of it', leadOf(createGame({ seed: 3, teamSize: 4 }).P(0), f) === null);
+  }
+  {
+    const L = (k, i, rank = 4) => leadFrom(rank, i, k), u = (type, flag, fx = 9) => ({ type, flag, fx }), off = { on: false }, on = { on: true }, C = (q, tt, fx, l) => hitCounter(q, tt, fx, 100, l);
+    check('Shifter: stronger than the strong side', C(u('lance', 'shift'), 'dart', on, L('shift', 1)) > RULES.strong && C(u('lance', 'shift'), 'dart', off, L('shift', 1)) === RULES.weak);
+    check('Long shift: on for a moment after its effect, not before the first', sinceOn('dart', 2) === Infinity && sinceOn('dart', 4.3) < 0.31 && C(u('lance', 'shift', 3.7), 'dart', off, L('shift', 0)) > RULES.strong && C(u('lance', 'shift', 4.5), 'dart', off, L('shift', 0)) === RULES.weak && C(u('lance', 'shift', 0.1), 'dart', off, L('shift', 0)) === RULES.weak); check('…and not while it is jammed', C({ ...u('lance', 'shift', 3.7), jamUntil: 200 }, 'dart', off, L('shift', 0)) === RULES.weak);
+    check('First strike: strong against all for the first seconds', ['dart', 'lance', 'ward'].every((tt) => C(u('lance', 'shift', 0.5), tt, off, L('shift', 1)) === RULES.strong) && C(u('lance', 'shift', 2.5), 'lance', off, L('shift', 1)) === 1);
+    check('Piercer, Steel nose: harder on its counter only', Math.abs(C(u('lance', 'pierce'), 'dart', off, L('pierce', 0)) - 1.133) < 1e-9 && C(u('lance', 'pierce'), 'lance', off, L('pierce', 0)) === 1);
+    check('one picked up on the map has none of it', C({ type: 'lance', flag: 'guard', mod: 'pierce', modUntil: 999, fx: 9 }, 'dart', off, L('guard', 0)) === 1);
+    // in real fights: what is left of the enemy after four seconds, with and without
+    const left = (flag, way, n = 1, mate = null) => { const F = fightOf(); F.fa.flag = flag; const more = []; for (let i = 1; i < n; i++) { const e = F.put(F.b, i, 40); e.y += i * 20; more.push(e); } if (way !== null) { F.a.staff.rank[flag] = 4; F.a.staff.flags[flag].way = way; } F.g.staffXp(F.a.id, 1, {}); if (mate) mate(F); run(F.g, 4); return { F, more, n: [F.fb, ...more].reduce((q, e) => q + e.ships, 0) - (F.fb.dmg + more.reduce((q, e) => q + e.dmg, 0)) / 1e4 }; };
+    check('Big blast: more splash against two', left('burst', 0, 2).n < left('burst', null, 2).n);
+    const long = left('jam', 1), short = left('jam', null); check('Long jam lasts on', long.F.fb.jamUntil - long.F.g.T > 4 && short.F.fb.jamUntil - short.F.g.T < 1, long.F.fb.jamUntil - long.F.g.T);
+    const wide = left('jam', 0, 2), one = left('jam', null, 2); check('Wide jam: the second fleet too', wide.F.fb.jamUntil > 0 && wide.more[0].jamUntil > 0 && [one.F.fb, one.more[0]].filter((e) => e.jamUntil > 0).length === 1);
+    const hull = (flag, way, guard) => { const F = fightOf(); F.fa.flag = flag; if (way !== null) { F.a.staff.rank[flag] = 4; F.a.staff.flags[flag].way = way; } F.g.staffXp(F.a.id, 1, {}); F.b.shieldOn = false; F.fa.x = F.b.x + 60; F.fa.y = F.b.y; if (guard) { F.fb.x = F.b.x + 80; F.fb.y = F.b.y; } else { F.fb.ships = 0; F.fb.state = 'home'; } for (const e of F.b.fleets) if (e !== F.fb) { e.ships = 0; } run(F.g, 3); return F.b.hull; };
+    check('Hull breaker: motherships harder', hull('pierce', 1, false) < hull('pierce', null, false), `${hull('pierce', 1, false)} ${hull('pierce', null, false)}`); check('Backfire: the mothership too while its fleets defend it', hull('burst', 1, true) < hull('burst', null, true), `${hull('burst', 1, true)} ${hull('burst', null, true)}`);
+    const plug = left('jam', null, 1, (F) => { F.fb.jamUntil = F.g.T + 60; }); check('a Jammer never shortens what Pull the plug did', plug.F.fb.jamUntil - plug.F.g.T > 50);
   }
 
   section('ranks: a level, and then what they ask for');

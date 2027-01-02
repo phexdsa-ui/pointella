@@ -237,7 +237,7 @@ export function drawShield(g, x, y, R, t, o = {}) {
   if (D < 1) return;
   let a0 = Math.min(1, up * 1.4);
   if (o.left != null && o.left < 5) a0 *= Math.sin(t * 28) > 0 ? 0.85 : 0.3 + 0.4 * (o.left / 5);
-  const sky = hex(C['mood-sky']);
+  const sky = hex(C[o.gold ? 'mood-amber' : 'mood-sky']);   // gold: a Legend's (ranks.js)
   glow(g, x, y, D * 1.3, sky, 0.14 * a0);
   const hits = (o.hits ?? []).filter((h) => h.age < 1.4);
   if (D >= 14) {
