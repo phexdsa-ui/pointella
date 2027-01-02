@@ -63,6 +63,9 @@ try {
   if (mine(3)) {
   section('the staged fight');
   const F = () => frame.contentWindow?.__fight; check('Ivan comes in skirt and cape', await load('../games/fight.html?a=warrior&b=punk-man&voice=0&music=0&px=1', () => F()?.fight || F()?.error) && F().fighters[0].worn?.meshes.length === 3 && !F().fighters[1].worn, F()?.error);
+  { const [I, S] = F().fight.both; check('he walks up his own way, the other one as everybody', I.move(1) === 'proud' && S.move(1) === 'walk', `${I.move(1)}, ${S.move(1)}`);
+    for (const f of [I, S]) { let worst = 0, was = null; for (let s = 0.3; s < 2.5; s += 1 / 30) { const at = f.stand(s), feet = ['L_ToeBase', 'R_ToeBase'].map((n) => f.toWorld(at, f.actor.spot(n))), n = feet[0][1] < feet[1][1] ? 0 : 1; if (was?.n === n) worst = Math.max(worst, Math.abs(feet[n][0] - was.p[n][0])); was = { n, p: feet }; }
+      check(`…${f.id}: the foot on the ground stays there`, worst < 0.3, worst.toFixed(3)); } }
   { const t0 = F().t, x = F().fighters[0].worn.swing.at.at(-1).now.clone(); check('it plays, and they move', await until(() => F().t > t0 + 0.5, 30000) && x.distanceTo(F().fighters[0].worn.swing.at.at(-1).now) > 0); }
   F().seek(F().fight.last - 0.2); check('to the end, the cloth with him', await until(() => F().t > F().fight.last, 60000) && F().fighters[0].worn.swing.at.every((p) => p.now.distanceTo(p.aim1) < 9), Math.max(...F().fighters[0].worn.swing.at.map((p) => p.now.distanceTo(p.aim1))).toFixed(1));
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }

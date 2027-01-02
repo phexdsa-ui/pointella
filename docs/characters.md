@@ -595,7 +595,7 @@ and the skirt puffed up over the knee (Phex: "get the walk developed there"). Hi
 straight, shoulders wide, arms swinging relaxed at the sides.", seed 5, 165 poses, the best of three: longest steps, arms that swing, the calmest skirt (a choice).
 `=round` behind the folder's name in `to-moves.py` cuts the two steps out of it that fit together best and lets them go round for ever.
 The Walk key of the Characters page plays it on him, in both his looks, as soon as the moves are loaded (the shared one until then, or without a network); everyone else finds it
-as "Proud walk" in the Walk tab of Moves. The staged fight, Brawl and the scenes keep the shared walk. Another character gets one the same way: a move
+as "Proud walk" in the Walk tab of Moves. He also walks that way through the ship's rooms (`src/station/people.js`) and into the staged fight (`walk` of a fighter in `src/story/fight.js`); Brawl has no walk, only steps in the guard. Another character gets one the same way: a move
 that goes round, and its key as `walk`. The cape hangs looser everywhere (`HANGS` in `worn.js`).
 
 ### A staged fight

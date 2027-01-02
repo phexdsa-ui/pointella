@@ -19,7 +19,7 @@ import { createWalks, inShip } from './walks.js';
 
 // how tall each stands here (metres), how it walks, half its width, and what it does when it stands (a choice)
 const HOW = {
-  captain: { tall: 1.86 }, mechanic: { tall: 1.7 }, raider: { tall: 1.84 }, 'femme-fatale': { tall: 1.76, walk: 'elegant' }, warrior: { tall: 1.92 },
+  captain: { tall: 1.86 }, mechanic: { tall: 1.7 }, raider: { tall: 1.84 }, 'femme-fatale': { tall: 1.76, walk: 'elegant' }, warrior: { tall: 1.92, walk: 'proud' },
   delinda: { tall: 1.74, walk: 'elegant' }, 'punk-man': { tall: 1.85 }, 'punk-woman': { tall: 1.72 }, 'polar-bear': { tall: 2.15, wide: 0.44 }, doge: { tall: 1.6, wide: 0.34 },
 };
 const STANDS = { desk: ['calm', 'scratch', 'breathe'], machine: ['calm', 'lookout'], dock: ['lookout', 'calm'], extra: ['breathe', 'calm'], view: ['lookout', 'calm'], stand: ['calm'] };
