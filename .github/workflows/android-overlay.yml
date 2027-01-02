@@ -263,7 +263,9 @@ jobs:
           for n in $(seq 1 100); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
           adb shell getprop sys.boot_completed; adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true
       - name: Play
-        run: node android/tools/launcher-phone.mjs "$(find . -name pointella-launcher.apk | head -1)" launcher-phone
+        run: |
+          node android/tools/launcher-phone.mjs "$(find . -name pointella-launcher.apk | head -1)" launcher-phone || { BAD=1; tail -40 emulator.log; }
+          cp emulator.log launcher-phone/; exit ${BAD:-0}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

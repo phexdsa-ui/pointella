@@ -7,7 +7,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [apk, out, ...only] = process.argv.slice(2), APP = 'com.phex.pointella.launcher', PORT = 9333;
-const KEYS = only.length ? only : ['lms', 'brawl', 'dice/crosses', 'films/opening', 'lips'];
+// a game, dice, two tools, a film. Not Brawl: an emulated phone has no graphics card, and its two fighters take the whole phone down
+const KEYS = only.length ? only : ['lms', 'dice/crosses', 'systems', 'lips', 'films/opening'];
 mkdirSync(out, { recursive: true });
 const run = (a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8, timeout: 90000 }).trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const adb = (...a) => { try { return run(a); } catch (e) { if (!/closed|offline|no devices/.test(String(e.stderr))) throw e; run(['wait-for-device']); return run(a); } }; // a busy phone drops the line now and then

@@ -36,4 +36,4 @@ Nothing is made twice ([ipad-app.md](ipad-app.md) tells how each works and how t
 - `tests/test-ipad.html`, section "on Android": the page with a made-up `window.Core`, and its layout at phone sizes.
 - `PackStoreTest` (plain Java): signature, hashes, all or nothing, the way back, removing.
 - `android/tools/launcher-phone.mjs`: GitHub starts the app in an emulated phone when a branch touches it (job `phone` in `android-overlay.yml`). It gets five packs from their
-  real releases, starts each, goes back with the phone's key, and plays one without internet. Its pictures are in the run's artifact `launcher-phone`.
+  real releases, starts each, goes back with the phone's key, and plays one without internet. Brawl is not among them: without a graphics card its fighters took the emulated phone down. Its pictures are in the run's artifact `launcher-phone`.
