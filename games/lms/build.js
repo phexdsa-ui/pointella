@@ -203,8 +203,8 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
     own(pid) {
       const p = g.P(pid), up = RANK_AT.filter((n) => levelAt(p.xp ?? 0) >= n).length - 1;
       return {
-        cmd: OWN.cmd + up, cmdUsed: g.structs.filter((s) => s.owner === pid && ownKind(s.kind) && !s.starter).length + (p.far ?? 0),
-        log: OWN.log + up + teamOf(p.team).filter((s) => s.kind === 'station' || s.kind === 'shipyard').length * OWN.hub,
+        cmd: OWN.cmd + up + g.more(p, 'cmd'), cmdUsed: g.structs.filter((s) => s.owner === pid && ownKind(s.kind) && !s.starter).length + (p.far ?? 0),
+        log: OWN.log + up + g.more(p, 'log') + teamOf(p.team).filter((s) => s.kind === 'station' || s.kind === 'shipyard').length * OWN.hub,
         logUsed: g.haulers.filter((h) => h.owner === pid && !h.starter && ownHaul(h)).length,
       };
     },
@@ -266,11 +266,13 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (starter && g.fix.starter(pid)) return no(txt('it is on its way'));
       const L = starter ? { cmd: 1, cmdUsed: 0, log: 1, logUsed: 0 } : b.room(pid, kind), mine = ownKind(kind);
       if (L.cmdUsed >= L.cmd) return no(mine ? txt('your command is full: {cmdUsed} of {cmd} structures of your own', { cmdUsed: L.cmdUsed, cmd: L.cmd }) : txt('command full: {cmdUsed} of {cmd} structures', { cmdUsed: L.cmdUsed, cmd: L.cmd }));
-      if (L.logUsed >= L.log) return no(txt('logistics full: {logUsed} of {log} convoys and drones flying', { logUsed: L.logUsed, log: L.log }));
+      const arm = p.staff?.arm > 0;   // Third arm: needs no logistics
+      if (L.logUsed >= L.log && !arm) return no(txt('logistics full: {logUsed} of {log} convoys and drones flying', { logUsed: L.logUsed, log: L.log }));
       // the station is the team's: the team bank pays it, and the planet structures (Phex); everything else you pay yourself (choice)
       const bank = payer(kind, p), whose = whoseOf(kind);
       for (const [k, n] of Object.entries(cost)) if (bank[k] < n) return no(txt('needs {cost} ({whose} {bank} {k})', { cost: fmt(cost), whose, bank: Math.floor(bank[k]), k: txt(k) }));
       for (const [k, n] of Object.entries(cost)) bank[k] -= n;
+      if (arm && --p.staff.arm <= 0) delete p.staff.arm;
       if (at.ruin) { x = at.ruin.x; y = at.ruin.y; }
       let ride = null;
       if (at.on != null) {   // it rides its planet, on the side the tap was (by the sun when on its middle)
@@ -393,7 +395,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       for (const h of [...g.haulers]) {
         const to = h.kind === 'convoy' ? byId(h.to) : home(h);
         if (!to) { g.haulers.splice(g.haulers.indexOf(h), 1); continue; }
-        const dx = to.x - h.x, dy = to.y - h.y, d = Math.hypot(dx, dy), v = (h.kind === 'convoy' ? BUILD.convoy : BUILD.drone) * dt;
+        const dx = to.x - h.x, dy = to.y - h.y, d = Math.hypot(dx, dy), v = (h.kind === 'convoy' ? BUILD.convoy / g.factor(g.P(h.owner), 'build') : BUILD.drone) * dt;
         if (d > v + 40) { h.x += dx / d * v; h.y += dy / d * v; h.hx = dx / d; h.hy = dy / d; continue; }
         g.haulers.splice(g.haulers.indexOf(h), 1);
         if (h.kind === 'convoy' && h.up) {   // the next level lands: the new health on top of what it has

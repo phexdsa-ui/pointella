@@ -1,0 +1,149 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: your command crew and its gear</title>
+<!--
+  The rules of the command crew (docs/lms/crew-gear.md, games/lms/staff.js, fittings.js; Phex: "one can be placed as commander in charge",
+  "the outfitting gives the stats", "make them way smaller [...] let them slowely grow", "switching be connected to a docking in the
+  station", "i still want a cooldown", "one cooldown for all. and it got to be expensive"). No page, only the game.
+-->
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { createGame, RULES, TYPES } from '../games/lms/rules.js';
+import { CREW, READY, MISSIONS, TREES, TREE_IDS, POINTS, UNIQUE, UNIQ_AT, SEATS, SEAT_AT, WAIT, TREES_COST, SKILL_WAIT, DO_SKILL, freshOne, freshStaff, cleanStaff, cleanCrewAsk, crewLevel, boostOf, pointsOf, opens, boonsOf, factor, hasUnique, redoCost, goalNews, passStaff } from '../games/lms/staff.js';
+import { PLACES, PLACE_IDS, PIECES, GIVES, GROW, GEAR_NEED, GEAR_TOP, FIGHT_CAP, boonOf, sumBoons, pieceLevel } from '../games/lms/fittings.js';
+import { NEED, MAX_LEVEL } from '../games/lms/levels.js';
+import { carryOf, cleanCarry } from '../games/lms/travel.js';
+import { COMMANDERS } from '../games/lms/commander.js';
+import { cleanArgs, COMMANDS } from '../games/lms/sync.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const run = (g, s) => { for (let i = 0; i < s * 10; i++) g.step(0.1); };
+function world(level = 15, more = {}) {
+  const g = createGame({ seed: 11, teamSize: 4, mode: 'chill', ...more }); g.pirateAt = 1e12; g.seat(0, 'Ann'); g.seat(1, 'Bob');
+  const p = g.P(0); p.xp = NEED[level]; for (const w of CREW) { p.staff.crew[w] ??= freshOne(); p.staff.crew[w].xp = NEED[level]; } Object.assign(p, { ore: 5000, ice: 5000, gas: 5000, energy: 900 });
+  const station = { id: 70000, kind: 'station', team: p.team, owner: 0, x: p.x + 700, y: p.y, hp: 1000, built: true, since: 0 }; g.structs.push(station);
+  return { g, p, st: p.staff, do: (m) => g.crew(0, m), station };
+}
+const dockNow = (W) => { W.p.docked = true; };
+// a fight of two players' fleets, in a battle zone
+const gal = buildGalaxy(), inner = gal.systems.findIndex((s) => s.zone === 'inner');
+function fightOf(skillsOf = {}, types = ['lance', 'lance']) {
+  const g = createGame({ seed: 5, teamSize: 4, mode: 'chill', galaxy: { gal, here: inner } }); g.pirateAt = 1e12; for (const m of g.monsters) m.alive = false;
+  const a = g.players.find((p) => p.team === 0), b = g.players.find((p) => p.team === 1); g.seat(a.id, 'Ann'); g.seat(b.id, 'Bob');
+  for (const [p, k] of [[a, 'a'], [b, 'b']]) { p.xp = NEED[15]; for (const who of CREW) if (UNIQUE[who].some((u) => u.id === skillsOf[k])) { p.staff.crew[who] ??= freshOne(); p.staff.crew[who].xp = NEED[15]; p.staff.cmd = who; p.staff.crew[who].uniq = UNIQUE[who].findIndex((u) => u.id === skillsOf[k]); } }
+  const spot = { x: a.x + (b.x - a.x) / 2, y: a.y + (b.y - a.y) / 2 };
+  const put = (p, i, dx) => { const f = p.fleets[i]; f.type = types[p === a ? 0 : 1]; f.flag = 'guard'; f.flag = null; f.ships = f.start = g.capOf(f.type); f.x = spot.x + dx; f.y = spot.y; f.state = 'hold'; return f; };
+  return { g, a, b, fa: put(a, 0, -60), fb: put(b, 0, 60), put };
+}
+try {
+  section('the lists');
+  check('the crew are the game\'s eleven commanders, each with two skills', CREW.length === 11 && CREW.every((w) => COMMANDERS.includes(w) && UNIQUE[w].length === 2) && new Set(Object.values(UNIQUE).flat().map((u) => u.id)).size === 22);
+  check('nine places, three spots, three pieces: 81', PLACE_IDS.length === 9 && Object.keys(PIECES).length === 81 && Object.values(PIECES).every((q) => GIVES[q.gives] && (!q.takes || GIVES[q.takes])));
+  check('only the strongest pieces take something', Object.values(PIECES).every((q) => !!q.takes === (q.cost === 3)));
+  check('every place once in every line of its tree, all three trees: each can be filled', TREE_IDS.every((k) => [0, 1, 2].every((l) => new Set(TREES[k].skills.slice(l * 3, l * 3 + 3)).size === 3)) && POINTS.reduce((a, b) => a + b) === 9);
+  check('each place can be walked straight down', TREE_IDS.every((k) => TREES[k].skills.slice(0, 3).every((place, i) => { const way = [0, 1, 2].map((l) => TREES[k].skills.slice(l * 3, l * 3 + 3).indexOf(place)); return opens(way[0], way[1]) && opens(way[1], way[2]); })));
+  check('nothing gives a fleet more, and nobody loses a warning', !/fleet more|no warning/i.test(JSON.stringify(UNIQUE)));
+
+  section('walking a tree');
+  {
+    const W = world(3), { p, st } = W;
+    check('level 3: work is open, war is not', W.do({ do: 'pick', who: 'warrior', tree: 'work', skill: 0 }).ok && !W.do({ do: 'pick', who: 'warrior', tree: 'war', skill: 0 }).ok);
+    check('its next line not before level 7', !W.do({ do: 'pick', who: 'warrior', tree: 'work', skill: 0 }).ok);
+    p.xp = NEED[7]; check('the crew\'s own level opens it, not the ship\'s', !W.do({ do: 'pick', who: 'warrior', tree: 'work', skill: 0 }).ok); st.crew.warrior.xp = NEED[7];
+    check('from an outer one only to two of the next', !W.do({ do: 'pick', who: 'warrior', tree: 'work', skill: 2 }).ok && W.do({ do: 'pick', who: 'warrior', tree: 'work', skill: 1 }).ok);
+    st.crew.warrior.xp = NEED[11]; p.xp = NEED[11]; check('from the middle to all', W.do({ do: 'pick', who: 'warrior', tree: 'work', skill: 2 }).ok && !W.do({ do: 'pick', who: 'warrior', tree: 'work', skill: 2 }).ok);
+    const pts = pointsOf(st.crew.warrior, 11); check('each gives points for its place', Object.values(pts).reduce((a, b) => a + b) === 9, JSON.stringify(pts));
+    st.crew.warrior.xp = NEED[15]; p.xp = NEED[10]; check('never over the ship\'s level', crewLevel(p, 'warrior') === 10 && !W.do({ do: 'uniq', who: 'warrior', n: 0 }).ok);
+    p.xp = NEED[15]; check('at 15 one of the two, and only one', W.do({ do: 'uniq', who: 'warrior', n: 1 }).ok && !W.do({ do: 'uniq', who: 'warrior', n: 0 }).ok && hasUnique(p, 'duel') && !hasUnique(p, 'laststand'));
+  }
+
+  section('gear');
+  {
+    const W = world(), { p, st } = W, war = () => [0, 1, 0].forEach((skill) => W.do({ do: 'pick', who: 'warrior', tree: 'war', skill }));
+    check('without points nothing fits', !W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', null, null] }).ok); war(); const have = pointsOf(st.crew.warrior, 15); check('walked: points for Darts', have.dart >= 2, JSON.stringify(have));
+    check('a small one in an empty spot, anywhere', W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', null, null] }).ok); check('it begins tiny', factor(p, 'dmg', 'dart') === 1 + GROW[1][0] / 100, factor(p, 'dmg', 'dart')); check('…only for Darts', factor(p, 'dmg', 'lance') === 1);
+    check('a wrong spot is refused', !W.do({ do: 'fit', place: 'dart', set: [null, 'dart-guns-1', null] }).ok);
+    st.gear['dart-guns-1'] = GEAR_NEED[GEAR_TOP]; passStaff(st, 0); g: { W.g.staffXp(0, 1, { type: 'kill' }); } check('at level 10 it is grown', Math.abs(factor(p, 'dmg', 'dart') - 1 - GROW[1][1] / 100) < 1e-9, factor(p, 'dmg', 'dart'));
+    check('two points need Darts that are Proven', /Proven/.test(W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', 'dart-hull-2', null] }).why ?? '')); st.ships.dart = NEED[7];
+    check('a strong one must be found first', /found/.test(W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', 'dart-hull-3', null] }).why ?? ''));
+    check('found: there; found again: a level more', W.g.findPiece(0, 'dart-hull-3').ok && W.g.findPiece(0, 'dart-hull-3').again && pieceLevel(st.gear['dart-hull-3']) === 2); check('a small one is never "found"', !W.g.findPiece(0, 'dart-hull-1').ok);
+    check('whole things grow in whole steps: +1, +2 at 5, +3 at 10', [1, 5, 10].map((l) => boonOf('bridge-command-3', GEAR_NEED[l])[0][1]).join() === '1,2,3');
+    check(`all of a fight together at most +${FIGHT_CAP}%`, Math.abs(Object.values(sumBoons([['dmg', 20], ['hp', 20], ['speed', 20]])).reduce((a, b) => a + b) - FIGHT_CAP - 20) < 1e-9);
+    const top = Object.values(PIECES).map((q) => boonOf(q.id, GEAR_NEED[GEAR_TOP])[0][1]).filter((n, i) => !GIVES[Object.values(PIECES)[i].gives].whole); check('no piece gives more than 4.5%', Math.max(...top) === 4.5);
+  }
+
+  section('a change: docked, and then a wait');
+  {
+    const W = world(), { g, p, st, station } = W; [0, 1, 0].forEach((skill) => W.do({ do: 'pick', who: 'warrior', tree: 'war', skill })); W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', null, null] });
+    const swap = { do: 'fit', place: 'dart', set: [null, 'dart-hull-1', null] }; check('not out in space', /Dock/.test(W.do(swap).why));
+    check('no station, no dock', !W.do({ do: 'dock', sid: 999 }).ok && !W.do({ do: 'dock', sid: null }).ok); check('at your team\'s', W.do({ do: 'dock', sid: station.id }).ok); run(g, 30); check('it takes a minute', !p.docked && p.docking); run(g, 31); check('docked', p.docked && !p.docking);
+    check('now it goes', W.do(swap).ok); check('…and that place waits 8 hours', st.wait.places.dart > WAIT.place - 5 && !W.do({ do: 'fit', place: 'dart', set: ['dart-guns-1', null, null] }).ok);
+    const change = { do: 'crew', cmd: 'punk-man', seats: [{ who: 'warrior', skill: 1 }, null, null, null] }; check('commander and seats in one go', W.do(change).ok && st.cmd === 'punk-man' && st.seats[0].who === 'warrior'); check('every commander has their own set', !factor(p, 'hp', 'dart') || factor(p, 'hp', 'dart') === 1);
+    check('the next one in 24 hours', st.wait.crew > WAIT.crew - 5 && !W.do({ ...change, cmd: 'punk-woman' }).ok); check('an empty seat is filled at once', W.do({ do: 'seat', i: 1, who: 'captain', skill: 0 }).ok && !W.do({ do: 'seat', i: 2, who: 'captain', skill: 0 }).ok);
+    passStaff(st, WAIT.crew + 1); check('the waits pass, also while you are away', st.wait.crew === 0 && !st.wait.places.dart && W.do({ do: 'crew', cmd: 'warrior', seats: [null, null, null, null] }).ok && factor(p, 'hp', 'dart') > 1);
+    p.docked = true; p.fleets[0].state = 'monster'; p.fleets[0].mon = -1; g.staffTick(0.1); check('a fight ends it', !p.docked && /fight/.test(W.do({ do: 'seat', i: 1, who: 'doge', skill: 0 }).why)); p.fleets[0].state = 'home';
+  }
+
+  section('new trees: one free a week for all, then dear');
+  {
+    const W = world(), { p, st } = W; for (const who of ['warrior', 'punk-man']) W.do({ do: 'pick', who, tree: 'war', skill: 0 }); p.pts.coins = 100;
+    check('docked only', !W.do({ do: 'redo', who: 'warrior' }).ok); dockNow(W); check('the first is free', redoCost(st) === 0 && W.do({ do: 'redo', who: 'warrior' }).ok && !st.crew.warrior.trees.war.length && p.pts.coins === 100);
+    check('another one in that week is not, whoever it is', redoCost(st) === TREES_COST && !W.do({ do: 'redo', who: 'punk-man' }).ok); p.pts.coins = TREES_COST; check('paid', W.do({ do: 'redo', who: 'punk-man' }).ok && p.pts.coins === 0 && redoCost(st) === TREES_COST * 2);
+    passStaff(st, WAIT.trees + 1); check('a week later free again', redoCost(st) === 0);
+  }
+
+  section('who can command');
+  {
+    const g = createGame({ seed: 3, teamSize: 4, mode: 'chill' }); g.pirateAt = 1e12; g.seat(0, 'Ann'); const p = g.P(0), st = p.staff;
+    check('three from the start', Object.keys(st.crew).join() === READY.join()); run(g, 0.3); check('Nova not before the ship is repaired', !st.crew.mechanic); p.fix = null; p.xp = 60; run(g, 0.3); check('…then she is', !!st.crew.mechanic);
+    check('a mission for each of the others', CREW.every((w) => READY.includes(w) || MISSIONS[w])); p.deeds.finder = 9; check('it begins', g.crew(0, { do: 'mission', who: 'doge' }).ok && goalNews(p).n === 0); p.deeds.finder += 2; run(g, 0.3); check('what you did before does not count', !st.crew.doge && goalNews(p).n === 2);
+    p.deeds.finder++; run(g, 0.3); check('done: he can command', !!st.crew.doge && !st.goal && g.events.some((e) => e.type === 'crewJoins' && e.who === 'doge'));
+  }
+
+  section('learning');
+  {
+    const W = world(15), { g, p, st } = W; st.seats[0] = { who: 'captain', skill: 0 }; for (const w of ['warrior', 'captain', 'doge']) st.crew[w].xp = NEED[15] - 5000; const was = ['warrior', 'captain', 'doge'].map((w) => st.crew[w].xp); g.earn(0, 'found');
+    const got = ['warrior', 'captain', 'doge'].map((w, i) => st.crew[w].xp - was[i]); check('the commander all of it, a seat half, the rest nothing', got[0] === 2 * got[1] && got[0] > 0 && got[2] === 0, got.join());
+    check('far behind they learn faster, and less so as they catch up', boostOf(15, 1) === 4 && boostOf(15, 9) === 2 && boostOf(15, 13) === 1 && boostOf(15, 15) === 1);
+    st.crew.warrior.set.bridge[0] = 'bridge-helm-1'; st.crew.warrior.set.dart[0] = 'dart-guns-1'; p.fleets[0].state = 'hold'; p.fleets[0].type = 'dart'; g.staffXp(0, 10, { type: 'unload' }); check('room gear learns from work, ship gear from fights', st.gear['bridge-helm-1'] === 10 && !st.gear['dart-guns-1']); g.staffXp(0, 10, { type: 'kill' }); check('…', st.gear['dart-guns-1'] === 10 && st.gear['bridge-helm-1'] === 10 && st.ships.dart > 0);
+    check('three months to level 15: each level takes longer', NEED.length === MAX_LEVEL + 1 && NEED[15] === 135000 && NEED[3] <= 1500);
+  }
+
+  section('the unique skills in a fight');
+  {
+    const F = fightOf({ a: 'duel' }), N = fightOf(); run(F.g, 6); run(N.g, 6); check('Duel: one against one you win sooner', F.fb.ships < N.fb.ships && F.fa.battle, `${F.fb.ships} ${N.fb.ships}`);
+    const C = fightOf({ a: 'charm' }); run(C.g, 1); const before = C.fa.ships; check('Charm: a tap on the enemy', C.g.crew(C.a.id, { do: 'use', id: 'charm', fid: C.fb.id }).ok); run(C.g, 4); check('…it holds its fire', C.fa.ships >= before - 1 && C.fb.ships < RULES.cap * C.g.size.lance, `${before} ${C.fa.ships}`); check('…once a fight', !C.g.crew(C.a.id, { do: 'use', id: 'charm', fid: C.fb.id }).ok); const held = C.fa.ships; run(C.g, 6); check('…and after five seconds it shoots', C.fa.ships < held);
+    const X = fightOf({ a: 'plug' }); run(X.g, 1); check('Pull the plug: its effect is off, then a wait', X.g.crew(X.a.id, { do: 'use', id: 'plug', fid: X.fb.id }).ok && X.fb.jamUntil > X.g.T + 9 && !X.g.crew(X.a.id, { do: 'use', id: 'plug', fid: X.fb.id }).ok); check('not on your own', !X.g.crew(X.a.id, { do: 'use', id: 'plug', fid: X.fa.id }).ok);
+    const S = fightOf({ a: 'failsafe' }, ['dart', 'lance']); S.fa.ships = S.fa.start = 40; run(S.g, 0.2); S.fa.start = 40; S.fa.ships = 3; run(S.g, 0.3); check('Failsafe: beamed home with what is left', S.fa.state === 'home' && S.g.events.some((e) => e.type === 'beamed') && S.a.staff.wait.skills.failsafe > 0);
+    const E = fightOf({ a: 'parts' }); run(E.g, 0.2); E.fa.start = 30; E.fa.ships = 0; E.fa.dmg = 0; E.fa.ships = 1; E.fa.dmg = 1e6; run(E.g, 0.2); check('Spare parts: it begins again with some', E.fa.state === 'home' && E.fa.ships >= 6, E.fa.ships);
+    const T = fightOf({ a: 'cleanretreat' }); const n = T.fa.ships; T.fa.state = 'hold'; T.fb.x += 4000; T.g.retreat(T.a.id, T.fa.id); run(T.g, RULES.retreatS + 0.5); const ev = T.g.events.find((e) => e.type === 'retreat' && e.fid === T.fa.id); check('Clean retreat: no ship lost', ev?.lost === 0 && n > 0, JSON.stringify(ev));
+    const O = fightOf({ a: 'encore' }); O.fb.x += 4000; O.fa.state = 'move'; O.fa.order = { kind: 'point', x: O.fa.x + 2000, y: O.fa.y }; check('Encore: speed up, and once more', O.g.boost(O.a.id, O.fa.id).ok && !O.g.boost(O.a.id, O.fa.id).ok); run(O.g, RULES.boostS + 0.2); O.fa.state = 'move'; check('…then it rests', O.g.boost(O.a.id, O.fa.id).ok); run(O.g, RULES.boostS + 0.2); O.fa.state = 'move'; check('…', !O.g.boost(O.a.id, O.fa.id).ok);
+  }
+
+  section('the unique skills at work');
+  {
+    const W = world(), { g, p, st } = W, as = (who, n) => { st.cmd = who; st.crew[who].uniq = n; g.staffXp(0, 1, { type: 'found' }); };
+    as('green-man', 1); check('Stray beam: one teleport a day for nothing', g.eco.tpCost(p, p.x + 3000, p.y) === 0); st.wait.skills.straybeam = 5; check('…the next one costs', g.eco.tpCost(p, p.x + 3000, p.y) > 0);
+    as('polar-bear', 0); check('Third arm: two things without logistics', g.crew(0, { do: 'use', id: 'thirdarm' }).ok && st.arm === 2); check('…then four hours', st.wait.skills.thirdarm === 4 * 3600 && !g.crew(0, { do: 'use', id: 'thirdarm' }).ok);
+    as('doge', 0); p.found.kraken = 1; p.treasures = 1; const was = p.pts.coins; const G = createGame({ seed: 5, teamSize: 4, mode: 'chill', galaxy: { gal, here: gal.homes[0] } }); G.seat(0, 'Ann', cleanCarry(JSON.parse(JSON.stringify(carryOf(p))))); G.spendTreasure(0, 'kraken', 100); check('To the Moon: more Dot Coins in a treasure', G.P(0).pts.coins === was + 125, G.P(0).pts.coins);
+    check('…and all of the crew came along to that system', JSON.stringify(G.P(0).staff) === JSON.stringify(cleanStaff(JSON.parse(JSON.stringify(st)))) && G.P(0).staff.arm === 2);
+    as('mechanic', 0); const m = g.monsters[0]; m.alive = true; p.fleets[0].state = 'monster'; p.fleets[0].mon = m.id; p.hull = 100; run(g, 1); check('Big Torque: the mothership mends in a fight', p.hull > 100);
+  }
+
+  section('from the network');
+  {
+    const g = world().g; check('crew is a command, findPiece is no phone\'s', COMMANDS.includes('crew') && COMMANDS.includes('findPiece') && cleanArgs(g, 'findPiece', ['dart-hull-3']) === null);
+    check('a good one passes', JSON.stringify(cleanArgs(g, 'crew', [{ do: 'pick', who: 'warrior', tree: 'war', skill: 1, x: 9 }])) === '[{"do":"pick","who":"warrior","tree":"war","skill":1}]');
+    check('odd ones do not', [null, {}, { do: 'pick', who: 'x', tree: 'war', skill: 0 }, { do: 'fit', place: 'toString', set: [null, null, null] }, { do: 'fit', place: 'dart', set: ['constructor', null, null] }, { do: 'crew', cmd: 'warrior', seats: [{ who: 'x', skill: 0 }] }, { do: 'use', id: 'moon' }].every((m) => cleanCrewAsk(m) === null));
+    const odd = cleanStaff({ cmd: 'doge', seats: [{ who: 'warrior', skill: 0 }, { who: 'punk-man', skill: 0 }, { who: 'punk-man', skill: 1 }], crew: { warrior: { xp: 'x', trees: { war: [0, 2, 1], work: 'no' }, uniq: 7, set: { dart: ['lance-guns-1', 'dart-hull-1', 5] } }, 'punk-man': { xp: 5 } }, gear: { 'dart-hull-1': 1e99, nope: 4 }, wait: { crew: -4, places: { dart: 1e9 } } });
+    check('nonsense is cleaned', odd.cmd === 'warrior' && odd.seats[0] === null && odd.seats[1].who === 'punk-man' && odd.seats[2] === null && odd.crew.warrior.trees.war.join() === '0' && odd.crew.warrior.uniq === null && odd.crew.warrior.set.dart.join() === ',dart-hull-1,' && odd.gear['dart-hull-1'] === undefined + '' || odd.gear['dart-hull-1'] === GEAR_NEED[GEAR_TOP] || odd.gear['dart-hull-1'] === undefined, JSON.stringify(odd.crew.warrior)); check('…waits no longer than they can be', odd.wait.crew === 0 && odd.wait.places.dart === WAIT.place);
+    const W = world(), s = JSON.stringify(W.g.save()), h = createGame({ seed: 11, teamSize: 4, mode: 'chill' }); h.load(JSON.parse(s)); check('a save keeps it all', JSON.stringify(h.save()) === s); h.P(0).staff.cmd = 'doge'; check('…as a copy of its own', W.st.cmd === 'warrior');
+    const b = createGame({ seed: 3, teamSize: 4 }); check('a battle of even teams has none of it', !b.P(0).staff && factor(b.P(0), 'dmg', 'dart') === 1 && !b.crew);
+  }
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+t.done();
+</script>

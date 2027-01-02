@@ -84,11 +84,11 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
   for (const f of g.fleets) Object.assign(f, { cargo: 0, cargoKind: null, dep: null });
 
   const byId = (id) => g.deposits.find((d) => d.id === id);
-  const room = (f) => g.worth(f) * ECO.hold[f.type] - f.cargo;
+  const room = (f) => g.worth(f) * eco.hold(f) - f.cargo;
   const eco = {
     dep: byId,
     bank: (p) => g.banks[p.team],
-    hold: (f) => ECO.hold[f.type],   // cargo for each Lance's worth of it (g.worth): a full fleet carries RULES.cap times that
+    hold: (f) => ECO.hold[f.type] * g.factor(g.P(f.owner), 'hold', f.type),   // cargo for each Lance's worth of it (g.worth): a full fleet carries RULES.cap times that
     // a fleet reached its deposit: it circles it and fills its hold (a load of another kind is dropped)
     startMine(f, id) {
       const d = byId(id);
@@ -109,7 +109,7 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
       const hx = d.x - f.x, hy = d.y - f.y, l = Math.hypot(hx, hy) || 1;
       f.hx = hx / l; f.hy = hy / l;
       const boost = g.mineBoost?.[g.P(f.owner)?.team] ?? 1;   // the team's prizes in the galaxy (war.js)
-      const take = Math.min(g.worth(f) * ECO.rate * boost * dt, d.amt, Math.max(0, room(f)));
+      const take = Math.min(g.worth(f) * ECO.rate * boost * g.factor(g.P(f.owner), 'dig') * dt, d.amt, Math.max(0, room(f)));
       d.amt -= take; f.cargo += take;
       // full at a planet with your team's orbital dock: it takes the cargo and the fleet mines on (planets.md)
       if (room(f) <= 1e-6 && d.amt > 1e-6 && g.bld?.dockUnload(f, d)) return;
@@ -122,7 +122,7 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
     // docking at home: the cargo goes into the bank
     unload(p, f) {
       if (!f.cargo || !f.cargoKind) return;
-      const n = Math.floor(f.cargo);
+      const n = Math.floor(f.cargo * (f.cargoKind === 'ore' || f.cargoKind === 'ice' || f.cargoKind === 'gas' ? g.factor(p, 'bring') : 1));
       eco.earn(p, f.cargoKind, n);
       ev({ type: 'unload', fid: f.id, pid: p.id, kind: f.cargoKind, n, x: p.x, y: p.y });
       f.cargo = 0; f.cargoKind = null;
@@ -132,10 +132,12 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
       for (const p of g.players) if (!p.away) eco.earn(p, 'energy', ECO.trickle * dt);
     },
     tpCost(p, x, y, n = 0) {
-      return Math.round(ECO.tpBase + Math.hypot(x - p.x, y - p.y) / 1000 * ECO.tpPerK + n * ECO.tpFleet);
+      if (g.hasUnique(p, 'straybeam') && !p.staff.wait.skills.straybeam) return 0;   // one a day costs nothing (rules.js counts it)
+      return Math.round(g.factor(p, 'teleport') * (ECO.tpBase + Math.hypot(x - p.x, y - p.y) / 1000 * ECO.tpPerK + n * ECO.tpFleet));
     },
     // what a player earns: most for them, a tenth for the team
     earn(p, kind, n) {
+      if (kind === 'energy') n *= g.factor(p, 'energy');
       const b = g.banks[p.team], t = n * ECO.teamShare;
       p[kind] = Math.min(kind === 'energy' ? ECO.energyMax : Infinity, p[kind] + n - t);
       b[kind] = Math.min(kind === 'energy' ? ECO.teamEnergyMax : Infinity, b[kind] + t);

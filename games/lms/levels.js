@@ -1,5 +1,4 @@
-// Last Man Standing: your ship's level in Chill, 1 to 15 (docs/lms/inside.md). Phex: "a slow paced upgrade plan taking a week to
-// level 15", and on 2026-12-28 "Earn them, levels first". No drawing, no page: the rules count (rules.js `ev`), so every phone and
+// Last Man Standing: your ship's level in Chill, 1 to 15 (docs/lms/inside.md). Phex on 2026-12-28: "Earn them, levels first". No drawing, no page: the rules count (rules.js `ev`), so every phone and
 // the server have the same number, and it goes with you like your bank (travel.js carryOf). Never lost.
 //
 //   xpOf(e)          who earns what by an event of the game: [[pid, points]]
@@ -9,8 +8,10 @@
 import { STRUCT, LEVEL } from './build.js';
 
 export const MAX_LEVEL = 15, XP_MAX = 1e7;
-// A busy hour brings about 1,000 points (tests/test-lms-ship-level.html plays one), so 10,500 is a week of one to two hours a day (choice)
-export const NEED = Object.freeze([0, 0, 60, 220, 500, 900, 1400, 2000, 2700, 3500, 4400, 5400, 6500, 7700, 9000, 10500]);
+// A busy hour brings about 1,000 points (tests/test-lms-ship-level.html plays one). Phex, 2027-01-02, on a week to level 15: "that game
+// shall last some time", then "3 sounds fine" for three months: at one to two hours a day level 3 comes on the first day, 5 on the
+// fourth, 7 on the tenth, 9 in week three, 11 in week six, 13 after two months, 15 after three (the steps are a choice)
+export const NEED = Object.freeze([0, 0, 60, 900, 2800, 6000, 10000, 15000, 22000, 31000, 42000, 55000, 70000, 87000, 106000, 135000]);
 // what brings points (all choices): only what you do yourself, so a drone at work or a ship left alone brings none
 export const XP = Object.freeze({
   unload: Object.freeze({ ore: 0.1, energy: 0.06, ice: 0.12, gas: 0.15, crystal: 0.4, antimatter: 0.8 }),   // a unit brought home

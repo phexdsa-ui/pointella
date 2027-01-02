@@ -38,7 +38,7 @@ export function createWar(g, { system = null, ev = () => {}, holder = -1 } = {})
     log: [],
     lost(p, n) {
       if (zone !== 'inner' || !p || n <= 0) return;
-      (p.comeback ??= []).push([n, g.T + WAR.comebackS]);
+      (p.comeback ??= []).push([n, g.T + WAR.comebackS * (g.factor?.(p, 'comeback') ?? 1)]);
     },
     down(p, by) { if (zone && p) war.log.push({ T: g.T, kind: 'down', team: p.team, by, pid: p.id }); },
     step(dt) {
