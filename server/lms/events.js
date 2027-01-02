@@ -4,7 +4,7 @@
 //   const events = createEvents({ disk, people, social, mail, wings, placeOf, now, calendar })
 //     wings()                    the galaxy's Wings (wings.js), null without a galaxy
 //     placeOf(text)              a typed place as the game writes it ('Solcae C25 · 512:488'), null: no such place
-//     calendar                   calendar.js EVENTS: for everybody
+//     calendar                   calendar.js EVENTS: for everybody, or a function that gives them
 //   events.act(token, m)         { ok, why, said, touched: tokens whose page changed, mailed: who got a mail }
 //     m.do: make { title, text, at, place, weekly (again each week, until cancelled) } · answer { id, a: yes | maybe | no } · invite { id, who } · cancel { id }
 //   events.view(token)           { now, leads, list: [{ id, kind: all | wing | rank, title, text, at, end, place, aerie, by, who, tag, mine, n: [yes, maybe, no],
@@ -28,7 +28,7 @@ export function createEvents({ disk = null, people, social, mail, wings = () => 
   const answers = (id) => said.get(id) ?? {};
   const keepAnswers = (id, a) => { said.set(id, a); disk?.put('answers', id, a); };
   function drop(id) { made.delete(id); said.delete(id); told.delete(id); for (const k of ['event', 'answers', 'started']) disk?.del(k, id); if (!id.endsWith('~')) { told.delete(`${id}~`); disk?.del('started', `${id}~`); } }
-  const all = () => [...made.values(), ...calendar.map((e) => ({ ...e, id: `all:${e.id}`, kind: 'all' }))];
+  const all = () => [...made.values(), ...(typeof calendar === 'function' ? calendar() : calendar).map((e) => ({ ...e, id: `all:${e.id}`, kind: 'all' }))];
   const find = (id) => all().find((e) => e.id === id);
   const over = (e) => now() >= e.end;
   const no = (why) => ({ ok: false, why });

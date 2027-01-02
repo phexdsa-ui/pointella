@@ -59,6 +59,7 @@ import { shutWhy } from '../../games/lms/walls.js';
 import { createMeet } from '../../games/race/meet.js';
 import { createCourse } from '../../games/race/course.js';
 import { createArena } from '../../games/brawl/net.js';
+import { cupOn } from '../../games/brawl/cup.js';
 import { FAIRS } from '../../games/lms/fairs.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 import { createStand } from './stand.js';
@@ -345,7 +346,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const meet = gx ? createMeet({ course: createCourse(), now, kept: disk ? Object.fromEntries(disk.all('race')).best ?? null : null, keep: (x) => disk?.put('race', 'best', x) }) : null;
   const raceFair = FAIRS.findIndex((f) => f.id === 'racing');
   // Brawl for two at the Arena (games/brawl/net.js, docs/brawl.md "Online"), beside the galaxy's rules too
-  const arena = gx ? createArena({ now, kept: disk ? Object.fromEntries(disk.all('arena')).week ?? null : null, keep: (x) => disk?.put('arena', 'week', x) }) : null;
+  const arena = gx ? createArena({ now, kept: disk ? Object.fromEntries(disk.all('arena')).week ?? null : null, keep: (x) => disk?.put('arena', 'week', x),
+    // the weekly cup (games/brawl/cup.js): its coins come when the winner is somewhere in the galaxy
+    cup: { kept: disk ? Object.fromEntries(disk.all('arena')).cup ?? null : null, keep: (x) => disk?.put('arena', 'cup', x), pay: (token, n) => { const m = matches.find((x) => x.sys !== null && x.seats.get(token)?.send), pid = m?.seats.get(token).pid; return !!m?.g.P(pid) && m.g.grant(pid, 'coins', n).ok; } } }) : null;
   const arenaFair = FAIRS.findIndex((f) => f.id === 'arena');
   // signing in with Google (google.js, docs/lms/google.md); google: { client, verify }, null: switched off
   const signs = people && google ? createSignIn({ people, now, ...google, tell: (token, m) => socks.get(token)?.(m) }) : null;
@@ -368,7 +371,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const sysName = (sys, x, y) => longText({ name: gx.gal.systems[sys].name, code: codes[sys], x, y });
   // the events (events.js, docs/lms/events.md); a place someone typed, as the game writes it: a system is needed
   const placeOf = (text) => { const p = gx && findPlaces(text.toUpperCase(), codes)[0]; return p && p.sys !== null ? sysName(p.sys, p.x ?? undefined, p.y ?? undefined) : null; };
-  const events = people && createEvents({ disk, people, social, mail, wings: () => gx?.wings ?? null, placeOf, now, calendar });
+  // the Brawl cup stands among everybody's events: who says yes gets a mail half an hour before, when its hall opens
+  const cupEvent = () => { const at = cupOn(now()); return { id: `cup-${at}`, at, end: at + 3600000, title: 'Brawl cup', weekly: true, text: 'Come to the Arena and go in: whoever loses is out. The hall opens half an hour before.', place: sysName(gx.gal.fairs[arenaFair][0]) }; };
+  const events = people && createEvents({ disk, people, social, mail, wings: () => gx?.wings ?? null, placeOf, now, calendar: () => [...calendar, ...(arena ? [cupEvent()] : [])] });
   const tellEvents = (token, more = {}) => socks.get(token)?.({ t: 'calendar', kept: !!people, ...events?.view(token), ...more });
   // a Wing's notices (notices.js, docs/lms/wings.md)
   const notices = people && createNotices({ disk, people, social, mail, wings: () => gx?.wings ?? null, placeOf, here: (token) => socks.has(token), now });
@@ -858,9 +863,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           else if (m.do === 'unlook') { brawling = false; arena.unlook(token); }
           else if (m.do === 'leave') arena.leave(token);
           else if (m.do === 'ready') arena.ready(token);
-          else if (m.do === 'seek' || m.do === 'watch') {
+          else if (m.do === 'seek' || m.do === 'enter' || m.do === 'watch') {
             if (gx.gal.systems[match.sys].fair !== arenaFair) { say({ t: 'no', name: 'arena', why: 'The fights are at the Arena' }); return; }
-            if (m.do === 'watch') arena.watch(token, m.id); else arena.seek(token, { name: match.g.P(match.seats.get(token)?.pid)?.name, who: m.who, wear: m.wear });
+            if (m.do === 'watch') arena.watch(token, m.id); else arena[m.do](token, { name: match.g.P(match.seats.get(token)?.pid)?.name, who: m.who, wear: m.wear });
           }
         },
         say(m) {

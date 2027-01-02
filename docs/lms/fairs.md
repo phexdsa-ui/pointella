@@ -79,7 +79,7 @@ With no server (Chill offline) the same race of the clock runs on the phone. Mes
 
 Brawl against people ([brawl.md](../brawl.md#online) has the fight itself). Step 5 of the plan. Choices:
 
-- **The Arena's board** (`games/lms/arena-host.js`): Fight somebody (and who waits), Watch with up to four running fights, a key each with names and rounds, the
+- **The Arena's board** (`games/lms/arena-host.js`): the Brawl cup on Sundays ([brawl.md](../brawl.md#the-cup)), Fight somebody (and who waits), Watch with up to four running fights, a key each with names and rounds, the
   week's most wins, and Brawl against the computer as before. With no server only the last one.
 - You can only fight and watch at the Arena; the ferry goes there. The phone hears who waits and fights only while it is in that fair.
 - Nobody in the rest of the galaxy is told that somebody waits.
@@ -105,8 +105,8 @@ ticks as they become old enough, and plays them as a player's phone does. Nothin
 
 ## Later
 
-A tournament at the Arena. The Market has its own page: [market.md](market.md).
+A race cup for Sunday's festival. The Market has its own page: [market.md](market.md).
 
 Tests: `tests/test-lms-fairs.html` (touches, a real galaxy on a made-up socket), `server/test/fairs.test.js` (where they lie, the ferry, the
 takeover of an older galaxy), `tests/test-lms-race.html` and
-`server/test/race.test.js` (the race for real), `tests/test-lms-arena.html` and `server/test/brawl.test.js` (the Arena online), `tests/test-lms-stand.html` and `server/test/stand.test.js` (Rift Breach to watch).
+`server/test/race.test.js` (the race for real), `tests/test-lms-arena.html` and `server/test/brawl.test.js` (the Arena online), `tests/test-lms-cup.html` and `server/test/cup.test.js` (the Brawl cup), `tests/test-lms-stand.html` and `server/test/stand.test.js` (Rift Breach to watch).

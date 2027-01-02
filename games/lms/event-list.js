@@ -73,7 +73,7 @@ export function createEventList({ list, form, ask, say, twice, key, text, pills 
       if (m.done === 'invite') inviting = null;
       draw();
     },
-    get open() { return state.list.filter((e) => e.kind !== 'rank' && !e.mine).length; },
+    get open() { return state.list.filter((e) => e.kind !== 'rank' && !e.mine && !(e.kind === 'all' && e.weekly)).length; },
     tick() { for (const b of list.querySelectorAll('.ev-in')) { const t = +b.dataset.at, s = count({ at: t }); if (b.textContent !== s) { b.textContent = s; b.classList.toggle('on', now() >= t); } } },
   };
 }

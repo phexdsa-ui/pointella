@@ -984,6 +984,12 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #fairBoard .wg-row .two { display: flex; flex-direction: column; gap: 4px; white-space: normal; padding: 4px 0; } #fairBoard .two b { font-weight: 500; } #fairBoard .two small { font: 400 13px/1.3 var(--font-text); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 #fairBoard .wg-row.see { flex-wrap: wrap; } #fairBoard .wg-row.see .nm { flex: 1 1 180px; } #fairBoard .fr-see { border-color: var(--ring); } #fairBoard .wg-row.best[hidden] { display: none; }
 
+/* the Brawl cup (arena-host.js): how you did, and who meets whom */
+#fairBoard .two small.ar-got { color: var(--mood-amber); } #fairBoard .ar-got[hidden], #fairBoard .wg-row .pt-key[hidden], #fairBoard .ar-tree[hidden] { display: none; }
+#fairBoard .ar-tree { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 8px; } #fairBoard .ar-round { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 4px 20px; } #fairBoard .ar-round small { grid-column: 1 / -1; font: 500 13px/1.3 var(--font-text); color: var(--mood-amber); }
+#fairBoard .ar-round p { margin: 0; display: grid; grid-template-columns: 1fr 44px 1fr; align-items: center; font: 400 14px/1.4 var(--font-text); } #fairBoard .ar-round b { font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #fairBoard .ar-round b:first-child { text-align: right; }
+#fairBoard .ar-round i { font: 400 13px/1 var(--font-display); text-align: center; color: var(--ink-muted); } #fairBoard .ar-round b.won { font-weight: 600; color: var(--ink); } #fairBoard .ar-round b.lost { color: var(--ink-muted); opacity: .7; }
+
 /* the chill opening scene (opening.js, docs/lms/opening.md): over the map and the galaxy, under the hall and
    the menus; the HUD is hidden while it plays and comes back at the hand over */
 /* the loading screen (boot.js): a row of dots lit as things load; over everything, the logo's film comes after it */
