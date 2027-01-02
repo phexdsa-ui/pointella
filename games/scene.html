@@ -120,7 +120,7 @@ import { light } from '../src/engine/lights.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { POINT, drawPlaceRing, pointOut } from '../src/engine/point-out.js';
 import { makeScene, nearestFull } from '../src/story/scene.js';
-import { RIGGED } from '../src/chars/cast/rigged.js';
+import { RIGGED, dayLook } from '../src/chars/cast/rigged.js';
 import { SHIPS, shineOf } from '../src/ships/ships.js';
 import { studio } from '../src/ships/studio.js';
 import { buildRigged } from '../src/chars/cast/build-rigged.js';
@@ -496,7 +496,7 @@ let playing = 0, lastOpts = {};
 async function seat(side, who, my, stepper = async () => {}) {
   people[side]?.dispose?.(); people[side] = null;
   const F = frames[side], textured = LOOK === 'textured' && !!RIGGED[who].texture;
-  const c = textured ? await buildTextured(F.view.scene, who, { step: stepper, jaw: true, bust: true }) : await buildRigged(F.gl, who, { step: stepper, density: +(q.get('n') || 140), jaw: true });
+  const c = textured ? await buildTextured(F.view.scene, who, { step: stepper, jaw: true, bust: true, look: dayLook(who), phone: true }) : await buildRigged(F.gl, who, { step: stepper, density: +(q.get('n') || 140), jaw: true });
   if (my !== playing) { c.dispose?.(); return false; }
   c.who = who; F.canvas.hidden = textured; F.tex.hidden = !textured;
   const fk = c.frame ?? 1; // a textured character's frame is its own size (build-textured.js)
@@ -596,7 +596,7 @@ function frame(now, gap) {
     const jaw = params.jawOpen; (state.jawNow ??= {})[side] = jaw;
     const w = F.tex.width, h = F.tex.height;
     if (c.model) { // textured: the skinned model and the highlights move on the graphics chip (as games/rigged.html)
-      c.update(); c.view.update(w, h);
+      c.update({ dt }); c.view.update(w, h);
       const { cam } = F.view, v = c.view, T = v.target;
       cam.position.fromArray(v.position); cam.lookAt(T[0], T[1], T[2]);
       cam.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; cam.aspect = w / h; cam.updateProjectionMatrix(); // the dots' lens

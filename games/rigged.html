@@ -97,6 +97,7 @@ import { MORE, MADE, MORE_GROUPS, loadMore, morePose, walkUp, WALK_UP } from '..
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { createTalker, talkTurns, moodOf, TALK_LINES } from '../src/chars/talk.js';
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
+import { createThuds } from '../src/story/thuds.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SCHEMES, GLOWS, SLOT_TABS, gearFor, slotsOf, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
 import { createStage } from '../src/engine/stage.js';
@@ -115,13 +116,13 @@ const TOUR_SECS = +(q.get('tourSecs') || 9); // how long each character looks ar
 // In Play all each character says a line in its own voice (src/chars/voice.js, docs/voices.md), the
 // mouth in the shapes of its sounds, the face in the line's mood (src/chars/talk.js); the lines go round the list, one each.
 const talker = createTalker(), TYPE = 16; // letters a second when there is no voice file (a choice)
-const voice = state.voice = createVoice({ on: q.get('voice') !== '0' });
+const voice = state.voice = createVoice({ on: q.get('voice') !== '0' }), thuds = state.thuds = createThuds(); addEventListener('click', thuds.unlock, true);
 // Sound is on from the start; a browser lets it begin only after a touch, so a tour opened by a link
 // shows "Tap for sound", and the words wait for that tap (Phex: words that start, reset and start again are a
 // bug). The Sound pill turns it off: then they just type.
 let heard = false;
 addEventListener('pointerdown', (e) => {
-  voice.unlock(); if (heard) return; heard = true; $('tapsound').hidden = true;
+  voice.unlock(); thuds.unlock(); if (heard) return; heard = true; $('tapsound').hidden = true;
   if (e.target?.closest?.('#sound, #tour')) return; // those taps do their own thing
   if (state.tour && state.who && !state.loading && voice.on && !state.line) sayLine(state.who); // the line that waited, aloud
 }, true);
@@ -375,7 +376,7 @@ function frame(_, gap) {
     const path = MORE[move]?.path; if (cur.worn || path) gone = at(t).gone; ground.step(path ? gone : state.stood, cur.actor.leg, cur.actor.floor);
     state.flow = cur.flow; state.actor = cur.actor; cur.flow.apply(moved, t, dt, state.up ? 'walkup' : move, { turns, fist: (shared ? showPose(move, t) : more ? morePose(move, t) : { fist: 0.25 }).fist });
   }
-  if (armed) cur.gun.step(showing, { dt, arms: cur.worn?.arms, swing: cur.worn?.swing });
+  if (armed) { const n = cur.gun.fired; cur.gun.step(showing, { dt, arms: cur.worn?.arms, swing: cur.worn?.swing }); if (cur.gun.fired > n && voice.on && state.gunHeld == null) thuds.play({ kind: 'shot' }); }
   if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
   if (cur.model) { // textured: the skinned model and the highlights move on the GPU
     cur.update({ dt, gone, leg: cur.actor?.leg, move }); if (params) cur.face.set(params);

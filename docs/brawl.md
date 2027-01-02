@@ -189,6 +189,8 @@ here and in the staged fight (`games/fight.html`).
 - He costs about 18 MB more to load, and the cloth just under 2 ms a frame on a computer. On Phex's phone Brawl runs with him at 50 to 80 frames a second,
   "with some rare cases" at 40 after a round. There his cloth was settled from scratch within one frame, 63 ms on a computer; now it goes on from how
   it hung (`settle` in `swing.js`), 8 ms.
+- Vesper and Nyx fight in their coats the same way ([characters.md](characters.md#who-wears-what-where)), all three in the phone versions of their cloth. The two together take about 170 MB of graphics
+  memory (Spike and Bärchen: 105) and no more triangles than before; their cloth takes about 2 ms a frame on a computer. Not tried on a phone.
 - Choices made while building, for Phex to confirm: how loose the cape hangs; a color alone also brings back the first model.
 - Tests: `tests/test-brawl-ivan.html`.
 

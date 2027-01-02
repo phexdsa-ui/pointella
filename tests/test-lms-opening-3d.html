@@ -29,7 +29,7 @@ import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test
 import { BEATS, OPENING, loadOrder } from '../games/lms/opening.js';
 import { SHIPS_3D } from '../games/lms/opening-3d.js';
 import { CAST, CAST_IDS, mouthOf, drawPortrait, PW, PH } from '../games/lms/cast-dots.js';
-import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { RIGGED, dayLook, filesOf } from '../src/chars/cast/rigged.js';
 import { shipFiles } from '../src/ships/ships.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -139,6 +139,9 @@ try {
 
   section('the dot portraits\' mouths');
   {
+    for (const id of ['femme-fatale', 'warrior', 'punk-woman']) { const at = []; let fill; drawPortrait({ set fillStyle(v) { fill = v.match(/\d+/g).map(Number); }, beginPath() {}, arc(x, y) { at.push([Math.floor(x), Math.floor(y), ...fill]); }, fill() {} }, id, 0, 0, PW, 0);
+      const m = mouthOf(id), lum = (list) => list.reduce((s, d) => s + d[2] + d[3] + d[4], 0) / list.length, inside = at.filter(([x, y]) => x >= m.x0 && x <= m.x1 && y >= m.y0 && y <= m.y1), above = at.filter(([x, y]) => x >= m.x0 && x <= m.x1 && y >= m.y0 - 7 && y < m.y0 - 3);
+      check(`${CAST[id].name} in dots: the new clothes to both lower edges, no white rim, lips darker than the cheeks`, at.some((d) => d[0] < 3 && d[1] > 30) && at.some((d) => d[0] > 26 && d[1] > 30) && !at.some((d) => Math.min(d[2], d[3], d[4]) > 222) && lum(inside) < lum(above), `${lum(inside).toFixed(0)} under ${lum(above).toFixed(0)}`); }
     check('a mouth for every speaker, in the lower face', CAST_IDS.every((id) => { const m = mouthOf(id); return m && m.y0 >= 24 && m.y1 <= 30 && m.x0 >= 10 && m.x1 <= 20; }));
     // talking moves only the mouth's dots: the rows that change sit where the lips are, not at the nose
     const cv = document.createElement('canvas'); cv.width = PW * 4; cv.height = PH * 4; const g = cv.getContext('2d', { willReadFrequently: true });
@@ -157,7 +160,7 @@ try {
     const gradle = await (await fetch('../android/lms/build.gradle.kts')).text();
     const globs = [...gradle.matchAll(/"([^"]+\.(?:js|glb|json|css|html|ttf|ogg))"/g)].map((m) => new RegExp('^' + m[1].replace(/[.]/g, '\\.').replace(/\*\*\//g, '(.*/)?').replace(/\*/g, '[^/]*') + '$'));
     const has = (f) => globs.some((r) => r.test(f));
-    const textured = speakers.filter((w) => RIGGED[w]?.texture), files = textured.flatMap((w) => { const f = filesOf(w, ''); return [f.texture, f.rigged, f.lines, f.face]; });
+    const textured = speakers.filter((w) => RIGGED[w]?.texture), files = textured.flatMap((w) => { const f = filesOf(w, '', dayLook(w)); return [f.texture, f.rigged, f.lines, f.face]; });
     const missF = files.filter((f) => !has(f));
     check('the speakers\' textured models, skeletons, lines and faces', !missF.length, missF.join(' '));
     const ships = [SHIPS_3D.convoy, SHIPS_3D.fleet, ...SHIPS_3D.pirates].flatMap((s) => { const f = shipFiles(s, ''); return [f.model, f.lines]; }), missS = ships.filter((f) => !has(f));
