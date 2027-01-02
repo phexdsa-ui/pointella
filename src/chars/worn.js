@@ -13,7 +13,7 @@ import { turnTwist } from './twist.js';
 
 // how each part hangs (choices, set by eye)
 // (the cape loose: one that keeps to his back stands off it like a board as soon as he leans forward)
-const HANGS = { coat: { stiff: 0.14, drag: 0.9, thick: 0.08, press: 0.03 }, ponytail: { stiff: 0.16, drag: 0.5, thick: 0.16, behind: [{ on: 'Head', z: -0.1 }, { on: 'Spine02', z: -0.15 }] }, hair: { stiff: 0.3, drag: 0.6, thick: 0.06 }, cape: { stiff: 0.05, drag: 0.5, thick: 0.1, over: 'coat', gap: 0.4, open: 0.8 } };
+const HANGS = { coat: { stiff: 0.14, drag: 0.9, thick: 0.08 }, ponytail: { stiff: 0.16, drag: 0.5, thick: 0.16, behind: [{ on: 'Head', z: -0.1 }, { on: 'Spine02', z: -0.15 }] }, hair: { stiff: 0.3, drag: 0.6, thick: 0.06 }, cape: { stiff: 0.05, drag: 0.5, thick: 0.1, over: 'coat', gap: 0.4, open: 0.8 } };
 // what hair and cloth can't go through: the limbs as round bars (Vesper's legs: her thigh's half width and depth at the hip and at the knee; thicker bars gave the coat a bustle); world units, a character is 10 tall
 export const BODY = [...['L', 'R'].flatMap((S) => [
   { from: `${S}_Thigh`, to: `${S}_Calf`, r: 0.6, r2: 0.46 }, { from: `${S}_Calf`, to: `${S}_Foot`, r: 0.5, r2: 0.42 }, { from: `${S}_Upperarm`, to: `${S}_Forearm`, r: 0.34, r2: 0.26, for: 'ponytail' }]),
@@ -67,7 +67,7 @@ export async function wear(c, files, { body: made = BODY, bars = null, floor = n
   let body = withBars(made, bars);
   const scenes = await Promise.all(files.map((f) => loadGlb(f))); if (pack) for (const s of scenes) await squeeze(s);
   const old = c.mesh.skeleton, holds = [c.model, ...(c.model?.parent?.children ?? [])].filter((o) => o?.isSkinnedMesh && o !== c.mesh);
-  const parts = addSwing(c.mesh, scenes.map((s) => ({ ...s.userData.swing, ...HANGS[s.userData.swing.name], ...s.userData.swing.hang, ...(s.userData.swing.name === 'cape' ? { rows: s.userData.swing.rows.map((row) => row.map((p) => lay(new THREE.Vector3(...p)).toArray())) } : {}) }))), number = new Map(c.mesh.skeleton.bones.map((b, i) => [b.name, i]));
+  const parts = addSwing(c.mesh, scenes.map((s) => ({ ...s.userData.swing, ...HANGS[s.userData.swing.name], ...(s.userData.swing.name === 'coat' && !s.userData.layer ? { press: 0.03 } : {}) /* a coat, not a skirt: it gathers over a lifted thigh instead of standing out in a knob behind */, ...s.userData.swing.hang, ...(s.userData.swing.name === 'cape' ? { rows: s.userData.swing.rows.map((row) => row.map((p) => lay(new THREE.Vector3(...p)).toArray())) } : {}) }))), number = new Map(c.mesh.skeleton.bones.map((b, i) => [b.name, i]));
   for (const o of holds) if (o.skeleton === old) o.skeleton = c.mesh.skeleton; // the new bones stand behind the old ones, so the numbers hold
   const meshes = scenes.map((s) => {
     let src = null; s.traverse((o) => { if (o.isMesh && !src) src = o; }); s.updateMatrixWorld(true);

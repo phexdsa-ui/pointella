@@ -125,8 +125,10 @@ function createSwing(mesh, parts, { body = [], floor = null, askAll = false } = 
   // vectors they were half of all a phone's processor did in a film (docs/engine.md, "What runs where")
   [...P, ...threads].forEach((x, i) => { if (i < P.length) x.n = i * 3; x.near = []; x.m = i * 4; }); // m: in S
   const S = new Float64Array((P.length + threads.length) * 4); // where it was when its limbs were looked up, and how far (squared) it can go from there without touching one: most never do, and are not asked again
-  const N = new Float64Array(P.length * 3), W = new Float64Array(P.length * 3), free = P.filter((x) => x.w), ends = new Int32Array(links.length * 2), tie = new Float64Array(links.length * 4), press = new Float64Array(links.length); // tie: length, how hard, how much the first and the second give way
-  const ties = () => links.forEach(({ a, b, long, soft, wide }, i) => { ends[i * 2] = a.n; ends[i * 2 + 1] = b.n; tie.set([long, soft, a.w, b.w], i * 4); press[i] = wide ? 1 : a.p.press ?? 1; }); ties();
+  const N = new Float64Array(P.length * 3), W = new Float64Array(P.length * 3), free = P.filter((x) => x.w), ends = new Int32Array(links.length * 2), tie = new Float64Array(links.length * 4), firmness = new Float64Array(links.length); // tie: length, how hard, how much the first and the second give way
+  const ties = () => links.forEach(({ a, b, long, soft, wide }, i) => { ends[i * 2] = a.n; ends[i * 2 + 1] = b.n; tie.set([long, soft, a.w, b.w], i * 4); firmness[i] = wide ? 1 : a.p.press ?? 1; }); ties();
+  // thrown back and folded over, a coat is as firm as before: soft it would hang half open there
+  let folded = -1; const pressing = () => { let k = 0; for (const s of swept.values()) k = Math.max(k, s.k); if (k === folded) return; folded = k; for (let i = 0; i < links.length; i++) firmness[i] = links[i].wide ? 1 : (links[i].a.p.press ?? 1) * (1 - k) + k; };
   const firm = links.findIndex((l) => l.least) < 0 ? links.length : links.findIndex((l) => l.least); // from here on they only push apart (`open`)
   let left = 0, fresh = true;
 
@@ -226,7 +228,7 @@ function createSwing(mesh, parts, { body = [], floor = null, askAll = false } = 
     grabs(s); if (asked <= 0) { asked = FOR; for (const x of free) near(N[x.n], N[x.n + 1], N[x.n + 2], x.p, mine.get(x.p), x.near, x.m); for (const t of threads) { const m = t.a.n, n = t.b.n; near((N[m] + N[n]) * 0.5, (N[m + 1] + N[n + 1]) * 0.5, (N[m + 2] + N[n + 2]) * 0.5, t.a.p, mine.get(t.a.p), t.near, t.m); } } asked--;
     const at = N, E = ends, Q = tie, many = links.length;
     for (let round = 0; round < ROUNDS; round++) {
-      for (let i = 0; i < many; i++) { const m = E[i * 2], n = E[i * 2 + 1], dx = at[n] - at[m], dy = at[n + 1] - at[m + 1], dz = at[n + 2] - at[m + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, long = Q[i * 4]; if (d > long && i >= firm) continue; const wa = Q[i * 4 + 2], wb = Q[i * 4 + 3], k = Q[i * 4 + 1] * (d < long && i < firm ? press[i] : 1) * (d - long) / d / (wa + wb), ka = k * wa, kb = -k * wb; at[m] += dx * ka; at[m + 1] += dy * ka; at[m + 2] += dz * ka; at[n] += dx * kb; at[n + 1] += dy * kb; at[n + 2] += dz * kb; }
+      for (let i = 0; i < many; i++) { const m = E[i * 2], n = E[i * 2 + 1], dx = at[n] - at[m], dy = at[n + 1] - at[m + 1], dz = at[n + 2] - at[m + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, long = Q[i * 4]; if (d > long && i >= firm) continue; const wa = Q[i * 4 + 2], wb = Q[i * 4 + 3], k = Q[i * 4 + 1] * (d < long && i < firm ? firmness[i] : 1) * (d - long) / d / (wa + wb), ka = k * wa, kb = -k * wb; at[m] += dx * ka; at[m + 1] += dy * ka; at[m + 2] += dz * ka; at[n] += dx * kb; at[n + 1] += dy * kb; at[n + 2] += dz * kb; }
       if (round % 2 === 0) for (let i = 0; i < threads.length; i++) pushThread(threads[i]); if (walls.length) behind(); for (let i = 0; i < free.length; i++) push(free[i]); if (holds.length) held(true);
     }
     for (const x of P) { const n = x.n; x.now.set(N[n], N[n + 1], N[n + 2]); x.was.set(W[n], W[n + 1], W[n + 2]); }
@@ -301,7 +303,7 @@ function createSwing(mesh, parts, { body = [], floor = null, askAll = false } = 
     rest(kept = null) { fresh = true; given = kept; }, keep() { ma.copy(hip.matrixWorld).invert(); const at = new Float64Array(P.length * 3); P.forEach((x, i) => va.copy(x.now).applyMatrix4(ma).toArray(at, i * 3)); return { at, bones: hangs() }; }, sweep, stopper, grip, points: (name) => P.filter((x) => x.p.name === name).map((x) => x.now), at: P,
     step(dt, { wind = [0, 0, 0] } = {}) {
       for (const p of parts) for (const L of p.lines) L.inv = (L.inv ?? new THREE.Matrix4()).copy(L.on.matrixWorld).invert();
-      sweeps(); reach(); if (fresh) settle(wind); else {
+      sweeps(); pressing(); reach(); if (fresh) settle(wind); else {
         // a jump, or turned round from one picture to the next (hair would be wound round her head): it hangs anew
         spots(); limbs(); standWalls(); if (P.some((x) => !x.w && x.aim1.distanceTo(x.aim0) > FAR) || walls.some((w) => w.planes.some((q) => q.n0.dot(q.n1) < 0))) { settle(wind); done(); return pose(); }
         slide(dt); left = Math.min(left + dt, MOST * TICK); const n = Math.floor(left / TICK + 1e-6); left -= n * TICK;

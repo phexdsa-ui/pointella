@@ -50,7 +50,8 @@ try {
 
   section('Vesper\'s long coat');
   frame.src = '../games/rigged.html?who=femme-fatale&voice=0&px=1'; await until(() => R()?.who || R()?.error, 90000);
-  check('she loads in her suit, with a Long coat key', R().who === 'femme-fatale' && !$('coat').hidden && !R().worn, R().error);
+  check('she comes in her coat by herself (Phex: "integrate the new models everywhere"), the Long coat key lit', await until(() => R()?.who === 'femme-fatale' && R().worn?.meshes.length === 2, 90000) && !$('coat').hidden && $('coat').classList.contains('on'), R()?.error);
+  await tap($('coat')); check('a tap on the key: her suit', await until(() => R().who === 'femme-fatale' && !R().worn && !R().loading, 90000) && !$('coat').classList.contains('on'), R().error);
   await tap($('coat')); check('a tap on it: she wears the coat and the ponytail', await until(() => R().worn?.meshes.length === 2, 90000) && $('coat').classList.contains('on'), R().error);
   const w = R().worn, G0 = () => R().cur?.gun; await tap(one('[data-move="idle"]')); await wait(2500);
   check('the coat hangs: nothing is lost or thrown far', w.meshes.every((m) => m.skeleton.bones.every((b) => b.matrixWorld.elements.every(Number.isFinite) && Math.hypot(...b.matrixWorld.elements.slice(12, 15)) < 20)));
@@ -59,6 +60,9 @@ try {
   const S = R().stage, find = (name) => w.meshes.find((m) => m.name === name) ?? w.meshes[0];
   const B = createBleed(S.three), model = S.scene.getObjectsByProperty('isSkinnedMesh', true).filter((m) => m.visible && !w.meshes.includes(m));
   if (mine(1)) {
+  { if (!one('[data-move="block"]')?.offsetParent) await tap($('extras')); await tap(one('[data-move="block"]')); await until(() => R().move === 'block', 20000); const back = w.swing.at.filter((x) => { const r = x.home.clone().applyMatrix4(x.L.at0); return x.p.name === 'coat' && x.i > 0 && x.i < 5 && Math.abs(r.x) < 0.5 && r.z < 0; }), all = [];
+    for (let i = 0; i < 24; i++) { await wait(100); all.push(Math.max(...back.map((x) => x.aim1.z - x.now.z))); } const far = all.sort((a, b) => a - b)[12]; // she stands in her guard for most of it
+    check('in her guard the coat lies over her back, it does not stand out in a knob', back.length > 8 && far < 0.35, `${far.toFixed(2)} behind where it was made, below 0.35`); if (!one('[data-move="idle"]')?.offsetParent) await tap($('extras')); }
   await tap($('extras')); const LIMITS = { joy: 1500, happy: 1000, idle: 700, walk: 700, punch: 900, kick: 1100 }; // pixels of 400 x 640: about twice what it is, joy and happy spread her arms: her chest came through with 3000
   for (const [m, most] of Object.entries(LIMITS)) { if (m === 'idle') await tap($('extras')); await tap(one(`[data-move="${m}"]`)); await until(() => R().move === m, 20000); let bad = 0, cloth = 0; for (let i = 0; i < 6; i++) { await wait(260); const r = B.look(S.scene, S.cam, { body: model, cloth: [find('coat')], w: 400, h: 640 }); bad = Math.max(bad, r.bad); cloth = Math.max(cloth, r.cloth); } check(`${m}: her body stays under the coat`, bad < most && cloth > 5000, `${bad} of ${cloth} pixels`); }
 
