@@ -12,6 +12,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - The iPad app ([ipad-app.md](ipad-app.md)): on a real iPad (Phex, 2027-01-01, iPadOS 27.2.1) installing, updating, the opening film and the swipe back work. Not tried there: renewing after a week, speed, sound, the start page Stage with the other games, films and tools, a tool's Save and Paste,
   that no long press marks the picture blue any more (fixed after Phex's photo, reaches the iPad with the next release of Last Man Standing), the camera, the Google sign-in's way back. Online only after the next release of Last Man Standing. Confirm the choices marked there.
+- Pointella Launcher ([launcher.md](launcher.md)): tried in an emulated phone only. Not on a real one: speed, sound, a film lying sideways, a tool's Save and Paste, the Google sign-in's way back, its own update. Confirm the choices marked there.
 - The cards page's pictures ([cards.md](cards.md)) are of 2026-12-23; the Terran, Dice, Regal and Gravity ships were built anew since. `tools/cards/make.sh` makes new ones: put them in?
 - The crew's stories in Last Man Standing ([lms/crew.md](lms/crew.md)): not tried on a phone (is the bubble over somebody who walks easy to hit), the 293 recordings of the nine who tell and of Future not listened to.
   To confirm: the chapters of Jade, Nova, Marek, Rook, Nyx, Spike, Vesper and Doge (written on the cores Phex agreed to), how Future brings the word (her lines, her white suit for the ship's AI), and the choices marked there. Delinda's and Bärchen's stories wait for Phex's own.
@@ -107,7 +108,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   The fight there runs on unseeded chance; 8 of 9 runs passed on a computer (2026-12-26). Not looked into: the camera may really lose a fleet at times.
 - Compressed pictures on the graphics card ([engine.md](engine.md)): Phex saw Bärchen on the phone (2026-12-27: "it looks fine"), but could not zoom in on him yet; how they look close up and how long the packing takes is open (Phone check, "Compressed pictures").
 - The Character designer's Story ([designer.md](designer.md#the-story)) is not tried on a phone: writing with the keyboard open, Copy for AI and Paste with a real answer. Phex to confirm the choices there. Jade's story is not in
-  the studio. The scene editor does not take chapters yet (next step); scenes as chapters in the game wait for Phex's yes.
+  the studio. The scene editor's Story ([story-scene.md](story-scene.md#chapters-in-a-scene)) was not tried on a phone either, and in its own Android app it does not see what the designer's app keeps.
+  Scenes played as chapters in the game wait for Phex's yes.
 - The buffers in the Character designer ([designer.md](designer.md#buffers)) are not tried on a phone (dragging a dot at the edge, how fast the cloth runs there); the studio has no view of them; a buffer can't be added.
 - The Character designer ([designer.md](designer.md)) is not tried on a phone: its ring and dial, dragging a piece on the body and off the shelf, the plan, how long Check all takes there. No piece has been set with it yet: the worst
   finds are for Phex to judge. Moves can't be edited in it, and Jade is not in it.

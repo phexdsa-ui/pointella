@@ -39,7 +39,8 @@ stufd is horrible"; on giving this page the same views: "yes"). How such a page 
 ## The story
 
 Phex, 2027-01-02: "when you are touching the character designer. add a story tab too." Of three ways Phex picked "Write with the character, use in
-scenes": a story is written here once; the scene editor takes chapters from it (the next step, not built yet). How it looks and works is a choice.
+scenes": a story is written here once; the scene editor takes chapters from it ([story-scene.md](story-scene.md#chapters-in-a-scene)), and a chapter
+names the scene on this device that shows it. How it looks and works is a choice.
 
 | Where | What you do |
 | --- | --- |

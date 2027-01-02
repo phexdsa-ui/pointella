@@ -67,6 +67,8 @@ public class DiceActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        String start = startUrl();
+        if (start == null) { finish(); return; }
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(5, 7, 15));
         WebSettings s = web.getSettings();
@@ -78,15 +80,16 @@ public class DiceActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return WebAssets.respond(DiceActivity.this, request);
+                return answer(request);
             }
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return WebAssets.openOutside(DiceActivity.this, request);
+                return WebAssets.openOutside(DiceActivity.this, request, Uri.parse(start).getHost());
             }
             @Override
             public void onPageFinished(WebView view, String url) {
                 loaded = true;
+                pageLoaded();
                 tellHole();
                 tellUpdate();
                 tellStep();
@@ -104,7 +107,7 @@ public class DiceActivity extends Activity {
             }
         });
         if (saved == null) takeLink(getIntent());
-        web.addJavascriptInterface(new Bridge(), "Android");
+        web.addJavascriptInterface(ownPages() ? new UpdateBridge() : new Bridge(), "Android");
         bridges(web);
         // a file field (<input type=file>): Android's own picker; without this the field does nothing in a WebView
         web.setWebChromeClient(new WebChromeClient() {
@@ -146,7 +149,8 @@ public class DiceActivity extends Activity {
         setContentView(root);
         immersive();
         web.clearCache(true); // another set of pages may have come in (WebSet): nothing of the old one
-        web.loadUrl(WebAssets.ROOT + getString(R.string.dice_page));
+        web.loadUrl(start);
+        if (!ownPages()) return;
         WebSet.watch(this, web);
         WebSet.pages.add(again);
         SelfUpdate.listener = progress; // Android's answer (cancelled, failed) comes later
@@ -154,6 +158,17 @@ public class DiceActivity extends Activity {
         checkUpdate();
         ResFiles.tidy(this); // the big files kept out of the APK: old ones go, changed ones come
     }
+
+    // What Pointella Launcher does in another way (android/launcher: PackActivity, HomeActivity)
+
+    /** The page to open; null: there is none, and the screen closes again. */
+    protected String startUrl() { return WebAssets.ROOT + getString(R.string.dice_page); }
+    /** One of the page's files. Any thread. */
+    protected WebResourceResponse answer(WebResourceRequest request) { return WebAssets.respond(this, request); }
+    /** Are these the app's own pages, which it updates and watches itself? A pack is not. */
+    protected boolean ownPages() { return true; }
+    protected void pageLoaded() { }
+    protected final WebView page() { return web; }
 
     /** What an app on this page adds for its own page (AssetsActivity). */
     protected void bridges(WebView web) {
@@ -185,7 +200,7 @@ public class DiceActivity extends Activity {
     }
 
     /** The update itself: after Android's answer about notes when it asks (13+), else now. */
-    private void startUpdate() {
+    protected final void startUpdate() {
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 && !getSharedPreferences("self-update", MODE_PRIVATE).getBoolean("askedNotes", false)) {
@@ -237,7 +252,7 @@ public class DiceActivity extends Activity {
     }
 
     /** The dice app looks for a newer build of itself, quietly (no network: no answer). */
-    private void checkUpdate() {
+    protected void checkUpdate() {
         String tag = getString(R.string.dice_release);
         if (tag.isEmpty()) return;
         new Thread(() -> {
@@ -345,6 +360,9 @@ public class DiceActivity extends Activity {
             });
         }
 
+    }
+
+    private final class UpdateBridge extends Bridge {
         /** The update bubble's tap: the newer APK comes down in the app, Android installs it over this one. */
         @JavascriptInterface public void update() {
             main.post(DiceActivity.this::startUpdate);

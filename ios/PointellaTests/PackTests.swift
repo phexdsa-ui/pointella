@@ -175,7 +175,7 @@ final class PackTests: XCTestCase {
         let w = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
         w.rootViewController = v; w.makeKeyAndVisible(); return w
     }
-    @MainActor private func wait(_ web: WKWebView, _ js: String, _ seconds: Int = 60) async -> Bool { // GitHub's Macs can need half a minute for a web view
+    @MainActor private func wait(_ web: WKWebView, _ js: String, _ seconds: Int = 110) async -> Bool { // GitHub's Macs can need over a minute for a web view
         for _ in 0..<(seconds * 5) {
             if (try? await web.evaluateJavaScript(js)) as? Bool == true { return true }
             try? await Task.sleep(nanoseconds: 200_000_000)
@@ -236,8 +236,11 @@ final class PackTests: XCTestCase {
         let s = await first.state(), lms = (s["packs"] as! [[String: Any]]).first { $0["id"] as? String == "lms" }!
         XCTAssertEqual((s["tabs"] as? [[String: Any]])?.count, 3); XCTAssertEqual(lms["tab"] as? String, "games"); XCTAssertEqual(lms["build"] as? Int, 0); XCTAssertNotNil(lms["tile"])
         shelf.home = "home"
-        let new = try await store.refreshHome(build: HomeView.build, level: HomeView.level); XCTAssertTrue(new)
-        // in a window of its own: letting go of a web view in the middle of a test can throw in Apple's gesture code ("InvalidTransition ... deinit")
+        // the page looks for a newer one by itself when it starts: whoever is first downloads it, and the other hears that it is coming already
+        // (that error, thrown through here, was shown as Apple's "InvalidTransition ... failed(deinit)")
+        _ = try? await store.refreshHome(build: HomeView.build, level: HomeView.level)
+        for _ in 0..<150 { if await store.state("home").build > 0 { break }; try await Task.sleep(nanoseconds: 200_000_000) }
+        let new = await store.state("home").build; XCTAssertEqual(new, 999999)
         let second = HomeView(store: store), w2 = show(second); defer { w2.isHidden = true }
         let fresh = await wait(second.web, "document.title === 'fresh home'"); XCTAssertTrue(fresh)
         for _ in 0..<50 { if await store.state("home").ok { break }; try await Task.sleep(nanoseconds: 200_000_000) }

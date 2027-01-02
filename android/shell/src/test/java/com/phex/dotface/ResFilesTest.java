@@ -52,7 +52,8 @@ public class ResFilesTest {
             files.put(pcb[i], new JSONObject().put("sha", sha).put("size", c.length).put("bundle", pcb[i + 2]));
         }
         JSONObject bundles = new JSONObject().put("models", new JSONObject().put("title", "the models").put("each", false))
-                .put("songs", new JSONObject().put("title", "").put("each", true));
+                .put("songs", new JSONObject().put("title", "").put("each", true))
+                .put("people", new JSONObject().put("title", "the character").put("each", true));
         return new ResFiles(dir, new JSONObject().put("v", 1).put("bundles", bundles).put("files", files).toString(), (sha) -> {
             asked.add(sha);
             if (offline || !web.containsKey(sha)) throw new IOException("no network");
@@ -158,6 +159,14 @@ public class ResFilesTest {
     }
 
     private String sha(String content) { return Packs.sha256(b(content)); }
+
+    /** The Lip tool said "the character, 102 MB" for one of 6 MB: the size of all of them. */
+    @Test public void oneAtATimeSaysOnlyItsOwnSize() throws Exception {
+        ResFiles r = build("nova.glb", "NOVA", "people", "ivan.glb", "IVAN THE BIG", "people");
+        all(r.open(r.find("web/nova.glb")));
+        assertEquals(List.of("the character 4"), said);
+        assertFalse("the other one does not come along", r.has(r.find("web/ivan.glb")));
+    }
 
     @Test public void downloadsOnceAndBringsTheBundle() throws Exception {
         ResFiles r = build("a.glb", "AAAA", "models", "b.glb", "BB", "models", "s.mp3", "song", "songs");
