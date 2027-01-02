@@ -89,6 +89,7 @@ import { createFightPage } from './fight-page.js';
 import { createSystemPage } from './system-page.js';
 import { enterFull } from '../../ui/fullscreen.js';
 import { createPlaceCard } from './place-card.js';
+import { createWhaleCard } from './whale-card.js';
 import { createDayClock } from './day-clock.js';
 import { createFlags } from './marks-view.js';
 import { createPartner } from './partner.js';
@@ -127,7 +128,7 @@ const ui = {
   get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
   get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
   get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, openBuilt(sid) { builtToggle(true); builtView.show(sid); }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
-  get overview() { return overview; }, get hereSys() { return hereSys; }, get sysInfo() { return sysInfo; }, get goPlace() { return goPlace; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get flags() { return flags; }, get rally() { return rally; },
+  get overview() { return overview; }, get hereSys() { return hereSys; }, get sysInfo() { return sysInfo; }, get goPlace() { return goPlace; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get whaleCard() { return whaleCard; }, get flags() { return flags; }, get rally() { return rally; },
   get card() { return card; }, get opening() { return opening; }, get PLAY_TEAM() { return PLAY_TEAM; }, get isOffline() { return isOffline; },
   get teamSize() { return teamSize; }, get seedNow() { return seedNow; }, get battleSize() { return battleSize; }, get riftTeam() { return riftTeam; },
   get takeSide() { return takeSide; }, get setFleet() { return setFleet; }, get shipPicks() { return shipPicks; }, get myFleet() { return myFleet; },
@@ -234,7 +235,7 @@ function showGame() {
   view.field.wipe(1);
   planetOpen(-1);
   chat.game(g, ME, !!net);
-  closeBrk(); fightPage?.reset(); $('cam-3d').hidden = !g.sys; placeCard?.close();
+  closeBrk(); fightPage?.reset(); $('cam-3d').hidden = !g.sys; placeCard?.close(); whaleCard?.close();
   focusHome(); systemPage?.reset();
   buildSide();
   selectAll();
@@ -436,7 +437,7 @@ const markAt = (sx, sy) => view.fightMarks.find((m) => Math.hypot(m.x - sx, m.y 
 const seenNow = () => (watchView.isOn ? watchView.view : view);
 const systemPage = createSystemPage({ before: $('hud'), hint, map: $('map'), view: () => view, watching: () => watchView.isOn, busy: () => aim.holds || flags.holds, changed: () => { const k = $('cam-3d'), on = systemPage.plays; k.classList.toggle('on', on); k.ariaPressed = String(on); }, game: () => (watchView.isOn ? net?.watched?.g : g), me: () => (watchView.isOn ? watchView.me : ME), fleetOf: (pid) => (watchView.isOn ? null : fleetOf(pid)), hall: () => (watchView.isOn ? null : net?.hall ?? null), race: () => (watchView.isOn ? null : raceHost.live),
   name: (pid) => (watchView.isOn ? net.watched.g.P(pid).name : pid === ME ? txt('You') : g.P(pid).name), title: () => (watchView.isOn ? watchView.name : sysInfo(hereSys()).name) || txt('Star system'), from: () => { const v = seenNow(); return { x: v.cam.x, y: v.cam.y, span: Math.min(v.size.W, v.size.H) / v.cam.z }; } });
-$('cam-3d').addEventListener('click', () => { closeRing(); closeBrk(); closeAim(); planetOpen(-1); fightPage.close(); placeCard.close(); if (mode) setMode(null); if (systemPage.isOpen) systemPage.leave(); else systemPage.open(); });
+$('cam-3d').addEventListener('click', () => { closeRing(); closeBrk(); closeAim(); planetOpen(-1); fightPage.close(); placeCard.close(); whaleCard.close(); if (mode) setMode(null); if (systemPage.isOpen) systemPage.leave(); else systemPage.open(); });
 function fightTap(sx, sy) {   // true: the tap was on a fight's centre
   const m = markAt(sx, sy); if (!m) return false;
   closeRing(); closeBrk(); closeAim(); if (planetCard?.isOpen) planetOpen(-1); fightPage.open(m.key); return true;
@@ -475,13 +476,16 @@ function goPlace(p) {
   if (p.sys === null || p.sys === here) { if (p.x === null) hint(txt('You are in this system'), 1800); showSpot(p); return; }
   goNext = p.x === null ? null : p;   // another system: the galaxy map on it, Jump goes there
   if (!galView.sighted(p.sys)) { goNext = null; hint(txt('You have not discovered that system yet'), 3000); return; }
-  placeCard.close(); if (!galView.isOpen) galShowFn();
+  placeCard.close(); whaleCard.close(); if (!galView.isOpen) galShowFn();
   galView.look(p.sys, Math.max(galView.cam.z, 6)); galView.pick(p.sys);
   hint(txt(':teleport: Jump takes you to {place}', { place: longText(sysInfo(p.sys)) }), 3000);
 }
 function arrived() { const p = goNext; goNext = null; if (p && p.sys === hereSys()) showSpot(p); }
 const keptPlaces = createKept('lms.places', KEEPS ? localStorage : null), partner = createPartner(KEEPS ? localStorage : null, { wings: () => net?.wingState?.list }), flags = createFlags(ui, { kept: keptPlaces, here: hereSys, partner });
 const rally = createRally(ui, { isTester });
+// a whale: feed it (feed.js); the map shows the meal fly over and how it sings
+const whaleCard = createWhaleCard({ before: $('bfring'), game: () => g, me: () => ME, view: () => view, onFeed(id) {
+  const r = g.feed(ME, id); if (!r.ok) hint(inLang(r.why), 2800); return r; } });
 const placeCard = createPlaceCard({ onFlag: (p) => flags.open(p), onFull: () => hint(flags.full(), 2600), before: $('bfring'), view: () => view, here: hereSys, info: sysInfo, kept: keptPlaces, onShare: sharePlace, onCopy: copyPlace, onGo: goPlace, onMail: (p) => peopleView.write({ text: shortText(placeOf(p)) }) });
 const mended = ({ n, left, cost }) => hint(n ? txt(':repair: Mending {n}: {sum}', { n, sum: Object.entries(cost).map(([k, v]) => `${v} ${txt(k)}`).join(', ') }) + (left ? ' · ' + txt('not enough for {n} more', { n: left }) : '') : left ? txt('Not enough to pay for it') : txt('Nothing of yours needs it'), 3000);
 function builtToggle(on = !builtView.isOpen) {
@@ -908,7 +912,7 @@ function loop(now) {
       updateRing(now / 1000); updateAim(now / 1000); flags.frame(now / 1000); rally.frame(now / 1000); warTab.tick(now, overview.isOpen && overview.tab === 'war'); overview.tick(now);
       updateBuild(now / 1000);
       updateBrk();
-      placeCard.tick();
+      placeCard.tick(); whaleCard.tick();
       fightPage.tick(now / 1000, (f) => view.fightMarks.find((m) => m.key === f.key) ?? view.toScreen(f.x, f.y));
     });
     drawEdge(dt, now / 1000);
@@ -1457,7 +1461,7 @@ function makeGalaxy() {
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy'); discLabel(b, on ? txt('System') : txt('Galaxy'));
     b.title = on ? txt('Back to your system') : txt('The galaxy: 440 systems, four islands'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { placeCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); insideDoor.close(); toMap(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); insideAt = 0; hud.place(); hud.gauges.fit(); };
+  const openGal = () => { placeCard.close(); whaleCard.close(); if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); insideDoor.close(); toMap(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); insideAt = 0; hud.place(); hud.gauges.fit(); };
   const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); hud.place(); hud.gauges.fit(); };   // the map's discs and the thumb come and go: place them, the counters fit again
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   // Home is Inside while your home is the system in focus: picked, near and on the screen (Phex: "when home and focus are equal, it could show instead the inside icon")
@@ -1592,7 +1596,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { profile, pointsView, raceHost, arenaHost, standHost, marketHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { profile, pointsView, raceHost, arenaHost, standHost, marketHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, whaleCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

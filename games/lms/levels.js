@@ -21,6 +21,7 @@ export const XP = Object.freeze({
   repaired: 150,     // an ancient ruin
   monster: 120, warden: 400, pirate: 5,
   kill: 1, mothership: 60,   // the battle zones and the core: a Lance (two Darts, half a Ward), a mothership
+  fed: 10,           // a whale
   scanned: SCAN.xp,   // a planet or moon scanned
   found: 60,         // a system you discovered (the server says it: g.earn)
 });
@@ -35,6 +36,7 @@ export function xpOf(e) {
     case 'mending': return e.helps ? [[e.pid, Math.max(1, Math.round(whole(e.cost) * XP.helped))]] : [];   // somebody else's (own-things.md)
     case 'monsterDown': return (e.who ?? []).map((pid) => [pid, e.warden ? XP.warden : XP.monster]);   // everyone who fought it
     case 'pirateDown': return [[e.pid, XP.pirate]];
+    case 'whaleFed': return [[e.pid, XP.fed]];
     case 'scanned': return [[e.pid, XP.scanned]];
     case 'kill': return [[e.pid, (e.worth ?? e.ships) * XP.kill]];
     case 'msDown': return [[e.by, XP.mothership]];

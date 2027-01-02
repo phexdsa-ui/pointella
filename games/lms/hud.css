@@ -437,7 +437,7 @@ body:is([data-mode=rift], [data-watch=rift]) #sideTop { right: calc(var(--mm) * 
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
-body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#flring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
+body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#aring:not([hidden])) #tracks, body:has(#flring:not([hidden])) #tracks, body:has(#overview:not([hidden])) #tracks, body:has(#meWin:not([hidden])) #tracks, body:has(#bfring:not([hidden])) #tracks, body:has(#place:not([hidden])) #tracks, body:has(#whale:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
 .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
@@ -1169,6 +1169,20 @@ body:is([data-fight], [data-space]) #hint { position: fixed; left: 50%; right: a
 #place .pl-row input:focus { outline: none; border-color: var(--dot); }
 #place .pl-go { font: 400 11px/1.1 var(--font-display); padding: 0 8px; }
 #place .pl-off { padding: 0; }
+/* a space whale's card (whale-card.js) */
+#whale { position: fixed; left: 0; top: 0; z-index: 5; max-width: calc(100vw - 16px); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 18px; text-align: center; }
+#whale[hidden], #whale [hidden] { display: none; }
+#whale .wh-name { font: 400 15px/1.2 var(--font-display); letter-spacing: .02em; }
+#whale .wh-song { font: 500 13px/1.2 var(--font-text); color: var(--mood-mint); }
+#whale .wh-row { display: flex; gap: 8px; align-items: center; justify-content: center; }
+#whale .wh-feed { border-color: var(--dot); }
+#whale .pt-key { height: 46px; min-width: 46px; white-space: nowrap; }
+#whale .wh-feed span { display: inline-flex; align-items: center; gap: 8px; }
+#whale .wh-feed b, #whale .wh-full b { font: 400 13px/1 var(--font-display); }
+#whale .wh-feed:disabled { opacity: .45; }
+#whale .wh-full { display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 6px; }
+#whale .wh-full .ti { width: 18px; height: 18px; }
+#whale .wh-close { padding: 0; }
 #placePin { position: fixed; left: -15px; top: -15px; z-index: 3; width: 30px; height: 30px; box-sizing: border-box; border: 4px dotted var(--dot); border-radius: 50%; filter: drop-shadow(0 0 5px var(--dot)); pointer-events: none; }
 
 /* ---------- the People page (people-view.js, docs/lms/people.md): full screen over the HUD and the start screen ---------- */

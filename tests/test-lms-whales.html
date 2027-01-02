@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing whales test</title>
+<!--
+  Feeding the space whales (games/lms/whale-card.js, feed.js; docs/lms/whales.md), on the page (lms.html?test&mode=chill) with touches:
+    - with no fleet selected a tap on a whale opens its card beside it: its name, Feed with 20 gas (ice without gas); again shuts it
+    - Feed takes the meal from your own bank, the whale is full for ten minutes and the card counts down; its thanks are drawn
+    - with too little of both Feed is off and says what it eats
+    - the card swims along, stays on screen upright and on its side, its keys big enough; empty map still gives the coordinates
+  The rules and the server: server/test/feed.test.js. On a phone: how the meal and the song look is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { podOf, whaleAt } from '../games/lms/feed.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+try {
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.eco && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, $ = (id) => doc.getElementById(id), q = (s) => doc.querySelector(s);
+  win.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(win);
+  const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  L.speed = 0;
+  const me = g.P(L.ME), w = podOf(g.sys)[0], at = () => whaleAt(g.sys, w, g.T);
+  const look = () => { const p = at(); L.view.cam.x = p.x; L.view.cam.y = p.y; L.view.cam.z = 0.25; };
+  const tapWhale = async () => { const p = at(), s = L.view.toScreen(p.x, p.y); await tap($('map'), { at: { x: s.x, y: s.y } }); await wait(350); };
+  const inside = () => { const r = $('whale').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= win.innerWidth && r.bottom <= win.innerHeight; };
+  L.view.selected.clear(); L.refresh?.(); me.gas = 50; me.ice = 50;
+  look(); await wait(300);
+
+  section('its card');
+  await tapWhale();
+  const card = $('whale'), feed = q('#whale .wh-feed');
+  check('a tap on the whale opens its card with its name, and marks it on the map', L.whaleCard.isOpen && vis(card) && /Space whale/.test(card.textContent) && L.view.whale === 'whale', card.textContent);
+  check('…Feed with 20 gas, as your bank has it', vis(feed) && !feed.disabled && /20/.test(feed.textContent) && !!feed.querySelector('[data-ic="gas"]') && !feed.querySelector('[data-ic="ice"]'), feed.innerHTML.slice(0, 200));
+  const f = feed.getBoundingClientRect(), x = q('#whale .wh-close').getBoundingClientRect();
+  check('…on screen, its keys big enough to tap, no planet card or coordinates with it', inside() && f.height >= 44 && f.width >= 44 && x.width >= 44 && x.height >= 44 && !L.planetCard.isOpen && !L.placeCard.isOpen, `${f.width}x${f.height} ${x.width}x${x.height}`);
+  await tapWhale(); check('a second tap on it shuts the card', !L.whaleCard.isOpen && !vis(card) && !L.view.whale);
+
+  section('a meal');
+  await tapWhale(); const xp = me.xp; await tap(feed); await wait(300);
+  check('Feed takes 20 gas from your own bank, and brings points for your level', me.gas === 30 && me.ice === 50 && me.xp > xp, `${me.gas} ${me.xp - xp}`);
+  check('…the card says it sings for you, the meal is on its way on the map', /sings for you/.test(card.textContent) && L.view.fed?.get('whale')?.kind === 'gas', card.textContent);
+  check('…it is full: no Feed, the time until it is hungry', !vis(feed) && vis(q('#whale .wh-full')) && /Full/.test(card.textContent) && /(10:00|9:\d\d)/.test(card.textContent), card.textContent);
+  g.T += 601; look(); await wait(400); if (!L.whaleCard.isOpen) await tapWhale();
+  check('ten minutes later it is hungry again', vis(feed) && !feed.disabled);
+  me.gas = 3; await wait(200); check('without gas it takes ice', !feed.disabled && !!feed.querySelector('[data-ic="ice"]') && !feed.querySelector('[data-ic="gas"]'));
+  me.ice = 3; await wait(200); check('without both Feed is off, shows both and says why', feed.disabled && !!feed.querySelector('[data-ic="ice"]') && !!feed.querySelector('[data-ic="gas"]') && /too little of both/.test(feed.title), feed.title);
+
+  section('it swims along');
+  L.view.cam.x += 6000; await wait(200); check('the whale off the screen: the card is shut', !L.whaleCard.isOpen);
+  frame.style.width = '900px'; frame.style.height = '420px'; await until(() => win.innerWidth === 900, 2000); await wait(300);
+  look(); await wait(300); await tapWhale(); check('on its side it stays on screen', L.whaleCard.isOpen && inside());
+  me.gas = 50; await wait(200); const a = card.getBoundingClientRect().left; L.view.cam.x -= 160; await wait(200); const b = card.getBoundingClientRect().left;
+  check('the card goes with the whale over the screen', b - a > 20 && inside(), `${a} ${b}`);
+  await tap(q('#whale .wh-close')); check('✕ shuts it', !L.whaleCard.isOpen);
+  L.speed = 1; frame.remove();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+restore();
+t.done();
+</script>

@@ -194,6 +194,7 @@ export function createView(canvas, g, opts = {}) {
         case 'pickup': fl.swirl(e.x, e.y, col, 1); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 140, life: 0.8 }); break;
         case 'bonusBack': fl.impact(e.x, e.y, 0.5, C['mood-amber']); break;
         case 'monsterFight': mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 80, life: 0.5 }); break;
+        case 'whaleFed': { const o = g.P(e.pid); (view.fed ??= new Map()).set(e.id, { t0: T, kind: e.kind, from: { x: o.x, y: o.y } }); break; }
         case 'monsterDown': fl.burst(e.x, e.y, C['mood-amber']); mark({ x: e.x, y: e.y, kind: 'loot', color: C['mood-amber'], pts: e.pts, life: 1.8 }); break;
         case 'monsterBack': fl.impact(e.x, e.y, 0.9, MONSTER_COLOUR[e.kind] ?? C.bad); break;
         case 'family': fl.impact(e.x, e.y, 1, MONSTER_COLOUR[e.kind] ?? C.bad); mark({ x: e.x, y: e.y, kind: 'call', color: MONSTER_COLOUR[e.kind] ?? C.bad, words: BOSS[e.kind]?.call, life: 1.6 }); break;
@@ -308,7 +309,7 @@ export function createView(canvas, g, opts = {}) {
     });
     for (const [of, l] of farRocks) { ctx.fillStyle = of === BELT_LOOK.stone ? 'rgba(214,180,120,0.55)' : `rgba(${of.b.map((v, i) => Math.round((v + of.a[i]) * 127))},0.6)`; ctx.beginPath(); for (let i = 0; i < l.length; i += 3) dotPath(l[i], l[i + 1], l[i + 2]); ctx.fill(); }
     lap?.('rocks');
-    if (g.sys) drawWhales(ctx, g, { S, z: P.z, t: T, W, H });   // under all that can be tapped
+    if (g.sys) drawWhales(ctx, g, { S, z: P.z, t: T, W, H, fed: view.fed, pick: view.whale });   // under all that can be tapped
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     view.signs.length = 0;
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H, me: opts.watch ? null : me, signs: view.signs });   // chill: sites and structures (build-view.js)

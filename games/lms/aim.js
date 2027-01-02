@@ -9,6 +9,7 @@ import { BRAND } from '../../ui/brand.js';
 import { FORM } from './formation.js';
 import { createAimRing } from './aim-ring.js';
 import { bodyAt } from './planet-card.js';
+import { whaleUnder } from './feed.js';
 import { RIFT } from './rift.js';
 import { inLang, t as txt, tn as txn } from '../../ui/text.js';
 
@@ -142,7 +143,7 @@ export function createAim(ui) {
   function tapMap(sx, sy) {
     const w = ['build', 'flag', 'teleport'].includes(ui.mode) ? ui.view.toWorld(sx, sy) : ui.view.tapWorld(sx, sy);   // to place something: the ground itself
     const was = ui.placeCard.spot && ui.view.toScreen(ui.placeCard.spot.x, ui.placeCard.spot.y);   // a tap shuts the coordinates' card and does its own job
-    ui.placeCard.close();
+    ui.placeCard.close(); const fedOne = ui.whaleCard.id; ui.whaleCard.close();
     if (ui.mode) ui.fightPage.close();
     if (ui.mode === 'build') { ui.openBuild(w); return; }
     if (ui.mode === 'flag') { ui.flags.put(w); return; }
@@ -221,6 +222,9 @@ export function createAim(ui) {
       const k = ui.g.sys ? bodyAt(ui.g, w.x, w.y, Math.max(30, 20 / ui.view.cam.z)) : -1;
       if (k >= 0) { ui.planetOpen(k === ui.view.planet ? -1 : k); return; }   // a tap on the selected one again shuts it
       if (ui.planetCard?.isOpen) { ui.planetOpen(-1); return; }   // a tap on empty map shuts the card
+      const whale = whaleUnder(ui.g, w.x, w.y, 22 / ui.view.cam.z);   // a space whale: its card (whale-card.js); again shuts it
+      if (whale) { if (whale.id !== fedOne) ui.whaleCard.open(whale.id); return; }
+      if (fedOne) return;
       if (was && Math.hypot(was.x - sx, was.y - sy) < AIM_PX) return;   // on its own spot: only shut
       ui.placeCard.open(w.x, w.y);   // empty map: where it is (Phex: "coordinates (at postings, when clicking places)")
       if (selectHints++ < 2) ui.hint(txt('Select fleets in the sidebar first'));   // the first two times (choice): the card is the answer now
@@ -255,7 +259,7 @@ export function createAim(ui) {
     } else if (pts.size === 1 && !ui.mode && !ui.g.over && !ui.opening?.isOn && !ui.watchView.isOn) {
       // held on the map: its coordinates, also with fleets picked, where a tap aims
       const p = pan; clearTimeout(placeHold);
-      placeHold = setTimeout(() => { if (pan !== p || p.moved || ui.mode) return; p.moved = true; const w = ui.view.toWorld(p.x, p.y); ui.overview.close(); closeAim(); ui.closeRing(); ui.closeBrk(); ui.fightPage.close(); ui.planetOpen(-1); ui.placeCard.open(w.x, w.y); }, PLACE_HOLD_MS);
+      placeHold = setTimeout(() => { if (pan !== p || p.moved || ui.mode) return; p.moved = true; const w = ui.view.toWorld(p.x, p.y); ui.overview.close(); closeAim(); ui.closeRing(); ui.closeBrk(); ui.fightPage.close(); ui.planetOpen(-1); ui.whaleCard.close(); ui.placeCard.open(w.x, w.y); }, PLACE_HOLD_MS);
     } else if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; ui.view.tpPreview = null; }
     if (pts.size === 2) { tpDrag = null; ui.flags.drop(); if (!$('bring').hidden) ui.foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: ui.view.cam.z }; pan = null; }
   });

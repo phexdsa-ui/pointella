@@ -5,7 +5,8 @@ import { createGame } from '../../games/lms/rules.js';
 import { createLobby } from '../lms/match.js';
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { VERSION, cleanArgs, sum } from '../../games/lms/sync.js';
-import { SCAN, canScan, cleanScans } from '../../games/lms/scan.js';
+import { JUNK } from '../../games/lms/treasure.js';
+import { JUNK_KEYS, SCAN, canScan, cleanScans } from '../../games/lms/scan.js';
 import { XP } from '../../games/lms/levels.js';
 
 const gal = buildGalaxy(1);
@@ -26,6 +27,7 @@ test('a scan: 2 exploration points, once for each planet, always a find, points 
 
 test('the finds: each kind comes about as often as it says, and lands where it belongs', () => {
   assert.ok(Math.abs(SCAN.finds.reduce((n, f) => n + f[0], 0) - 1) < 1e-9);
+  assert.deepEqual(JUNK_KEYS, Object.values(JUNK).map((j) => j.key));
   const g = world(11), p = g.P(0), list = bodies(g), got = {}; let n = 0;
   for (let i = 0; i < 2000; i++) {
     p.scanned = []; p.pts.ep = 24; const k = list[i % list.length], was = { ...p, pts: { ...p.pts } }, { find } = g.scan(0, k);
