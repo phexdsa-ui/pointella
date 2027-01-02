@@ -67,7 +67,7 @@ export async function wear(c, files, { body: made = BODY, bars = null, floor = n
   let body = withBars(made, bars);
   const scenes = await Promise.all(files.map((f) => loadGlb(f))); if (pack) for (const s of scenes) await squeeze(s);
   const old = c.mesh.skeleton, holds = [c.model, ...(c.model?.parent?.children ?? [])].filter((o) => o?.isSkinnedMesh && o !== c.mesh);
-  const parts = addSwing(c.mesh, scenes.map((s) => ({ ...s.userData.swing, ...HANGS[s.userData.swing.name], ...s.userData.swing.hang, ...(s.userData.swing.name === 'cape' ? { rows: s.userData.swing.rows.map((row) => row.map((p) => lay(new THREE.Vector3(...p)).toArray())) } : {}) }))), number = new Map(c.mesh.skeleton.bones.map((b, i) => [b.name, i]));
+  const parts = addSwing(c.mesh, scenes.map((s) => ({ ...s.userData.swing, ...HANGS[s.userData.swing.name], ...(s.userData.swing.name === 'coat' && !s.userData.layer ? { press: 0.03 } : {}) /* a coat, not a skirt: it gathers over a lifted thigh instead of standing out in a knob behind */, ...s.userData.swing.hang, ...(s.userData.swing.name === 'cape' ? { rows: s.userData.swing.rows.map((row) => row.map((p) => lay(new THREE.Vector3(...p)).toArray())) } : {}) }))), number = new Map(c.mesh.skeleton.bones.map((b, i) => [b.name, i]));
   for (const o of holds) if (o.skeleton === old) o.skeleton = c.mesh.skeleton; // the new bones stand behind the old ones, so the numbers hold
   const meshes = scenes.map((s) => {
     let src = null; s.traverse((o) => { if (o.isMesh && !src) src = o; }); s.updateMatrixWorld(true);
@@ -76,7 +76,7 @@ export async function wear(c, files, { body: made = BODY, bars = null, floor = n
     if (s.userData.swing.name === 'cape') layMesh(P, N, c.mesh.matrixWorld);
     G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
     const m = new THREE.SkinnedMesh(G, /^(coat|cape)$/.test(s.userData.swing.name) ? lined(src.material, !s.userData.layer && s.userData.lining !== 'own' && !s.userData.lining?.own, (s.userData.lining?.colour || s.userData.lining?.back) && s.userData.lining) : src.material); m.name = s.userData.layer ?? s.userData.swing.name; /* a layer (outfit.mjs) has its own inside */ m.position.copy(c.mesh.position); m.quaternion.copy(c.mesh.quaternion); m.scale.copy(c.mesh.scale);
-    c.mesh.parent.add(m); m.bind(c.mesh.skeleton, c.mesh.bindMatrix); m.frustumCulled = false; m.receiveShadow = m.castShadow = true; return m;
+    m.userData.inside = !!(s.userData.layer || s.userData.lining === 'own' || s.userData.lining?.own); /* it has an inside of its own (bake-small.mjs) */ c.mesh.parent.add(m); m.bind(c.mesh.skeleton, c.mesh.bindMatrix); m.frustumCulled = false; m.receiveShadow = m.castShadow = true; return m;
   });
   c.mesh.parent.updateMatrixWorld(true); const plain = new Map();
   const stops = () => { if (stop) for (const m of meshes) if (/^(coat|skirt|cape)$/.test(m.name)) { const M = m.material; m.customDepthMaterial?.dispose(); if (!plain.has(m)) plain.set(m, [M.onBeforeCompile, Object.hasOwn(M, 'customProgramCacheKey') ? M.customProgramCacheKey : null]); const [was, key] = plain.get(m); M.onBeforeCompile = was; if (key) M.customProgramCacheKey = key; else delete M.customProgramCacheKey; const cape = m.name === 'cape'; m.customDepthMaterial = createStop(c.mesh, m, { free: old.bones.length, bars: body.filter((x) => (cape ? /Upperarm|Thigh/ : /Thigh|Calf/).test(x.from) && (!x.for || x.for === (cape ? 'cape' : 'coat'))), ...(cape ? { grow: 1.3, share: 0.75 } : {}) }).shadow(M); } }; stops();
@@ -91,7 +91,7 @@ export async function wear(c, files, { body: made = BODY, bars = null, floor = n
   const fight = (size = 1) => swing.fit({ size, floor: 0 });
   // the buffers with other changes (bars.js), at once; fine: the stop at every point of the cloth is made anew as well, which takes a moment
   const setBars = (all, fine = false) => { body = withBars(made, all); swing.bars(body); if (fine) stops(); };
-  return { swing, meshes, wind, arms, step, fight, bars: { made, set: setBars, get now() { return body; } }, rest(kept) { fresh = true; swing.rest(kept); }, dispose() { for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } } };
+  return { swing, meshes, wind, arms, step, fight, bars: { made, set: setBars, get now() { return body; } }, rest(kept, anew) { fresh = true; swing.rest(kept, anew); }, dispose() { for (const m of meshes) { for (const v of Object.values(m.material)) if (v?.isTexture && v !== m.material.envMap) v.dispose(); m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } } };
 }
 
 // What lies under the clothes is drawn in a little, so it can't come through (tools/model-kit/dress.mjs measured

@@ -25,7 +25,7 @@ export async function createIntro(stage, { step = async () => {}, cast } = {}) {
   const space = await createSpace({ stage, scene, lights, sparks, flashes, step: (a, text) => step(a * 0.3, text) });
   const people = await createPeople(scene, { around: mirror, cast, step: (a, text) => step(0.3 + a * 0.62, text) });
   const hall = createHall({ scene, people, lights, sparks, flashes }), sets = { hall, space };
-  const film = createFilm(stage, {}), look = new THREE.Vector3(), size = new THREE.Vector2(); let now = null, last = null;
+  const film = createFilm(stage, {}), look = new THREE.Vector3(), size = new THREE.Vector2(); let now = null, last = null, clock = null;
   const intro = {
     film, chapters: all, secs, people, sets, lights,
     hide() { now?.leave?.(); for (const s of Object.values(sets)) s.show(false); sparks.mesh.visible = false; flashes.show([], cam); now = null; }, get last() { return last; },
@@ -33,9 +33,9 @@ export async function createIntro(stage, { step = async () => {}, cast } = {}) {
       t = Math.max(0, Math.min(secs - 1e-4, t)); const c = all.findLast((x) => t >= x.from); return intro.view(c, t - c.from, faces);
     },
     view(c, at, faces = {}, change = null) { // chapter c { id, set } at its second `at`; change(v, people): another camera or film for it (trailer.js)
-      const S = sets[c.set], C = S.chapters[c.id];
-      sparks.mesh.visible = true; if (now !== C) { now?.leave?.(); for (const s of Object.values(sets)) s.show(s === S); C.enter(); now = C; }
-      let v = C.at(at, faces.grimm); if (change) v = { ...v, ...change(v, people) }; const wide = stage.width / Math.max(1, stage.height), tan = Math.tan(v.fov * Math.PI / 360);
+      const S = sets[c.set], C = S.chapters[c.id]; let cut = false;
+      sparks.mesh.visible = true; if (now !== C) { now?.leave?.(); for (const s of Object.values(sets)) s.show(s === S); C.enter(); now = C; cut = true; }
+      const time = (c.from ?? 0) + at, gone = clock === null ? -1 : time - clock, jump = gone < 0 || gone > 0.25; clock = time; let v = C.at(at, faces.grimm); if (c.set === 'hall' && (gone || cut)) people.swing(jump || cut ? null : gone, jump); if (change) v = { ...v, ...change(v, people) }; const wide = stage.width / Math.max(1, stage.height), tan = Math.tan(v.fov * Math.PI / 360);
       cam.near = c.set === 'hall' ? 0.4 : 1; cam.far = c.set === 'hall' ? 150 : 2400; cam.fov = Math.min(84, 2 * Math.atan(tan * Math.max(1, Math.min(2.1, 1.5 / wide))) * 180 / Math.PI); // an upright picture sees more above and below, so that the sides stay in it
       cam.updateProjectionMatrix(); cam.position.set(...v.eye); cam.lookAt(look.set(...v.look)); cam.updateMatrixWorld(); three.getDrawingBufferSize(size); SCALE.value = size.y / (2 * Math.tan(cam.fov * Math.PI / 360));
       sparks.show(at); S.flash(cam); film.set({ ...v.film, focus: v.focus });

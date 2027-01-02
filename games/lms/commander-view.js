@@ -40,7 +40,7 @@ export function createCommanderView({ view, keys, side, before, say = () => {}, 
   function shoot() { clearTimeout(timer); timer = setTimeout(() => { if (trying || !get().picture || stage?.who !== get().who || stage.busy) return; const p = stage.portrait(192); if (p) picture(p); }, 150); }
 
   // a piece that is not yours: tried on, never kept
-  const put = () => { if (stage?.who === who()) return stage.dress(look(who())).then(shoot, fail); };
+  const put = () => { if ((stage?.who ?? stage?.coming) === who()) return stage.dress(look(who())).then(shoot, fail); };
   function untry() { if (!trying) return; trying = null; say(''); put(); }
   function tapGear(g) {
     const id = who();
