@@ -2772,5 +2772,16 @@ window.POINTELLA_WORDS = { id: 'vi', words: {
 "Doge read an old newspaper about himself and sighed. That is rare. Will you go to him?": "Doge đọc tờ báo cũ về mình rồi thở dài. Hiếm lắm. Bạn đến với anh ấy nhé?",
 "Doge finished a small game today, and his tail has not stopped since. Go and ask him.": "Hôm nay Doge chơi xong một game nhỏ, và đuôi vẫy mãi từ đó. Hãy đến hỏi anh ấy.",
 "Doge is still waiting for you. He has had three naps over it, so don't worry.": "Doge vẫn đang chờ bạn. Anh ấy đã ngủ trưa ba lần, nên đừng lo.",
-"Your seat beside Doge is still free, Commander. He dusts it every day.": "Chỗ bên cạnh Doge vẫn trống, chỉ huy. Ngày nào anh ấy cũng phủi bụi."
+"Your seat beside Doge is still free, Commander. He dusts it every day.": "Chỗ bên cạnh Doge vẫn trống, chỉ huy. Ngày nào anh ấy cũng phủi bụi.",
+"Next race in {time}": "Cuộc đua tiếp theo sau {time}",
+"Six ships, {n} laps": "Sáu tàu, {n} vòng",
+"Last winner: {name}, {time}": "Người thắng gần nhất: {name}, {time}",
+"See the fleets jump": "Xem các hạm đội nhảy",
+"Fly in the next race": "Bay trong cuộc đua tới",
+"Watch at {name}": "Xem tại {name}",
+"Practise alone": "Tập một mình",
+"Best times this week": "Thành tích tốt nhất tuần",
+"{name} wins the race": "{name} thắng cuộc đua",
+"Lap {n} of {of} · {name} leads": "Vòng {n}/{of} · {name} dẫn đầu",
+"The race starts at the Racing fair": "Cuộc đua bắt đầu ở hội chợ Đường đua"
 } };

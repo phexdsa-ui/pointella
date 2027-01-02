@@ -2772,5 +2772,16 @@ window.POINTELLA_WORDS = { id: 'ru', words: {
 "Doge read an old newspaper about himself and sighed. That is rare. Will you go to him?": "Доге прочёл о себе старую газету и вздохнул. Это редкость. Зайдёшь к нему?",
 "Doge finished a small game today, and his tail has not stopped since. Go and ask him.": "Доге прошёл сегодня маленькую игру, и хвост с тех пор не унять. Сходи и спроси.",
 "Doge is still waiting for you. He has had three naps over it, so don't worry.": "Доге всё ещё ждёт тебя. Он успел трижды вздремнуть, так что не волнуйся.",
-"Your seat beside Doge is still free, Commander. He dusts it every day.": "Твоё место рядом с Доге свободно, командир. Он каждый день стирает с него пыль."
+"Your seat beside Doge is still free, Commander. He dusts it every day.": "Твоё место рядом с Доге свободно, командир. Он каждый день стирает с него пыль.",
+"Next race in {time}": "Следующая гонка через {time}",
+"Six ships, {n} laps": "Шесть кораблей, кругов: {n}",
+"Last winner: {name}, {time}": "Последняя победа: {name}, {time}",
+"See the fleets jump": "Смотри, как прыгают флоты",
+"Fly in the next race": "Лететь в следующей гонке",
+"Watch at {name}": "Смотреть: {name}",
+"Practise alone": "Тренироваться в одиночку",
+"Best times this week": "Лучшее время недели",
+"{name} wins the race": "{name} выигрывает гонку",
+"Lap {n} of {of} · {name} leads": "Круг {n} из {of} · впереди {name}",
+"The race starts at the Racing fair": "Гонка стартует на ярмарке «Гонки»"
 } };

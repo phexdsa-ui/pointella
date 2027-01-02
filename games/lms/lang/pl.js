@@ -2772,5 +2772,16 @@ window.POINTELLA_WORDS = { id: 'pl', words: {
 "Doge read an old newspaper about himself and sighed. That is rare. Will you go to him?": "Doge przeczytał o sobie starą gazetę i westchnął. To rzadkie. Pójdziesz do niego?",
 "Doge finished a small game today, and his tail has not stopped since. Go and ask him.": "Doge skończył dziś małą grę i od tej pory merda ogonem. Idź i zapytaj go.",
 "Doge is still waiting for you. He has had three naps over it, so don't worry.": "Doge wciąż na ciebie czeka. Uciął sobie przy tym trzy drzemki, więc bez obaw.",
-"Your seat beside Doge is still free, Commander. He dusts it every day.": "Twoje miejsce obok Doge jest wciąż wolne, Dowódco. Odkurza je codziennie."
+"Your seat beside Doge is still free, Commander. He dusts it every day.": "Twoje miejsce obok Doge jest wciąż wolne, Dowódco. Odkurza je codziennie.",
+"Next race in {time}": "Następny wyścig za {time}",
+"Six ships, {n} laps": "Sześć statków, okrążenia: {n}",
+"Last winner: {name}, {time}": "Ostatnia wygrana: {name}, {time}",
+"See the fleets jump": "Zobacz skoki flot",
+"Fly in the next race": "Leć w następnym wyścigu",
+"Watch at {name}": "Oglądaj: {name}",
+"Practise alone": "Ćwicz w pojedynkę",
+"Best times this week": "Najlepsze czasy tygodnia",
+"{name} wins the race": "{name} wygrywa wyścig",
+"Lap {n} of {of} · {name} leads": "Okrążenie {n} z {of} · prowadzi {name}",
+"The race starts at the Racing fair": "Wyścig startuje na Torze wyścigowym"
 } };

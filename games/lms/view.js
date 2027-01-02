@@ -309,6 +309,7 @@ export function createView(canvas, g, opts = {}) {
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
     if (g.toy) drawFair(ctx, g, { S, z: P.z, t: T, W, H, name: FAIRS[g.fair].name });   // a fair: its station or a big toy (fair-art.js)
+    view.race?.draw(ctx, g, { S, z: P.z, t: T, W, H });   // the race for everybody, in the Racing fair's three colours (race-live.js)
     if (view.hall && g.sys) drawHallSite(ctx, g, view.hall, { S, z: P.z, t: T });   // a Wing hall place: the hall standing there (hall-site.js)
     if (g.bld && view.plan) view.planDrawn = drawPlan(ctx, g, { S, z: P.z, t: T, W, H }, view.plan);   // placing: its range
     // bonuses: a gem of turning dots

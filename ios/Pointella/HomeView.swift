@@ -7,9 +7,9 @@ import WebKit
 final class HomeView: PageView, WKScriptMessageHandlerWithReply {
     /// What a page may ask of this app. Raised together with LEVEL in ios/tools/home.mjs when the page needs something new from it.
     static let level = 1
-    static let startSeconds = 20
+    static let startSeconds = 20, slowSeconds = 120 // from when the page is there; and for one that never gets there
     private let store: PackStore, folder: URL, shown: Shown
-    private var fresh = false, watch: Timer?, looks = 0, getting = 0
+    private var fresh = false, watch: Timer?, looks = 0, waits = 0, getting = 0
     /// The downloaded page in use; its files are asked for from any thread.
     private final class Shown: @unchecked Sendable {
         private let lock = NSLock()
@@ -36,7 +36,7 @@ final class HomeView: PageView, WKScriptMessageHandlerWithReply {
     /// The newest page there is. One that does not say window.__started gives way to the app's own.
     override func load() {
         Task {
-            watch?.invalidate(); fresh = false; looks = 0
+            watch?.invalidate(); fresh = false; looks = 0; waits = 0
             shown.pack = await store.home(build: HomeView.build, level: HomeView.level)
             show()
             guard let p = shown.pack else { return }
@@ -46,15 +46,19 @@ final class HomeView: PageView, WKScriptMessageHandlerWithReply {
     private func show() { super.load() }
     private func look(_ p: OpenPack) {
         guard UIApplication.shared.applicationState == .active, game == nil else { return }
-        looks += 1
-        web.evaluateJavaScript("window.__started === true") { [weak self] yes, _ in
+        waits += 1
+        if waits >= HomeView.slowSeconds { giveUp(); return }
+        // a busy iPad can need long to open any page: that is not this page's fault, so its time starts when it is there
+        web.evaluateJavaScript("window.__started === true ? 'runs' : location.protocol === 'pointella:' && document.readyState === 'complete' ? 'there' : ''") { [weak self] at, _ in
             guard let self, self.watch?.isValid == true else { return }
-            if yes as? Bool == true { self.watch?.invalidate(); Task { await self.store.started("home", p.build) } }
-            else if self.looks >= HomeView.startSeconds {
-                self.watch?.invalidate()
-                Task { if await !self.store.state("home").ok { _ = try? await self.store.drop("home"); self.load() } }
-            }
+            if at as? String == "there" { self.looks += 1 }
+            if at as? String == "runs" { self.watch?.invalidate(); Task { await self.store.started("home", p.build) } }
+            else if self.looks >= HomeView.startSeconds { self.giveUp() }
         }
+    }
+    private func giveUp() {
+        watch?.invalidate()
+        Task { if await !store.state("home").ok { _ = try? await store.drop("home"); load() } }
     }
     /// A new page shows when nobody is in the middle of something.
     private func showFresh() { if fresh, getting == 0, game == nil { load() } }

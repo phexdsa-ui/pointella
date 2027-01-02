@@ -2772,5 +2772,16 @@ window.POINTELLA_WORDS = { id: 'de', words: {
 "Doge read an old newspaper about himself and sighed. That is rare. Will you go to him?": "Doge las eine alte Zeitung über sich und seufzte. Das ist selten. Gehst du zu ihm?",
 "Doge finished a small game today, and his tail has not stopped since. Go and ask him.": "Doge hat heute ein kleines Spiel durchgespielt, und seitdem wedelt er. Geh und frag ihn.",
 "Doge is still waiting for you. He has had three naps over it, so don't worry.": "Doge wartet noch auf dich. Er hat dabei dreimal geschlafen, also keine Sorge.",
-"Your seat beside Doge is still free, Commander. He dusts it every day.": "Dein Platz neben Doge ist noch frei, Commander. Er staubt ihn jeden Tag ab."
+"Your seat beside Doge is still free, Commander. He dusts it every day.": "Dein Platz neben Doge ist noch frei, Commander. Er staubt ihn jeden Tag ab.",
+"Next race in {time}": "Nächstes Rennen in {time}",
+"Six ships, {n} laps": "Sechs Schiffe, {n} Runden",
+"Last winner: {name}, {time}": "Letzter Sieg: {name}, {time}",
+"See the fleets jump": "Sieh die Flotten springen",
+"Fly in the next race": "Im nächsten Rennen mitfliegen",
+"Watch at {name}": "Zuschauen: {name}",
+"Practise alone": "Allein üben",
+"Best times this week": "Bestzeiten dieser Woche",
+"{name} wins the race": "{name} gewinnt das Rennen",
+"Lap {n} of {of} · {name} leads": "Runde {n} von {of} · {name} führt",
+"The race starts at the Racing fair": "Das Rennen startet auf der Rennbahn"
 } };

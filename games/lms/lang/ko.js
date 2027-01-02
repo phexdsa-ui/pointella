@@ -2772,5 +2772,16 @@ window.POINTELLA_WORDS = { id: 'ko', words: {
 "Doge read an old newspaper about himself and sighed. That is rare. Will you go to him?": "도지가 자기가 나온 옛 신문을 읽고 한숨을 쉬었어요. 드문 일이에요. 가 보시겠어요?",
 "Doge finished a small game today, and his tail has not stopped since. Go and ask him.": "도지가 오늘 작은 게임을 끝냈는데 그 뒤로 꼬리가 안 멈춰요. 가서 물어보세요.",
 "Doge is still waiting for you. He has had three naps over it, so don't worry.": "도지가 아직 기다려요. 그사이 낮잠을 세 번 잤으니 걱정 마세요.",
-"Your seat beside Doge is still free, Commander. He dusts it every day.": "도지 옆자리는 아직 비어 있어요, 지휘관님. 날마다 먼지를 털어 놔요."
+"Your seat beside Doge is still free, Commander. He dusts it every day.": "도지 옆자리는 아직 비어 있어요, 지휘관님. 날마다 먼지를 털어 놔요.",
+"Next race in {time}": "다음 경주까지 {time}",
+"Six ships, {n} laps": "함선 6척, {n}바퀴",
+"Last winner: {name}, {time}": "지난 우승: {name}, {time}",
+"See the fleets jump": "함대가 점프하는 모습을 보세요",
+"Fly in the next race": "다음 경주에 참가",
+"Watch at {name}": "관전: {name}",
+"Practise alone": "혼자 연습",
+"Best times this week": "이번 주 최고 기록",
+"{name} wins the race": "{name} 우승",
+"Lap {n} of {of} · {name} leads": "{of}바퀴 중 {n}바퀴 · 선두 {name}",
+"The race starts at the Racing fair": "경주는 레이싱 축제장에서 시작해요"
 } };

@@ -453,7 +453,7 @@ export function createGame(opts = {}) {
   // g.mineBoost[team]: the mining a team's prizes give (the server sets it with g.prizes, for every copy at once)
   // the Aerie (galaxy layout 5): the team whose Merc dock is here, else null (mercs.js rents only there)
   g.dock = galSys?.aerie ?? null;
-  g.fair = galSys?.fair ?? null; g.toy = thingOf(galSys); g.hub = g.fair != null && galSys.spot === 0;   // a fair (fairs.js): it belongs to no team, nobody builds there; what stands there, only a look
+  g.sysId = galSys?.id ?? null; g.fair = galSys?.fair ?? null; g.toy = thingOf(galSys); g.hub = g.fair != null && galSys.spot === 0;   // a fair (fairs.js): it belongs to no team, nobody builds there; what stands there, only a look
   g.war = chill && opts.galaxy ? createWar(g, { system: galSys, ev, holder: opts.galaxy.prizeHolder ?? -1 }) : null;
   g.mineBoost = [1, 1, 1, 1];
   if (g.gate === 'warden') {

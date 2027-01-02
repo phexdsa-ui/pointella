@@ -3,7 +3,7 @@
 // online, nothing of the map is drawn under it (ui.js loop), and closing it takes the frame away with all it loaded.
 //   const door = createBrawlDoor({ me, onClose })
 //     me() -> { who, outfit }   your commander and what they own of what they wear; who null: none picked yet
-//   door.open() / door.close() / door.isOpen / door.frame
+//   door.open() / door.close() / door.isOpen / door.frame / door.tell(m) a message to the page
 export function brawlUrl({ who = null, outfit = null } = {}) {
   const q = new URLSearchParams({ in: 'lms' }); if (who) { q.set('me', who); if (outfit) q.set('wear', JSON.stringify({ gear: outfit.gear, scheme: outfit.scheme, glow: outfit.glow })); }
   return `${new URL('../brawl.html', import.meta.url).href.split('?')[0]}?${q}`;
@@ -14,6 +14,7 @@ export function createDoor({ id, title, url, said, onClose = () => {}, onSaid = 
   let frame = null;
   const told = (e) => { if (!frame || e.source !== frame.contentWindow || !e.data?.[said]) return; if (e.data[said] === 'leave') door.close(); else onSaid(e.data); };
   const door = {
+    tell(m) { frame?.contentWindow?.postMessage(m, doc.defaultView.location.origin); },
     open() {
       if (frame) return; frame = doc.createElement('iframe'); frame.id = id; frame.className = 'game-door'; frame.title = title; frame.allow = 'autoplay; vibrate'; frame.src = url();
       doc.defaultView.addEventListener('message', told); doc.body.append(frame); frame.addEventListener('load', () => frame?.contentWindow.focus());
