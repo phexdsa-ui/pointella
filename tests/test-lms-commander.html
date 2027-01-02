@@ -68,15 +68,18 @@ try {
   check('a tap on Nyx: she is your commander', w.__lms.commander.who === 'punk-woman' && key('[data-who="punk-woman"]').classList.contains('on') && !key(`[data-who="${COMMANDERS[0]}"]`).classList.contains('on'));
   check('loading shows its row of dots', !key('.hg-load').hidden && qa('#hangar .hg-steps i').length === 12);
   check('she comes, large at the left, and the dots go', await stageReady('punk-woman') && key('.hg-load').hidden && !key('.st-solid').hidden && key('.st-dots').hidden, V.error);
+  check('without gear she wears her long coat, as everywhere (Phex: "integrate the new models everywhere")', V.stage.look === 'coat' && V.stage.worn && !Object.keys(V.stage.worn).length, V.stage.look);
   await press('[data-slot="shoulders"]');
   const mine = () => gearFor('punk-woman').filter((id) => GEAR[id].slot === 'shoulders');
   check('the shoulders tab has what she can wear there', qa('#hangar .hg-gear [data-gear]').map((b) => b.dataset.gear).join() === mine().join());
   await press('[data-gear="spikes"]');
   check('a tap puts her spikes on', await until(() => V.stage.worn.spikes, 20000) && key('[data-gear="spikes"]').classList.contains('on') && key('[data-slot="shoulders"]').classList.contains('worn'));
+  check('…on the body they were made for', V.stage.look === null && V.stage.who === 'punk-woman');
   await press('[data-gear="steel"]');
   check('another piece in the slot takes their place', await until(() => V.stage.worn.steel && !V.stage.worn.spikes, 20000) && !key('[data-gear="spikes"]').classList.contains('on'));
   await press('[data-gear="steel"]');
   check('tapped again: off', await until(() => !V.stage.worn.steel, 5000) && outfitFor(w.__lms.commander, 'punk-woman').gear.length === 0);
+  check('…and she is back in her coat', await until(() => V.stage.look === 'coat' && !V.stage.busy, 20000));
   await press('[data-gear="spikes"]'); await press('[data-slot="colours"]');
   check('colours: every scheme and every glow', qa('#hangar .hg-gear [data-scheme]').length === Object.keys(SCHEMES).length && qa('#hangar .hg-gear [data-glow]').length === Object.keys(GLOWS).length);
   await press('[data-scheme="moss"]'); await press('[data-glow="rose"]');

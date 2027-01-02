@@ -67,6 +67,14 @@ function* turnOnto(g, inner, onto, mesh) {
   return best;
 }
 
+// what binding() gives, for a model that says itself which bones hold it: pos and dir in the world, names its bones
+function tied(mesh, pos, dir, { skinIndex: J, skinWeight: W }, names) {
+  mesh.updateMatrixWorld(true); const back = mesh.matrixWorld.clone().invert(), N = new THREE.Matrix3().setFromMatrix4(back), number = new Map(mesh.skeleton.bones.map((b, i) => [b.name, i])), to = names.map((x) => number.get(x) ?? 0), n = J.count, v = new THREE.Vector3();
+  const o = { rest: new Float32Array(n * 3), restDir: new Float32Array(n * 3), index: new Uint16Array(n * 4), weight: new Float32Array(n * 4) };
+  for (let i = 0; i < n; i++) { v.fromArray(pos, i * 3).applyMatrix4(back).toArray(o.rest, i * 3); v.fromArray(dir, i * 3).applyMatrix3(N).normalize().toArray(o.restDir, i * 3); let t = 0; for (let k = 0; k < 4; k++) t += W.getComponent(i, k); for (let k = 0; k < 4; k++) { o.index[i * 4 + k] = to[J.getComponent(i, k)]; o.weight[i * 4 + k] = W.getComponent(i, k) / (t || 1); } }
+  return o;
+}
+
 // the highlights: soft round glowing dots, added up, hidden behind the body (depth test)
 //   skin: the dots hang on a skeleton (attributes skinIndex, skinWeight; places in the skinned mesh's bind frame):
 //         uBones its bone texture, uBind the mesh's bind matrix, uPlace from there back into the world. The same sum as skinDots
@@ -95,16 +103,17 @@ export function highlightMaterial({ skin = false } = {}) {
 }
 
 export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial({ skin: true }), jaw = false, plain = false, small = false, look = null, gentle = 0, pieces = null, bars = null, bust = false, phone = false, own = null } = {}) {
-  const R = own?.R ?? lookOf(who, look), f = own?.files ?? filesOf(who, undefined, look); if (phone && f.phone) f.worn = f.phone; if (bust && f.worn && R.below) f.worn = f.worn.filter((x) => !R.below.some((b) => x.endsWith(`/${b}`)));
+  const R = own?.R ?? lookOf(who, look), f = own?.files ?? filesOf(who, undefined, look); if (phone && f.phone) f.worn = f.phone; const tiny = small && f.small; if (tiny && look) f.worn = null; /* its clothes are in the small model */ if (bust && f.worn && R.below) f.worn = f.worn.filter((x) => !R.below.some((b) => x.endsWith(`/${b}`)));
   const work = gentle ? createSlices(gentle, pieces) : async (w) => inOne(w);
   await step(0.05, `Downloading ${R.title}…`);
-  let got = 0; const files = [loadGlb(small && f.small ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, own ? own.face : steadyFetch(f.face).then((r) => r.json())];
+  let got = 0; const files = [loadGlb(tiny ? f.small : f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, own ? own.face : steadyFetch(f.face).then((r) => r.json())];
   for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.45 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
   const [tex, rigged, lines, F] = await Promise.all(files); if (!plain) await squeeze(tex); // before anything copies its material
   // the rigged model sets the frame; the textured one (exported from the website, maybe
   // turned another way) gets the quarter turn that lays it best onto the rigged one
   const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = await work(tidying(mesh)); if (R.twist) addTwist(mesh);
-  const G = place(tex); await work(turnOnto(G, tex, RG, mesh));
+  const G = place(tex), set = tex.userData.bones ? tex.userData : null; // a small model with its clothes on (bake-small.mjs) stands in its place already and brings its own ties
+  if (set) { tex.rotation.y = 0; G.scale.setScalar(1); G.updateMatrixWorld(true); } else await work(turnOnto(G, tex, RG, mesh));
   // the face's nose (face.json) is in the high model's frame, where build-rigged.js works: the high
   // model x10, centred on its box (as the generator exports it). The textured model is the high one
   // textured (exported with another origin): carry the nose over from that box onto the textured
@@ -116,7 +125,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   const LG = lines ? place(lines) : RG; if (lines) fit(LG, RG);
   const box = new THREE.Box3().setFromObject(RG), top = box.max.y, h = top - box.min.y, head = (y) => top - y < h * 0.13;
   let src = null; tex.traverse((o) => { if (o.isMesh && !src) src = o; });
-  const k = fitM.elements[0], C = new THREE.Box3().setFromObject(G).getCenter(new THREE.Vector3());
+  const k = set?.frame ?? fitM.elements[0], C = set ? new THREE.Vector3(...set.mid) : new THREE.Box3().setFromObject(G).getCenter(new THREE.Vector3());
   const nose = [C.x + F.nose[0] * k, C.y + F.nose[1] * k, F.nose[2] != null ? C.z + F.nose[2] * k : null];
   const rc = new THREE.Raycaster(), depth = (x, y) => { rc.set(new THREE.Vector3(x, y, 1e3), new THREE.Vector3(0, 0, -1)); return rc.intersectObject(G, true)[0]?.point.z ?? 0; }; nose[2] ??= depth(nose[0], nose[1]);
   // the marks of the face, measured on this model (texFace), else the face lines' in this frame's size
@@ -132,7 +141,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
     v.fromBufferAttribute(P, i).applyMatrix4(src.matrixWorld); wp.set([v.x, v.y, v.z], i * 3);
     if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); else v.set(0, 1, 0); wn.set([v.x, v.y, v.z], i * 3);
   } })());
-  const tb = await work(binding(mesh, wp, wn, (R.soft ?? 0) / mesh.matrixWorld.getMaxScaleOnAxis()));
+  const tb = set ? tied(mesh, wp, wn, sg.attributes, set.bones) : await work(binding(mesh, wp, wn, (R.soft ?? 0) / mesh.matrixWorld.getMaxScaleOnAxis()));
   if (sg.attributes._tuck) (await import('../worn.js')).tuckIn(tb.rest, sg.attributes._tuck, mesh);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(tb.rest, 3));
@@ -173,7 +182,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   if (f.worn) { await step(0.9, 'Putting on the coat…'); worn = await (await import('../worn.js')).wear(made, f.worn, { pack: !plain, floor: box.min.y, room: f.arms ?? true, body: f.bars, bars: bars ?? FITS[who]?.bars }); }
   update();
   return {
-    who, R, mesh, rest, worn, mid: (box.min.y + box.max.y) / 2, h, nose, lips, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
+    who, R, mesh, rest, worn, mid: (box.min.y + box.max.y) / 2, h, nose, lips, frame: k, model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
     update, dotsNow() { const pos = new Float32Array(count * 3); skinDots(mesh, bound, pos, new Float32Array(count * 3)); return pos; },
     dispose() { worn?.dispose(); scene.remove(RG); scene.remove(highlights); geo.dispose(); faceMesh?.mesh.geometry.dispose(); hg.dispose(); },
   };

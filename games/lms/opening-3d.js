@@ -24,7 +24,7 @@
 //   o3.dispose()              frees the graphics memory (the scene's end); preload starts over
 //   o3.state                  for tests: { libs, heads: {who: state}, ships: {id: state}, renders, shipRenders, lastShips, ms, warmed }
 
-import { RIGGED } from '../../src/chars/cast/rigged.js';
+import { RIGGED, dayLook } from '../../src/chars/cast/rigged.js';
 import { SHIPS } from '../../src/ships/ships.js';
 
 export const SHIPS_3D = Object.freeze({ pirates: ['alien-destroyer', 'alien-dart'], fleet: 'dart', convoy: 'cruiser' });   // choice
@@ -48,7 +48,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
 
   async function loadHead(who) {
     const T = L.THREE, scene = L.light(new T.Scene(), 'people');
-    const my = gen, c = await L.buildTextured(scene, who, { jaw: true, step: async (k) => { if (my === gen) partW = W.head * k; } });
+    const my = gen, c = await L.buildTextured(scene, who, { jaw: true, look: dayLook(who), phone: true, step: async (k) => { if (my === gen) partW = W.head * k; } });
     if (my !== gen) { c.dispose?.(); return; }
     const h = { who, scene, c, cam: new T.PerspectiveCamera(HEAD_VIEW.fov, 1, 0.1, 400), talkers: new Map(), clock: Math.random() * 9 };
     heads.set(who, h);
@@ -118,7 +118,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
     H.clock += dt;
     const params = tk.update(dt, { talking: !!talk.talking, tune: c.R.tune, text: talk.text ?? '', at: talk.at ?? 0, mood: talk.text ? L.moodOf(talk.text) : 'neutral', level: talk.talking ? talk.level ?? null : null, mouth: talk.talking ? talk.mouth ?? null : null });
     const turns = L.MOVES.idle(H.clock); L.talkTurns(turns, H.clock, params, !!talk.talking); L.poseBones(c.rest, turns);
-    c.update(); c.face?.set(params);
+    c.update({ dt }); c.face?.set(params);
     // the head's frame: straight at the face, a little turned, the head and a little of the neck
     const V = HEAD_VIEW, vis = c.h * V.height, dist = (vis / 2) / Math.tan(V.fov * Math.PI / 360), n = c.nose;
     const tg = new T.Vector3(n[0], n[1] - c.h * V.below, n[2] - c.h * 0.03);

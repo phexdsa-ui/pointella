@@ -89,6 +89,7 @@ export function cleanOutfit(who, o) {
   const has = (T, k) => typeof k === 'string' && Object.hasOwn(T, k);
   return { gear, scheme: canDress(who) && has(SCHEMES, o?.scheme) ? o.scheme : 'original', glow: canDress(who) && has(GLOWS, o?.glow) ? o.glow : 'scheme' };
 }
+export const bare = (o) => !o?.gear?.length && (o?.scheme ?? 'original') === 'original' && (o?.glow ?? 'scheme') === 'scheme'; // nothing of it put on: someone comes in what they wear every day
 // a tap on a piece: on, or off again; another piece in its slot goes
 export function toggleGear(who, outfit, id) {
   if (!canWear(who, id)) return outfit;

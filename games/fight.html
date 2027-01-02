@@ -65,6 +65,7 @@ import * as THREE from 'three';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { RIGGED, firstLook } from '../src/chars/cast/rigged.js';
 import { createActor } from '../src/chars/moves/play.js';
+import { loadMore } from '../src/chars/moves/load-more.js';
 import { SIZES, makeFight } from '../src/story/fight.js';
 import { createArena } from '../src/story/arena.js';
 import { createThuds } from '../src/story/thuds.js';
@@ -92,9 +93,10 @@ const load = createLoader({ dots: $('steps'), msg: $('msg') }), step = (at, text
 const made = new Map(); // id -> the built character, kept for the next fight (the two last ones)
 async function build(id, part) {
   if (made.has(id)) return made.get(id);
-  const c = await buildTextured(scene, id, { jaw: true, look: firstLook(id), step: (at, text) => step((part + at) / 2, text) });
+  const c = await buildTextured(scene, id, { jaw: true, look: firstLook(id), phone: true, step: (at, text) => step((part + at) / 2, text) });
   c.worn?.fight(SIZES[id]);
   c.actor = createActor(c); // at rest, before it is put anywhere
+  if (RIGGED[id].walk) await loadMore().then(() => { c.walk = RIGGED[id].walk; }, () => { /* no network: the shared walk */ });
   c.place = new THREE.Group(); let g = c.mesh; while (g.parent !== scene) g = g.parent; scene.add(c.place); c.place.add(g);
   const gone = c.dispose; c.dispose = () => { gone(); scene.remove(c.place); c.place.remove(g); };
   c.show = (on) => { c.place.visible = on; c.highlights.visible = on && state.glow; };
@@ -110,7 +112,7 @@ async function start(ids = state.ids) {
     const F = [];
     for (const [i, id] of ids.entries()) { F.push(await build(id, i)); if (mine !== asked) return; F[i].show(false); }
     F.forEach((c, i) => { c.talker = createTalker({ seed: i + 1 }); c.show(true); });
-    state.fighters = F; state.fight = makeFight({ id: ids[0], actor: F[0].actor }, { id: ids[1], actor: F[1].actor });
+    state.fighters = F; state.fight = makeFight({ id: ids[0], actor: F[0].actor, walk: F[0].walk }, { id: ids[1], actor: F[1].actor, walk: F[1].walk });
   } catch (e) {
     if (mine !== asked) return;
     state.error = String(e?.message ?? e); state.loading = false; $('msg').textContent = `Could not load the fight: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad'); return;
