@@ -44,7 +44,7 @@ number are choices for Phex to confirm. A new badge is one entry in `BADGES` and
 ## Power
 
 One number to compare before a fight: every ship you have, 200 a ship level, 60 for each structure of yours that stands, and your gear:
-30 for each point of what is fitted, 6 more a point for every level it grew. It is under your name in the frame and on the profile. The formula is a choice.
+30 for each point of what is fitted, 6 more a point for every level it grew. It is on the profile and on a plate on your frame's lower edge, as your level is on its corner (Phex was "not so happy" with it lying on the picture). The formula is a choice.
 
 ## The profile page
 

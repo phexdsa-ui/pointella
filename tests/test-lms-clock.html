@@ -40,8 +40,10 @@ try {
 
   section('in a battle');
   let f = await open(''), L = f.contentWindow.__lms, $ = (id) => f.contentDocument.getElementById(id);
-  const under = () => { const a = $('cam-me').getBoundingClientRect(), c = $('dayClock').getBoundingClientRect(); return c.height > 0 && c.top >= a.bottom && c.top - a.bottom < 12 && Math.abs((c.left + c.right) - (a.left + a.right)) < 4; };
+  // your power hangs on the frame's lower edge in Chill: then it is under that
+  const under = () => { const a = $('cam-me').getBoundingClientRect(), c = $('dayClock').getBoundingClientRect(); const foot = Math.max(a.bottom, $('avPower').getBoundingClientRect().bottom); return c.height > 0 && c.top >= foot && c.top - foot < 12 && Math.abs((c.left + c.right) - (a.left + a.right)) < 4; };
   check('it stands right under your frame', under());
+  { const c = $('dayClock').getBoundingClientRect(), [b, u] = [...$('dayClock').children].map((x) => x.getBoundingClientRect()); check('one small line: your time, UTC beside it', c.height <= 14 && b.right <= u.left && u.right - b.left <= c.width, `${c.height}`); }
   check('it shows now', [timeOfDay(Date.now()), timeOfDay(Date.now() - 60000)].includes($('dayClock').children[0].textContent));
   await until(() => L.g.T > 0.2 && /\.\d\d$/.test($('clock').textContent), 8000); await wait(150);   // racing already, its bar as wide as it stays
   const seen = new Set(); const wide = new Map(); let still = true;   // its width for each second: 14:58 is a little narrower than 14:59, but the racing digits move nothing

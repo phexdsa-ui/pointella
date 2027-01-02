@@ -40,7 +40,7 @@ for by its job, the names themselves are choices for Phex to confirm.
 | Name | What stands in it | In the code |
 | --- | --- | --- |
 | **Frame** | your picture, name, power (Chill) and ship's level, Menu, Full | `#avatar` |
-| **Time of day** | your own time, UTC under it ([below](#the-time-of-day)) | `#dayClock` |
+| **Time of day** | your own time, UTC beside it ([below](#the-time-of-day)) | `#dayClock` |
 | **Points** | Dot Coins, mission, exploration and team points, one under the other ([profile.md](profile.md)); Chill only | `#pts` |
 | **Counters** | what you have: command, resources | `#gauges` |
 | **Minimap** | the small map, Map and 3D (in Chill, [system-3d.md](system-3d.md)) or Last ask (in a battle) beside it | `#minimap`, `#sideTop` |
@@ -78,7 +78,8 @@ same spot, whatever you look at ([picture](../mocks/lms/hud-compass.jpg)):
 ## The time of day
 
 Phex, 2026-12-29: "the game needs a UTC+local time clock too" ([mock-up](../mocks/lms/flags-clock.jpg), "Build it all"). Right under your frame, in
-every view and at every size: your own time large, UTC small under it (events and the Wing ranking go by UTC). `games/lms/day-clock.js`, test
+every view and at every size: one small line, your own time and UTC beside it (Phex, 2027-01-02, about the big one before: "you can make the clock
+way smaller. its too huge"; events and the Wing ranking go by UTC). `games/lms/day-clock.js`, test
 `tests/test-lms-clock.html`.
 
 - Both are 24 hours, whatever the phone is set to (**choice**).

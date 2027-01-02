@@ -1,5 +1,5 @@
 // Last Man Standing: what time it is, under your frame in every view (Phex, 2026-12-29: "the game needs a UTC+local time clock too").
-// Your own time large, UTC small: events and the Wing ranking go by UTC. docs/lms/hud.md, "The time of day".
+// One small line, your own time first, UTC beside it: events and the Wing ranking go by UTC. docs/lms/hud.md, "The time of day".
 //
 //   const dc = createDayClock(el, { now })   el: #dayClock, with a <b> and a <small>; now(): ms, like Date.now
 //   dc.tick()                                every so often: writes only when the minute has changed
