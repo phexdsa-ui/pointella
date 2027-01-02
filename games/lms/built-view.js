@@ -7,6 +7,7 @@
 //   const bv = createBuiltView({ before, game, me, onLook, onAct, ask, galaxy, here, onJump })
 //   onClose()  its ✕ (default: just shut); full screen over the HUD, title and ✕ at the top (Phex)
 //   onWatch(sys, s)  👁 Watch (step 4): that system live without moving (watch-view.js)
+//   onMend()  🔧 Repair all: everything of yours that is worn (own-things.md)
 //   ask(sys)  ask the server for the team's systems and sys's structures; online(): in the galaxy online
 //   bv.take(m)  the server's answer
 //   bv.open() / bv.close() / bv.isOpen / bv.tick(t)   tick: every frame while open
@@ -17,9 +18,9 @@
 // are in its sideboard (ⓘ): on its side at the right, upright the bottom half (Phex: "think upright the
 // sideboard becomes bottom half?"). Tabs and keys, no pills (Phex: "serious tab design").
 import { BRAND } from '../../ui/brand.js';
-import { STRUCT, REPAIR, kOf, levels, upCost, paidOf, statOf } from './build.js';
+import { STRUCT, REPAIR, DECAY, kOf, levels, upCost, paidOf, statOf, mendCost, ownKind, worn, lastsFor, decayOf } from './build.js';
 import { TEAMS } from './rules.js';
-import { KIND_COLOUR } from './build-view.js';
+import { KIND_COLOUR, WORN_COLOUR } from './build-view.js';
 import { structModel, drawStruct } from './struct-art.js';
 import { dotIcons, ti } from '../../ui/icons.js';
 import { res } from './words.js';
@@ -30,20 +31,18 @@ import { createWindow } from '../../ui/window.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 const rgb = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
-// what mending costs now (the same sum as build.js repairCost)
-function repairCost(s) {
-  const K = kOf(s), miss = Math.max(0, K.hp - s.hp) / K.hp;
-  return Object.fromEntries(Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => [k, Math.max(1, Math.ceil(n * REPAIR.share * miss))]));
-}
+const MEND_UNDER = 0.95;   // Repair all leaves alone what is as good as new, as the server does (match.js)
 const n1 = (x) => (Math.round(x * 10) / 10).toString();
 
 // what a kind does, in numbers: [icon key, number, its word]; its words only in the sideboard
 export function statsOf(s, g = null) {
   const K = kOf(s), out = [['health', `${Math.ceil(s.hp)}/${K.hp}`, txt('health')]];
-  if (K.range) out.push(['range', K.range, txt('fire range')], ['damage', `${K.dps}/s`, txt('damage a second')]);
-  if (K.energy) out.push(['energy', `+${K.energy}/s`, txt('energy a second')]);
-  if (K.burn) out.push(['gas', `−${K.burn}/s`, txt('gas it burns a second')]);
-  if (K.near) out.push(['reach', K.near, txt('mining reach')], ['dig', `${K.rate}/s`, txt('digs a second')], ['store', `${Math.floor(s.store ?? 0)}/${K.store}`, txt('in its store')]);
+  if (s.built && Number.isFinite(lastsFor(s))) out.push(['time', span(Math.max(60, lastsFor(s))), txt('until it falls apart: repair it before')]);
+  const half = worn(s) === 'fine' ? 1 : DECAY.half, num = (x) => String(Math.round(x * half * 100) / 100);   // under half its health: half speed
+  if (K.range) out.push(['range', K.range, txt('fire range')], ['damage', `${num(K.dps)}/s`, txt('damage a second')]);
+  if (K.energy) out.push(['energy', `+${num(K.energy)}/s`, txt('energy a second')]);
+  if (K.burn) out.push(['gas', `−${num(K.burn)}/s`, txt('gas it burns a second')]);
+  if (K.near) out.push(['reach', K.near, txt('mining reach')], ['dig', `${num(K.rate)}/s`, txt('digs a second')], ['store', `${Math.floor(s.store ?? 0)}/${K.store}`, txt('in its store')]);
   if (K.jump) out.push(['jump', K.jump, txt('energy a jump')]);
   if (K.cmd) out.push(['command', `+${K.cmd}`, txt('command')]);
   if (K.log) out.push(['logistics', `+${K.log}`, txt('logistics')]);
@@ -57,7 +56,7 @@ export function statsOf(s, g = null) {
   return out;
 }
 
-export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, onClose = () => api.close(), gl = () => true, doc = document }) {
+export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, onMend = () => {}, onClose = () => api.close(), gl = () => true, doc = document }) {
   const win = createWindow({ id: 'built', before, doc, html: `<div class="bv-in">
   <div class="bv-head">
     <b class="bv-title"><i class="ti" data-ic="built"></i><span>Buildings</span></b>
@@ -69,6 +68,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   <div class="bv-list">
     <div class="bv-line"><div class="bv-far" hidden><button class="pt-key main bv-watch" data-ic="watch" title="Watch it live, without moving" aria-label="Watch"></button><button class="pt-key bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there"></button><button class="pt-key bv-here" data-ic="home" title="Back to the system you are in" aria-label="Back to where you are"></button></div>
     <nav class="pt-tabs bv-tabs" role="tablist"><button class="pt-tab on" role="tab" data-who="mine" data-ic="mine" title="Mine: what you built" aria-selected="true"><b></b></button><button class="pt-tab" role="tab" data-who="team" data-ic="team" title="Team: what your team built here" aria-selected="false"><b></b></button></nav>
+    <button class="pt-key bv-mend" title="Repair everything of yours that is worn" aria-label="Repair all"><i class="ti" data-ic="repair"></i><b></b></button>
     <div class="bv-sum"></div></div>
     <div class="bv-split"><canvas class="bv-map" title="Your structures in this system: tap one"></canvas>
     <div class="bv-rows"></div>
@@ -100,7 +100,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   const kinds = (list) => [...new Set(list.map((s) => s.kind))].sort((a, b) => Object.keys(STRUCT).indexOf(a) - Object.keys(STRUCT).indexOf(b));
   // a structure losing health is being hit: a rose glow for 3 s (seen here, from its health)
   const lastHp = new Map(), hitAt = new Map();
-  function watchHits() { const G = g(); for (const s of G.structs ?? []) { const was = lastHp.get(s.id); if (was != null && s.hp < was - 0.01) hitAt.set(s.id, G.T); lastHp.set(s.id, s.hp); } }
+  function watchHits() { const G = g(); for (const s of G.structs ?? []) { const was = lastHp.get(s.id); if (was && s.hp < was[0] - 0.01 - decayOf(s, G.T - was[1]) * 1.1) hitAt.set(s.id, G.T); lastHp.set(s.id, [s.hp, G.T]); } }   // more than it wears down by itself
   const isHit = (s) => (far() ? !!s.hit : hitAt.has(s.id) && g().T - hitAt.get(s.id) < 3);
   const teamRgb = () => rgb(TEAMS[g().P(ME()).team]?.color ?? C['mood-mint']);
 
@@ -114,7 +114,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   }
   function healthDots(s) {
     const K = kOf(s), f = s.hp / K.hp, hit = isHit(s);
-    const col = !s.built ? C['ink-muted'] : s.rep > 0 ? C['mood-lilac'] : hit ? C['mood-rose'] : f < 0.5 ? C['mood-amber'] : C['mood-mint'];
+    const col = !s.built ? C['ink-muted'] : s.rep > 0 ? WORN_COLOUR.rep : hit ? C['mood-rose'] : WORN_COLOUR[worn(s)];
     return `<i class="bv-hp${hit ? ' hit' : ''}" style="--c:${col};--f:${Math.max(0.08, f).toFixed(2)}" title="${txt('{n} of {max}', { n: Math.ceil(s.hp), max: K.hp })}"></i>`;
   }
   function fill() {
@@ -127,14 +127,16 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     const [tm, tt] = el.querySelectorAll('.bv-tabs .pt-tab');
     tm.querySelector('b').textContent = mine.length; tt.querySelector('b').textContent = all.length;
     for (const b of [tm, tt]) { const on = b.dataset.who === who; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
-    const shown = who === 'mine' ? mine : all, energy = shown.filter((s) => s.built).reduce((n, s) => n + (kOf(s).energy ?? 0), 0);
+    const shown = who === 'mine' ? mine : all, energy = shown.filter((s) => s.built).reduce((n, s) => n + (kOf(s).energy ?? 0) * (worn(s) === 'fine' ? 1 : DECAY.half), 0);
     put($('.bv-sum'), `<span title="${txt('Built here')}">${ti('count')}${shown.length}</span>${energy ? res('energy', `+${n1(energy)}/s`) : ''}`);
-    const ks = kinds(shown), now = ks.map((k) => `${k}:${shown.filter((s) => s.kind === k).length}`).join() + who + at;
+    mendKey();
+    const ks = kinds(shown), worst = (k) => shown.filter((s) => s.kind === k).sort((a, b) => lastsFor(a) - lastsFor(b))[0];   // the row tells of the one that falls apart first
+    const now = ks.map((k) => `${k}:${shown.filter((s) => s.kind === k).length}:${Math.floor(Math.min(lastsFor(worst(k)), 1e7) / 360)}:${worn(worst(k))}`).join() + who + at;
     $('.bv-none').hidden = shown.length > 0;
     if (now !== sig) {
       sig = now;
       $('.bv-rows').innerHTML = ks.map((k) => {
-        const n = shown.filter((s) => s.kind === k).length, st = statsOf(shown.find((s) => s.kind === k), { T: nowT() }).slice(1, 3);
+        const n = shown.filter((s) => s.kind === k).length, st = statsOf(worst(k), { T: nowT() }).slice(1, 3);
         return `<button class="bv-row" data-kind="${k}" title="${esc(STRUCT[k].name)}"><canvas class="bv-still" data-kind="${k}"></canvas>
           <span class="bv-k"><i class="ti" data-ic="st-${k}"></i>${n > 1 ? `<b>×${n}</b>` : ''}</span>
           <span class="bv-st">${st.map(([ic, v, w]) => `<span title="${esc(w)}">${ti(ic)}${esc(v)}</span>`).join('')}</span>
@@ -144,6 +146,13 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     }
     for (const r of el.querySelectorAll('.bv-row')) r.querySelector('.bv-hps').innerHTML = shown.filter((s) => s.kind === r.dataset.kind).map(healthDots).join('');
     map();
+  }
+  // Repair all: how many of yours are worn here and in your other systems (the server counts those)
+  const wornOf = (list) => list.filter((s) => isMine(s) && ownKind(s.kind) && s.built && !(s.rep > 0) && s.hp < kOf(s).hp * MEND_UNDER).length;
+  function mendKey() {
+    const b = $('.bv-mend'), G = g(), here = (G.structs ?? []).filter((s) => s.owner === ME() && ownKind(s.kind) && s.built && !(s.rep > 0) && s.hp < kOf(s).hp * MEND_UNDER).length;
+    const n = online() && data?.worn != null ? Math.max(data.worn, here, far() ? wornOf(teamOf()) : 0) : here;
+    b.hidden = n === 0; b.querySelector('b').textContent = n;
   }
   // the still pictures of the rows: drawn once (choice, for speed on a phone); the page's own model turns
   function stills() {
@@ -205,7 +214,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   // the keys: each with what it costs or does, in numbers (Phex: "icons. numbers only")
   let armed = 0;
   function keys(s) {
-    const G = g(), K = kOf(s), mine = isMine(s), hurt = s.built && s.hp < K.hp - 0.5;
+    const G = g(), K = kOf(s), mine = isMine(s), hurt = s.built && s.hp < K.hp - 0.5, take = !far() && !!G.bld?.canTake(ME(), s);
     const [rep, def, td, upk] = ['repair', 'defend', 'takeDown', 'upgrade'].map((a) => el.querySelector(`.bv-act[data-act="${a}"]`));
     // another system: only Jump there (the actions are the rules of the system you are in)
     $('.bv-keys .bv-look').hidden = far(); $('.bv-keys .bv-jump').hidden = !far(); $('.bv-keys .bv-watch').hidden = !far();
@@ -215,9 +224,9 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     const lv = s.lv ?? 1, next = upCost(s.kind, lv);
     put(upk.querySelector('span'), s.up ? `${ti('wait')}${s.up}` : next ? Object.entries(next).slice(0, 2).map(([k, n]) => res(k, n)).join('') : `${lv}/${levels(s.kind)}`);
     upk.disabled = !s.built || !next || !!s.up; upk.classList.toggle('busy', !!s.up);
-    const cost = repairCost(s), home = G.fleets.filter((f) => f.owner === ME() && f.state === 'home' && f.ships > 0).length;
+    const cost = mendCost(s), home = G.fleets.filter((f) => f.owner === ME() && f.state === 'home' && f.ships > 0).length;
     put(rep.querySelector('span'), hurt ? Object.entries(cost).slice(0, 2).map(([k, n]) => res(k, n)).join('') : '');
-    rep.disabled = !hurt || s.rep > 0; rep.classList.toggle('busy', s.rep > 0);
+    rep.disabled = !hurt || s.rep > 0; rep.classList.toggle('take', take); rep.classList.toggle('busy', s.rep > 0);
     put(def.querySelector('span'), `${home}`); def.disabled = !home;
     td.hidden = !mine || !!K.ruin;
     put(td.querySelector('span'), res('ore', `+${Math.floor((paidOf(s.kind, s.lv).ore ?? 0) * REPAIR.back)}`));
@@ -234,7 +243,8 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
       <ul>${statsOf(s, { T: nowT() }).map(([ic, v, w]) => `<li>${ti(ic)}<b>${esc(v)}</b> ${esc(w)}</li>`).join('')}</ul>
       <p class="bv-cost">${ti('ore')}${(s.lv ?? 1) > 1 ? txt('paid') : txt('cost')} ${Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => res(k, n, true)).join(' ')}</p>
       ${far() ? `<p>${ti('watch')}${txt('<b>Watch</b>: its system live, you stay where you are.')}</p><p>${ti('jump')}${txt('<b>Jump there</b>: to repair, defend or take it down, be in its system.')}</p>` : `<p>${ti('map')}${txt('<b>Show on map</b>: the camera on it.')}</p>
-      <p>${ti('repair')}${txt('<b>Repair</b>: it mends in {s} s; you pay by the damage, up to half its cost', { s: REPAIR.s })}${s.built && s.hp < K.hp - 0.5 ? txt(': now {list}', { list: Object.entries(repairCost(s)).map(([k, n]) => res(k, n, true)).join(' ') }) : ''}.</p>
+      <p>${ti('repair')}${txt('<b>Repair</b>: it mends in {s} s; you pay by the damage, up to half its cost', { s: REPAIR.s })}${s.built && s.hp < K.hp - 0.5 ? txt(': now {list}', { list: Object.entries(mendCost(s)).map(([k, n]) => res(k, n, true)).join(' ') }) : ''}.</p>
+      ${!isMine(s) && ownKind(s.kind) && !s.starter ? `<p>${ti('mine')}${G.bld?.canTake(ME(), s) ? txt('<b>Save it, keep it</b>: repair it now and it is yours.') : txt('Under {n}% of its health, a teammate who repairs it takes it over.', { n: DECAY.take * 100 })}</p>` : ''}
       <p>${ti('defend')}${txt('<b>Defend</b>: your fleets at home fly to it.')}</p>
       ${upText(s)}
       ${isMine(s) && !K.ruin ? `<p>${ti('takedown')}${txt('<b>Take down</b> (tap twice): it goes, half of what was paid back:')} ${Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => res(k, Math.floor(n * REPAIR.back), true)).join(' ')}.</p>` : ''}`}
@@ -296,6 +306,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   // ---------- taps ----------
   $('.bv-bar').addEventListener('click', () => { if (online()) systems(); });
   $('.bv-close').addEventListener('click', () => onClose());
+  $('.bv-mend').addEventListener('click', () => { onMend(); if (data) data.worn = null; if (online()) { ask(at); lastAsk = performance.now(); } mendKey(); });
   $('.bv-sback').addEventListener('click', list);
   for (const b of el.querySelectorAll('.bv-stabs .pt-tab')) b.addEventListener('click', () => { filter = b.dataset.f; sheetFill(); });
   $('.bv-search input').addEventListener('input', sheetFill);
@@ -348,7 +359,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     systems,
     // the server's answer: the team's systems, and the one asked for
     take(m) {
-      data = { systems: m.systems ?? [], shown: m.shown ?? (data?.shown?.sys === at ? data.shown : null) };
+      data = { worn: m.worn ?? null, systems: m.systems ?? [], shown: m.shown ?? (data?.shown?.sys === at ? data.shown : null) };
       if (!open) return;
       if (sheet) sheetFill(); else if (far()) { if (one != null) { if (byId(one)) page(); else list(); } else fill(); }
     },

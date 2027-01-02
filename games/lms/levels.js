@@ -15,6 +15,7 @@ export const NEED = Object.freeze([0, 0, 60, 220, 500, 900, 1400, 2000, 2700, 35
 export const XP = Object.freeze({
   unload: Object.freeze({ ore: 0.1, energy: 0.06, ice: 0.12, gas: 0.15, crystal: 0.4, antimatter: 0.8 }),   // a unit brought home
   cost: 0.2,         // built or raised: this much of what it cost
+  helped: 0.4,       // a teammate's structure mended: this much of what it cost
   repaired: 150,     // an ancient ruin
   monster: 120, warden: 400, pirate: 5,
   kill: 1, mothership: 60,   // the battle zones and the core: a Lance (two Darts, half a Ward), a mothership
@@ -28,6 +29,7 @@ export function xpOf(e) {
     case 'built': return [[e.pid, Math.round(whole(STRUCT[e.kind]?.cost) * XP.cost)]];
     case 'upgraded': return [[e.pid, Math.round(whole(STRUCT[e.kind]?.cost) * LEVEL.cost[e.lv - 1] * XP.cost)]];
     case 'repaired': return [[e.pid, XP.repaired]];
+    case 'mending': return e.helps ? [[e.pid, Math.max(1, Math.round(whole(e.cost) * XP.helped))]] : [];   // somebody else's (own-things.md)
     case 'monsterDown': return (e.who ?? []).map((pid) => [pid, e.warden ? XP.warden : XP.monster]);   // everyone who fought it
     case 'pirateDown': return [[e.pid, XP.pirate]];
     case 'kill': return [[e.pid, (e.worth ?? e.ships) * XP.kill]];

@@ -6,7 +6,7 @@ import { BRAND } from '../../ui/brand.js';
 import { dotIcon, dotSign } from '../../ui/icons.js';
 import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, BUILD_HALO } from './ring.js';
-import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
+import { STRUCT, STRUCT_IDS, teamPays, ownKind } from './build.js';
 import { RIFT } from './rift.js';
 import { t as txt, inLang, tn as txn } from '../../ui/text.js';
 
@@ -32,9 +32,9 @@ export function createSkills(ui) {
   // what a structure here would meet: go, short (red costs), nope (not allowed: the spot, the one station, no room
   // left) or wait (every convoy and drone is out); why says it in words for the hint
   function buildState(k) {
-    const L = ui.g.bld.limits(ui.g.P(ui.ME).team), spot = buildAt ? ui.g.bld.spot(ui.ME, k, buildAt.x, buildAt.y).why : null;
+    const L = ui.g.bld.room(ui.ME, k), own = ownKind(k), spot = buildAt ? ui.g.bld.spot(ui.ME, k, buildAt.x, buildAt.y).why : null;
     if (spot) return { s: 'nope', why: txt('Not here: {why}', { why: spot }) };
-    if (!first(k) && L.cmdUsed >= L.cmd) return { s: 'nope', why: txt('Command full: {cmdUsed} of {cmd} structures', { cmdUsed: L.cmdUsed, cmd: L.cmd }) };
+    if (!first(k) && L.cmdUsed >= L.cmd) return { s: 'nope', why: own ? txt('Your command is full: {cmdUsed} of {cmd} structures of your own', { cmdUsed: L.cmdUsed, cmd: L.cmd }) : txt('Command full: {cmdUsed} of {cmd} structures', { cmdUsed: L.cmdUsed, cmd: L.cmd }) };
     if (!first(k) && L.logUsed >= L.log) return { s: 'wait', why: txt('Wait: {logUsed} of {log} convoys and drones are out', { logUsed: L.logUsed, log: L.log }) };
     if (!canPay(k)) return { s: 'short', why: txt('Not enough to pay for it') };
     return { s: 'go', why: '' };
@@ -57,8 +57,8 @@ export function createSkills(ui) {
   $('sk-build').addEventListener('click', () => {
     if (ui.mode === 'build') { closeBuild(); ui.unhint(); return; }
     ui.closeRing();
-    const L = ui.g.bld.limits(ui.g.P(ui.ME).team);
-    setMode('build', txt('Build: touch where it goes (command {cmdUsed}/{cmd}, logistics {logUsed}/{log})', { cmdUsed: L.cmdUsed, cmd: L.cmd, logUsed: L.logUsed, log: L.log }));
+    const L = ui.g.bld.own(ui.ME);
+    setMode('build', txt('Build: touch where it goes (your command {cmdUsed}/{cmd}, logistics {logUsed}/{log})', { cmdUsed: L.cmdUsed, cmd: L.cmd, logUsed: L.logUsed, log: L.log }));
   });
   function openBuild(w) {
     buildAt = { x: w.x, y: w.y };

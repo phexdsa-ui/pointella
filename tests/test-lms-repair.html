@@ -52,9 +52,9 @@ try {
   check('all fleets are yours before and after', fleetsNow(p).length === p.fleets.length);
   p.xp = 5; check('who has played before can not start again', !g.wreck(0).ok); p.xp = 0; g.wreck(0);
   check('a wreck does not teleport', /repair/.test(g.teleport(0, 0, 3000).why)); g.mend(0); check('the hangar waits for its ore', /30 ore/.test(g.mend(0).why)); p.ore = 200; g.mend(0);
-  for (let i = 0; i < 3; i++) g.structs.push({ id: 9000 + i, kind: 'turret', team: 0, owner: 1, x: 9000 + i * 400, y: 0, hp: 300, built: true });
-  const before = g.bld.limits(0), r = g.build(0, 'solar', ...spot(g, p)), L1 = g.bld.limits(0);
-  check('the team\'s three structures are there already: the first array still goes up, and does not count', before.cmdUsed === before.cmd && r.ok && L1.cmdUsed === before.cmdUsed && L1.logUsed === before.logUsed, r.why);
+  for (let i = 0; i < 3; i++) g.structs.push({ id: 9000 + i, kind: 'turret', team: 0, owner: 0, x: 9000 + i * 400, y: 0, hp: 300, built: true });
+  const before = g.bld.own(0), r = g.build(0, 'solar', ...spot(g, p)), L1 = g.bld.own(0);
+  check('three structures of your own are there already: the first array still goes up, and does not count', before.cmdUsed === before.cmd && r.ok && L1.cmdUsed === before.cmdUsed && L1.logUsed === before.logUsed, r.why);
   check('it costs 30 ore and no ice, and there is one', p.ore === 140 && !g.build(0, 'solar', ...spot(g, p)).ok, p.ore);
   check('the other fleets take no order while she is a wreck', !g.send(0, [p.fleets[1].id], { kind: 'point', x: p.x + 900, y: p.y }).ok && g.send(0, p.fleets.map((f) => f.id), { kind: 'point', x: p.x + 900, y: p.y }).sent === 1);
   const c = cleanCarry(JSON.parse(JSON.stringify(carryOf(p, g.T, g)))); check('leaving while its convoy flies: step and ore come along', c.fix === STEP.power && c.ore === 170, JSON.stringify(c));

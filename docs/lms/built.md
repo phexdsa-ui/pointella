@@ -1,5 +1,7 @@
 # Last Man Standing: the 🏗 page, what your team built
 
+**Repair all, the time a structure has left and its wear: [own-things.md](own-things.md).**
+
 **Status: a plan for Phex to check. Nothing here is built yet.** Rules are
 marked **Phex** (Phex's words) or **choice** (made while drafting).
 
@@ -246,7 +248,7 @@ page's big model turns live; the rows show still pictures drawn once
     (`REPAIR` in `build.js`: half the cost for a structure at 0 health, a
     quarter at half). A teammate may mend yours; a station is paid from the
     team bank, the rest by who taps. One repair at a time. The health bar is
-    lilac while it mends.
+    blue while it mends.
   - **Defend** (`g.defend`): your fleets at home fly to it. The key shows
     how many are home.
   - **Take down** (`g.takeDown`): only who built it (Phex), half its cost

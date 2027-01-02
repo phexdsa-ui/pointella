@@ -40,7 +40,7 @@
 
 import { TAKES, buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
-import { STRUCT, kOf } from '../../games/lms/build.js';
+import { STRUCT, DECAY, kOf, decayOf, decayList, lastsFor, worn } from '../../games/lms/build.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
 import { passPoints } from '../../games/lms/points.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
@@ -71,6 +71,8 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
   const commanders = new Map();   // token -> { who, gear, scheme, glow, show } (commander.js cleanSent)
   const looks = new Map();     // token -> the looks out of their treasures (treasure.js, wings.md step 4b)
   const isTeam = (t) => TEAMS.some((x) => x.id === t);
+  const fell = [], warned = new Map();   // what fell apart asleep, for the mail: { token, sys, kind, x, y }; "sys:id" -> 'half' | 'soon', already said
+  const SOON = 6 * 3600;   // seconds before it is gone: the second warning (choice)
   const HIT_MS = 10000;   // lost health in the last 10 s: under attack (choice)
   const gx = {
     gal, seed, records, people, explore, found, wings, looks, commanders, now, idOf: ids.of,
@@ -158,10 +160,44 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
     carryIn(token) { const p = people.get(token); if (!p?.carry) return null; if (p.carry.pts && p.out) passPoints(p.carry.pts, Math.max(0, now() - p.out) / 1000); p.out = now(); return p.carry; },
     sleep(m) {
       for (const [token, s] of m.seats) gx.out(token, m.g.P(s.pid), m.g.T, m.g);
-      records.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
+      records.set(m.sys, { at: Date.now(), wore: now(), ...systemRecord(m.g) });
       at = Date.now();
     },
-    record: (id) => records.get(id) ?? null,
+    record(id) { gx.wear(id); return records.get(id) ?? null; },
+    // everything built wears down in real time, also in a sleeping system (build.js DECAY). wore: up to when it has; a record from before this starts now
+    wear(id) {
+      const r = records.get(id), t = now(); if (!r || t - (r.wore ?? 0) < 1000) return;
+      const { left, gone } = decayList(r.structs, r.wore == null ? 0 : (t - r.wore) / 1000), ids = new Set(gone.map((s) => s.id));
+      records.set(id, { ...r, wore: t, structs: left, ...(ids.size && { haulers: (r.haulers ?? []).filter((h) => !ids.has(h.to) && !ids.has(h.from)) }) });
+      for (const s of gone) gx.lost(id, s);
+    },
+    lost(sys, s) { const key = `${sys}:${s.id}`, token = builders.get(key); if (token) fell.push({ token, sys, kind: s.kind, x: s.x, y: s.y }); builders.delete(key); warned.delete(key); seen.delete(key); },
+    fellApart: () => fell.splice(0),
+    // what this person built and still stands, for their team: [{ sys, s, m }], m: its match when it is awake
+    thingsOf(token, matches) {
+      const team = people.get(token)?.team, live = new Map(matches.filter((m) => m.sys != null && !m.g.over).map((m) => [m.sys, m])), out = [];
+      for (const [key, t] of builders) {
+        if (t !== token) continue;
+        const cut = key.indexOf(':'), sys = Number(key.slice(0, cut)), id = Number(key.slice(cut + 1)), m = live.get(sys);
+        const s = (m ? m.g.structs : records.get(sys)?.structs ?? []).find((x) => x.id === id);
+        if (s && s.team === team) out.push({ sys, s, m: m ?? null });
+      }
+      return out;
+    },
+    // a sleeping system's structure mended at once
+    mendAsleep(sys, id) { const r = records.get(sys); if (!r) return; records.set(sys, { ...r, at: Date.now(), structs: r.structs.map((s) => (s.id === id ? { ...s, hp: kOf(s).hp, rep: null, repHp: null } : s)) }); at = Date.now(); },
+    // what needs its owner, said once each: [{ token, sys, s, what: 'half' | 'soon' }]
+    warnings(matches) {
+      const out = [];
+      for (const token of new Set(builders.values())) for (const { sys, s } of gx.thingsOf(token, matches)) {
+        if (!s.built || !STRUCT[s.kind]) continue;
+        const key = `${sys}:${s.id}`, w = worn(s), what = s.rep > 0 || w === 'fine' ? null : lastsFor(s) < SOON ? 'soon' : 'half', was = warned.get(key);
+        if (!what) { warned.delete(key); continue; }
+        if (was === what || was === 'soon') continue;
+        warned.set(key, what); out.push({ token, sys, s, what });
+      }
+      return out;
+    },
     builders,
     // the seats whose structures other people built in system sys
     seatsOfOthers(sys, token, g) {
@@ -195,11 +231,11 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
         const one = list.map((s) => {
           const key = `${id}:${s.id}`, was = seen.get(key);
           let hitAt = was?.[1] ?? 0;
-          if (m && was && s.hp < was[0] - 0.01) hitAt = now;
-          if (m) seen.set(key, [s.hp, hitAt]);
+          if (m && was && s.hp < was[0] - 0.01 - (STRUCT[s.kind] ? decayOf(s, (now - was[2]) / 1000) * 1.1 : 0)) hitAt = now;   // more than it wears down by itself
+          if (m) seen.set(key, [s.hp, hitAt, now]);
           const max = STRUCT[s.kind] ? kOf(s).hp : s.hp;
-          return { id: s.id, kind: s.kind, hp: Math.round(s.hp), built: !!s.built, x: Math.round(s.x), y: Math.round(s.y), ...(s.fixAt != null && { fixAt: s.fixAt }),
-            ...(s.since != null && { since: s.since }), ...(s.store != null && { store: Math.floor(s.store) }), ...(s.lv > 1 && { lv: s.lv }), ...(s.up && { up: s.up }), mine: builders.get(key) === token, hurt: s.built && s.hp < max - 0.5, hit: now - hitAt < HIT_MS, ...(s.rep > 0 && { rep: 1 }) };
+          return { id: s.id, kind: s.kind, hp: Math.ceil(s.hp), built: !!s.built, x: Math.round(s.x), y: Math.round(s.y), ...(s.fixAt != null && { fixAt: s.fixAt }),
+            ...(s.since != null && { since: s.since }), ...(s.store != null && { store: Math.floor(s.store) }), ...(s.lv > 1 && { lv: s.lv }), ...(s.up && { up: s.up }), mine: builders.get(key) === token, hurt: s.built && s.hp < max * DECAY.half, hit: now - hitAt < HIT_MS, ...(s.rep > 0 && { rep: 1 }) };
         });
         const people = m ? m.g.players.filter((p) => p.team === team && !p.bot && !p.away).length : 0;
         out.push({ sys: id, n: one.length, mine: one.filter((s) => s.mine).length, hurt: one.filter((s) => s.hurt).length, hit: one.filter((s) => s.hit).length, awake: !!m, people });
@@ -212,10 +248,10 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       const rec = new Map(records), who = new Map([...people].map(([t, p]) => [t, { ...p }]));
       for (const m of matches) {
         if (m.sys == null || m.g.over) continue;
-        rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
+        rec.set(m.sys, { at: Date.now(), wore: now(), ...systemRecord(m.g) });
         for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) { p.carry = carryOf(pl, m.g.T, m.g); p.out = now(); } }
       }
-      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war], wings: wings.copy(), looks: [...looks], commanders: [...commanders], ids: ids.copy() };
+      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], warned: [...warned], prizes: [...prizes], war: [...war], wings: wings.copy(), looks: [...looks], commanders: [...commanders], ids: ids.copy() };
     },
     // a phone's copy: only for this galaxy and its layout, or one that only had fewer systems (TAKES; a copy of the spiral arms is not taken); what is newer here stays (choice: also across rules versions,
     // a record is only structures, banks and deposits)
@@ -235,6 +271,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       if (Array.isArray(c.found)) c.found.forEach((list, team) => { if (found[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && gal.systems[e[0]] && !found[team].has(e[0])) found[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });
       if (Array.isArray(c.opened)) c.opened.forEach((list, team) => { if (opened[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && WALL_IDS.includes(e[0]) && !opened[team].has(e[0])) opened[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });
       if (Array.isArray(c.builders)) for (const e of c.builders) if (Array.isArray(e) && typeof e[0] === 'string' && /^\d+:\d+$/.test(e[0]) && typeof e[1] === 'string' && /^[0-9a-f]{32}$/.test(e[1]) && !builders.has(e[0])) builders.set(e[0], e[1]);
+      if (Array.isArray(c.warned)) for (const e of c.warned) if (Array.isArray(e) && builders.has(e[0]) && !warned.has(e[0]) && (e[1] === 'half' || e[1] === 'soon')) warned.set(e[0], e[1]);
       if (Array.isArray(c.prizes)) for (const e of c.prizes) if (Array.isArray(e) && gal.systems[e[0]]?.prize && TEAMS.some((t) => t.id === e[1]) && !prizes.has(e[0])) prizes.set(e[0], e[1]);
       if (Array.isArray(c.war) && c.war.length === 4) c.war.forEach((v, t) => { if (typeof v === 'number' && Number.isFinite(v) && v > war[t]) war[t] = Math.min(v, 1e7); });
       ids.take(c.ids);

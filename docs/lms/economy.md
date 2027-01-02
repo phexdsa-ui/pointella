@@ -121,7 +121,7 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
   - **short** (coral rim): you can't pay;
   - **not allowed** (a dot ⊘ sign over it, Phex: "not allowed sign over it if not possible"): the spot
     (edge, rocks or sun, a no-teleport ring, too close to a structure or a mothership, a drill with no
-    deposit or one already drilled) or command full; the station disc carries the sign on the ring
+    deposit, one where you have a drill, or one with three) or command full; the station disc carries the sign on the ring
     itself once your team has one;
   - **wait** (an amber hourglass): every convoy and drone is out (logistics full). Choice made while
     building: wait is its own sign, since it clears by itself.
@@ -163,6 +163,8 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
 - **Phex**: "things stay till destroyed": a structure stays when its
   builder leaves; what it makes still goes to them. Only pirates (step 3)
   will destroy things.
+- Since 2027-01-02 drills, solar arrays, reactors and turrets count on each player's **own** limits, everything wears down, and three
+  players can drill one deposit: [own-things.md](own-things.md). The limits below are the team's.
 - **Phex**: "overall limits based on an command and a logistics attribute".
   **Choice** (to confirm): **command** caps how many structures a team keeps,
   sites included (3, +4 with the station); **logistics** caps how many

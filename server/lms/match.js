@@ -72,7 +72,7 @@ import { createGroups } from './groups.js';
 import { createEvents } from './events.js';
 import { NEWS, EVENTS as CALENDAR } from '../../games/lms/calendar.js';
 import { sectorCodes, longText, findPlaces } from '../../games/lms/places.js';
-import { STRUCT } from '../../games/lms/build.js';
+import { STRUCT, kOf, mendCost, ownKind } from '../../games/lms/build.js';
 import { rollLoot, takeLoot, buyLoot, wear, cleanCollection, winOwn, lootOf, RARITY } from '../../games/lms/treasure.js';
 import { nearHall } from '../../games/lms/hall.js';
 import { TESTER_CODE, REPORT_MAX } from '../../games/lms/tester.js';
@@ -99,6 +99,7 @@ export const ASK_S = 10;        // a phone waits this long for its match to come
 export const HOLD_S = 8;        // a match taken over waits this long for everybody
 export const COPY_MAX_S = 300;  // older copies are refused
 
+const MEND_UNDER = 0.95;   // Repair all leaves alone what is as good as new (choice)
 const FIGHTS = 20;   // the War tab's rows for the Wing, the team and PvE, at most each (choice)
 const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -481,8 +482,41 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   }
   // buildings lost while who built them is away: a line in their mail
   function losses(m) {
-    if (!mail || m.sys === null) return;
+    if (m.sys === null) return;
     for (const e of m.g.events) if (e.T > (m.trT ?? -1) && e.type === 'structLost') away(gx.builders.get(`${m.sys}:${e.id}`), `Pirates destroyed your ${STRUCT[e.kind].name.toLowerCase()} at ${sysName(m.sys, e.x, e.y)}`);
+    for (const e of m.g.events) if (e.T > (m.trT ?? -1) && e.type === 'fellApart') gx.lost(m.sys, e);
+  }
+  // saved by a teammate: it is theirs from now on (own-things.md)
+  function tookOver(m, sid, token) {
+    const key = `${m.sys}:${sid}`, was = gx.builders.get(key), s = m.g.structs.find((x) => x.id === sid);
+    gx.builder(m.sys, sid, token);
+    if (was && was !== token && s) tellThing(was, m.sys, `${m.g.P(m.seats.get(token).pid).name} saved your ${STRUCT[s.kind].name.toLowerCase()} at ${sysName(m.sys, s.x, s.y)}: it is theirs now`);
+  }
+  // about something you built: in your mail, unless you are there and see it
+  const tellThing = (token, sys, line) => {
+    if (!mail || matches.some((m) => m.sys === sys && m.seats.get(token)?.send)) return;
+    if (mail.report(token, line) && socks.has(token)) tellMail(token);
+  };
+  // what people built wears down everywhere (docs/lms/own-things.md): sleeping systems, the warnings, and how much each has in other systems
+  let wearIn = 0, farIn = 0;
+  function upkeep(dt) {
+    if ((wearIn -= dt) <= 0) {
+      wearIn = 60;
+      for (const id of [...gx.records.keys()]) if (!awake(id)) gx.wear(id);
+      for (const w of gx.warnings(matches)) {
+        const name = STRUCT[w.s.kind].name.toLowerCase(), at = sysName(w.sys, w.s.x, w.s.y);
+if (w.what === 'soon') tellThing(w.token, w.sys, `Your ${name} at ${at} falls apart in a few hours: repair it`);
+        else tellThing(w.token, w.sys, `Your ${name} at ${at} is below half its health: repair it`);
+      }
+    }
+    for (const f of gx.fellApart()) tellThing(f.token, f.sys, `Your ${STRUCT[f.kind].name.toLowerCase()} at ${sysName(f.sys, f.x, f.y)} fell apart: nobody repaired it`);
+    if ((farIn -= dt) <= 0) { farIn = 5; for (const m of systems()) for (const [token, s] of m.seats) if (s.send) setFar(m, token); }
+  }
+  const wornOf = (token) => gx.thingsOf(token, matches).filter(({ s }) => ownKind(s.kind) && s.built && !(s.rep > 0) && s.hp < kOf(s).hp * MEND_UNDER);
+  function setFar(m, token) {
+    const p = m.g.P(m.seats.get(token)?.pid); if (!p || p.away) return;
+    const n = gx.thingsOf(token, matches).filter((x) => x.sys !== m.sys && ownKind(x.s.kind) && !x.s.starter).length;
+    if (n !== (p.far ?? 0)) m.g.setFar(p.id, n);
   }
   // a character's own piece (docs/gear.md): everyone who fought a monster that went down, for the commander they are
   function ownPieces(m) {
@@ -607,7 +641,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (lounge.size && (standIn -= dt) <= 0) { standIn = STAND_S; tellStand(); }
       for (const m of matches) if (m.done) m.stand?.end();
       if (gx) for (const m of matches) if (!m.done && (m.sys !== null || m.mode === 'rift')) trophies(m);
-      if (gx) tellWar(dt);
+      if (gx) { tellWar(dt); upkeep(dt); }
       for (const m of matches) if (m.done && m.sys !== null) gx.sleep(m);   // asleep: its record stays
       matches = matches.filter((m) => !m.done);
       if (gx) tellWhere();
@@ -653,7 +687,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (!m) { say({ t: 'full' }); return false; }
         if (!m.join(token, send, name, team, carry)) { say({ t: 'no', name: 'join', why: 'that match is full' }); return false; }
         match = m; waiting.delete(send);
-        if (m.sys !== null) discover(m, token);
+        if (m.sys !== null) { discover(m, token); setFar(m, token); }
         const p = m.g.P(m.seats.get(token).pid); if (people) { people.touch(token, p.name, m.sys !== null ? p.team : null); social.met([token, ...[...m.seats].filter(([t, s]) => s.send && t !== token).map(([t]) => t)]); m.retag(token); }
         return true;
       }
@@ -696,6 +730,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
             if (m.name === 'giveWing' && !gx?.wings.of(token)) { say({ t: 'no', name: 'giveWing', why: 'You are in no Wing' }); return; }
             const r = match.command(token, m.name, m.args);
             if (m.name === 'giveWing' && r?.ok) for (const t of gx.wings.give(token, r.n) ?? []) tellWing(t);   // the Wing bank (wings.md step 3b)
+            if (m.name === 'repair' && r?.took && match.sys !== null) tookOver(match, m.args[0], token);
             if (m.name === 'build' && r?.ok && match.sys !== null) { gx.builder(match.sys, r.id, token); gx.wings.points(token, 'built'); }   // the 🏗 page's Mine across systems
             return;
           }
@@ -718,7 +753,21 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (!gx || match.sys === null) return;
           const p = match.g.P(match.seats.get(token)?.pid); if (!p) return;
           const sys = Number.isInteger(m.sys) && gx.gal.systems[m.sys] ? m.sys : null;
-          say({ t: 'built', ...gx.builtOf(p.team, token, matches, sys) });
+          say({ t: 'built', worn: wornOf(token).length, ...gx.builtOf(p.team, token, matches, sys) });
+        },
+        // everything of your own that is worn, in every system, as far as your bank pays: the worst first (own-things.md)
+        mend() {
+          if (!gx || match.sys === null) return;
+          const p = match.g.P(match.seats.get(token)?.pid); if (!p || p.away) return;
+          const list = wornOf(token).sort((a, b) => a.s.hp / kOf(a.s).hp - b.s.hp / kOf(b.s).hp);
+          const sum = {}, go = [];
+          for (const x of list) {
+            const cost = Object.entries(mendCost(x.s)); if (cost.some(([k, n]) => (p[k] ?? 0) < (sum[k] ?? 0) + n)) continue;
+            for (const [k, n] of cost) sum[k] = (sum[k] ?? 0) + n; go.push(x);
+          }
+          if (!go.length || !match.g.payMend(p.id, sum).ok) { say({ t: 'mended', n: 0, left: list.length }); return; }
+          for (const { sys, s, m } of go) if (m) m.g.mendFree(s.owner, s.id); else gx.mendAsleep(sys, s.id);
+          say({ t: 'mended', n: go.length, left: list.length - go.length, cost: sum });
         },
         // the Overview's War tab (docs/lms/hud.md): your team's fights in every system that is awake, your Wing's marked
         fights() {

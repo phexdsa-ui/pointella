@@ -120,7 +120,7 @@ try {
     w.alive = true; w.hp = g.monHp(w.kind, w); w.x = grid.x; w.y = grid.y;
     grid.lv = 2;
     check('level 2: it does not fight the guard', g.bld.turretHit(w, [{ owner: 3 }], 1) === 0);
-    grid.lv = 3;
+    grid.lv = 3; grid.hp = STRUCT[grid.kind].hp * 3;   // whole: under half it fights at half speed
     check('level 3: it fights its planet\'s guard when it wakes (16 a second at level 3)', g.bld.turretHit(w, [{ owner: 3 }], 1) === 16);
   }
 

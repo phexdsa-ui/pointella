@@ -31,7 +31,7 @@ import { skyPainter } from './sky-gl.js';
 import { BELT_LOOK, SKIES, rockLook, skyFor, skyLook } from './system-looks.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
-import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
+import { drawStructs, drawHaulers, drawPirates, drawPlan, drawNeeds } from './build-view.js';
 import { drawRift, drawWormholes } from './rift-view.js';
 import { drawAerie } from './aerie-art.js';
 import { drawWhales } from './whales.js';
@@ -135,6 +135,7 @@ export function createView(canvas, g, opts = {}) {
   let W = 0, H = 0, dpr = 1, T = 0;
   const view = {
     fightMarks: [], lens: null,
+    signs: [],   // what stands under worn structures of your team (build-view.js): [{ sid, x, y, w, h }]
     faces: [],   // the commanders' small pictures drawn this frame: [{ pid, x, y }]
     cam: { x: 0, y: 0, z: 0.2 }, selected: new Set(), field, marks, hover: null, planet: -1,   // planet: the selected body (planet-card.js)
     plan: null,   // the build ring's pick: { kind, x, y, team, bad, dep }, its range drawn round the spot (drawPlan)
@@ -307,7 +308,8 @@ export function createView(canvas, g, opts = {}) {
     lap?.('rocks');
     if (g.sys) drawWhales(ctx, g, { S, z: P.z, t: T, W, H });   // under all that can be tapped
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
-    if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
+    view.signs.length = 0;
+    if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H, me: opts.watch ? null : me, signs: view.signs });   // chill: sites and structures (build-view.js)
     if (g.toy) drawFair(ctx, g, { S, z: P.z, t: T, W, H, name: FAIRS[g.fair].name });   // a fair: its station or a big toy (fair-art.js)
     view.race?.draw(ctx, g, { S, z: P.z, t: T, W, H });   // the race for everybody, in the Racing fair's three colours (race-live.js)
     if (view.hall && g.sys) drawHallSite(ctx, g, view.hall, { S, z: P.z, t: T });   // a Wing hall place: the hall standing there (hall-site.js)
@@ -765,10 +767,11 @@ export function createView(canvas, g, opts = {}) {
 
   // over the system in 3D: what the picture under this canvas has not. Its rings and ways go into the picture itself (view.lens.ring, .line)
   function overlay(dt) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); view.faces.length = 0; const lens = view.lens, words = (size, base = 'middle') => { ctx.font = `500 ${size}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = base; };
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); view.faces.length = 0; view.signs.length = 0; const lens = view.lens, words = (size, base = 'middle') => { ctx.font = `500 ${size}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = base; };
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
     if (view.planet >= 0 && g.sys.bodies[view.planet]) { const p = g.sys.at(view.planet); dottedCircle(p.x, p.y, Math.max(lens.bodyR(view.planet) * 1.3, 16 / zAt(p.x, p.y)), BLUE, { step: 11, size: 2.2, spin: T * 0.6 }); }
     if (g.bld && view.plan) view.planDrawn = drawPlan(ctx, g, { S, z: P.z, t: T, W, H, lens }, view.plan);
+    if (g.bld) drawNeeds(ctx, g, { S, zAt, t: T, W, H, me, signs: view.signs, hidden: (x, y) => lens.hidden(x, y) });   // worn structures (own-things.md)
     for (const b of g.bonuses) {   // what it is, or when it comes back
       const z = zAt(b.x, b.y), [sx, sy] = S(b.x, b.y, 30); if (40 * z < 4 || !onScreen(sx, sy) || lens.hidden(b.x, b.y)) continue;
       if (b.active) drawIcon(ctx, b.kind === 'mod' ? b.mod : BONUS_ICON[b.kind], sx, sy, Math.max(13, Math.min(26, 40 * z)), T); else if (!b.loose) { words(11); ctx.fillStyle = C['ink-muted']; ctx.fillText(String(Math.max(0, Math.ceil(b.back - g.T))), sx, sy); }

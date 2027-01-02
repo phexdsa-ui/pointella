@@ -99,7 +99,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 47;   // 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
+export const RULES_VERSION = 48;   // 48: things of your own to build, three drills a deposit, decay (build.js); 47: Dot Coins, points and badges (points.js); 46: the fairs, where nobody builds (fairs.js); 45: main belts of ten shapes (belt-shapes.js); 44: the Aerie Guard patrols the home side (guard.js); 43: a limit of flags for each player (marks.js); 42: one fleet while you repair your ship at the start, its first solar array costs 30 ore (repair.js); 41: flags on the map (marks.js), formation flight (formation.js), rallies (rally.js); 40: the start, repairing your mothership (repair.js); its first solar array and raiders; 39: Darts attack 1.2 and hit points 4 (were 1 and 3); 38: 40 Darts, 20 Lances, 10 Wards a fleet, and fire split by the hit points left
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -535,7 +535,7 @@ export function createGame(opts = {}) {
     if (!chill || !p) return no(txt('not a chill seat'));
     p.away = false; p.merc = null; p.together = false; p.leader = false; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
-    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.pts = { ...(carry?.pts ?? freshPoints()) }; p.deeds = { ...carry?.deeds }; p.show = [...(carry?.show ?? [])]; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    p.treasures = 0; p.found = {}; p.xp = carry?.xp ?? 0; p.fix = carry?.fix ?? null; p.pts = { ...(carry?.pts ?? freshPoints()) }; p.deeds = { ...carry?.deeds }; p.show = [...(carry?.show ?? [])]; p.far = 0; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
     g.eco?.reset(p);   // a fresh bank
     p.comeback = [];
@@ -805,6 +805,10 @@ export function createGame(opts = {}) {
   // the 🏗 page's actions (built.md): mend a structure of your team, take your own down, and Defend:
   // your fleets at home fly to it
   g.repair = (pid, sid) => (g.bld ? g.bld.repair(pid, sid) : no(txt('only in a chill world')));
+  // the server's alone (the repair of everything you have in the galaxy, server/lms/match.js): what it costs, the mending, and how much you have in other systems
+  g.payMend = (pid, cost) => { const p = g.P(pid), C = Object.entries(cost ?? {}); if (!g.bld || !p || p.away || !C.length || C.some(([k, n]) => !(n > 0) || !((p[k] ?? 0) >= n))) return no('?'); for (const [k, n] of C) p[k] -= n; return yes({}); };
+  g.mendFree = (pid, sid) => (g.bld ? g.bld.mendFree(pid, sid) : no('?'));
+  g.setFar = (pid, n) => { const p = g.P(pid); if (!g.bld || !p || p.away || !(n >= 0)) return no('?'); p.far = Math.floor(n); return yes({}); };
   g.takeDown = (pid, sid) => (g.bld ? g.bld.takeDown(pid, sid) : no(txt('only in a chill world')));
   g.upgrade = (pid, sid) => (g.bld ? g.bld.upgrade(pid, sid) : no(txt('only in a chill world')));   // structure levels (levels.md)
   // the trading post (docs/lms/market.md): only while your mothership is at the Market

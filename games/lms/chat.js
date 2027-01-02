@@ -42,7 +42,7 @@ const YOU = txt('You');
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
-const PLACED = new Set(['guardHelp', 'mark', 'rallyAttack', 'msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built', 'mending', 'takenDown']);
+const PLACED = new Set(['guardHelp', 'mark', 'rallyAttack', 'msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'fellApart', 'built', 'mending', 'takenDown']);
 
 const STRIP = 300;      // px: a page this short on its side has the keyboard up
 const KEEP = 80;        // lines a tab keeps
@@ -89,8 +89,11 @@ export function eventLine(g, me, e) {
     case 'pirateDown': return e.pid === me ? [txt('You beat a pirate: +{loot} ore', { loot: e.loot }), team] : null;
     case 'haulerLost': return e.team === team ? [(mine ? (e.kind === 'convoy' ? txt('Pirates destroyed your convoy and its load') : txt('Pirates destroyed your drone and its load')) : (e.kind === 'convoy' ? txt('Pirates destroyed {name}\'s convoy and its load', { name: g.P(e.pid).name }) : txt('Pirates destroyed {name}\'s drone and its load', { name: g.P(e.pid).name }))), e.team] : null;
     case 'structLost': return e.team === team ? [(mine ? txt('Pirates destroyed your {name}', { name: lower(STRUCT[e.kind].name) }) : txt('Pirates destroyed {name}\'s {name2}', { name: g.P(e.pid).name, name2: lower(STRUCT[e.kind].name) })), e.team] : null;
+    case 'fellApart': return e.team === team ? [(mine ? txt('Your {name} fell apart: nobody repaired it', { name: lower(STRUCT[e.kind].name) }) : txt('{name}\'s {name2} fell apart: nobody repaired it', { name: g.P(e.pid).name, name2: lower(STRUCT[e.kind].name) })), e.team] : null;
     case 'built': return e.team === team ? [(mine ? txt('Your {name} stands', { name: lower(STRUCT[e.kind].name) }) : txt('{name}\'s {name2} stands', { name: g.P(e.pid).name, name2: lower(STRUCT[e.kind].name) })), e.team] : null;
-    case 'mending': return e.team === team ? [(mine ? txt(':repair: {who} are mending the {name}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), list: Object.entries(e.cost).map(([k, n]) => `${n} ${txt(k)}`).join(', ') }) : txt(':repair: {who} is mending the {name}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), list: Object.entries(e.cost).map(([k, n]) => `${n} ${txt(k)}`).join(', ') })), e.team] : null;
+    case 'mending': if (e.far) return null;
+      if (e.took != null && e.team === team) return [mine ? txt(':repair: You saved the {name}: it is yours now', { name: lower(STRUCT[e.kind].name) }) : e.took === me ? txt(':repair: {who} saved your {name}: it is theirs now', { who: who(e.pid), name: lower(STRUCT[e.kind].name) }) : txt(':repair: {who} saved a {name}: it is theirs now', { who: who(e.pid), name: lower(STRUCT[e.kind].name) }), e.team];
+      return e.team === team ? [(mine ? txt(':repair: {who} are mending the {name}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), list: Object.entries(e.cost).map(([k, n]) => `${n} ${txt(k)}`).join(', ') }) : txt(':repair: {who} is mending the {name}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), list: Object.entries(e.cost).map(([k, n]) => `${n} ${txt(k)}`).join(', ') })), e.team] : null;
     case 'networkLost': return e.team === team ? [txt(':monster: The guard woke first: {who} lost the suppression network site, half back to the team bank', { who: who(e.pid) }), e.team] : null;
     case 'networkDark': return e.team === team ? [txt(':energy: A suppression network went dark: no team energy left, its guard wakes in 30 s'), e.team] : null;
     case 'upgrading': return e.team === team ? [(mine ? txt(':upgrade: {who} are raising the {name} to level {lv}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), lv: e.lv, list: Object.entries(e.cost).map(([k, n]) => `${n} ${txt(k)}`).join(', ') }) : txt(':upgrade: {who} is raising the {name} to level {lv}: {list}', { who: who(e.pid), name: lower(STRUCT[e.kind].name), lv: e.lv, list: Object.entries(e.cost).map(([k, n]) => `${n} ${txt(k)}`).join(', ') })), e.team] : null;
