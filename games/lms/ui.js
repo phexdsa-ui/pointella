@@ -90,6 +90,7 @@ import { createSystemPage } from './system-page.js';
 import { enterFull } from '../../ui/fullscreen.js';
 import { createPlaceCard } from './place-card.js';
 import { createWhaleCard } from './whale-card.js';
+import { createMissions } from './missions-host.js';
 import { createDayClock } from './day-clock.js';
 import { createFlags } from './marks-view.js';
 import { createPartner } from './partner.js';
@@ -128,7 +129,7 @@ const ui = {
   get MAX_Z() { return MAX_Z; }, get net() { return net; }, get planetCard() { return planetCard; }, get planetOpen() { return planetOpen; },
   get toggle() { return toggle; }, get openRing() { return openRing; }, get skills() { return skills; }, get setMode() { return setMode; },
   get foldBuild() { return foldBuild; }, get openBuild() { return openBuild; }, openBuilt(sid) { builtToggle(true); builtView.show(sid); }, get openBrk() { return openBrk; }, get closeBrk() { return closeBrk; },
-  get overview() { return overview; }, get hereSys() { return hereSys; }, get sysInfo() { return sysInfo; }, get goPlace() { return goPlace; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get whaleCard() { return whaleCard; }, get flags() { return flags; }, get rally() { return rally; },
+  get overview() { return overview; }, get missions() { return missions; }, get hereSys() { return hereSys; }, get sysInfo() { return sysInfo; }, get goPlace() { return goPlace; }, get watchView() { return watchView; }, get fightTap() { return fightTap; }, get placeCard() { return placeCard; }, get whaleCard() { return whaleCard; }, get flags() { return flags; }, get rally() { return rally; },
   get card() { return card; }, get opening() { return opening; }, get PLAY_TEAM() { return PLAY_TEAM; }, get isOffline() { return isOffline; },
   get teamSize() { return teamSize; }, get seedNow() { return seedNow; }, get battleSize() { return battleSize; }, get riftTeam() { return riftTeam; },
   get takeSide() { return takeSide; }, get setFleet() { return setFleet; }, get shipPicks() { return shipPicks; }, get myFleet() { return myFleet; },
@@ -338,6 +339,8 @@ function updateTop() {
 }
 
 // ---------- help asks from your team (asks-view.js) ----------
+// the daily missions (missions-host.js), in the Overview
+const missions = createMissions({ game: () => g, me: () => ME, online: () => !!net, hint: (...a) => hint(...a) });
 const asks = createAsks(ui), { askShown, updateAsks, overview, war: warTab } = asks;
 
 // ---------- what a tap on the map means (aim.js) ----------
@@ -552,8 +555,8 @@ let mapVoice = null; const theVoice = () => (mapVoice ??= createVoice({ base: '.
 // the crew's stories (crew-view.js, docs/lms/crew.md): the first time you play a day Future says which of them wants to talk; you talk to them inside, or on the Crew page from your own window
 const crew = createCrewView({ before: $('hud'), online: () => online() && !!conn?.tales, ask: (have, tell) => conn?.tales?.(have, tell), go: () => goInside(null), voice: theVoice,
   ready: () => running && !PRACTICE && (!TEST || q.has('tales')) && g?.mode === 'chill' && $('start').hidden && !repair.scene && !opening?.isOn && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id === 'map',
-  onChange: () => { callers(); if (ownWin.isOpen) ownWin.refresh(); } });
-setInterval(() => crew.tick(), 1500);
+  onTalked: () => missions.talked(), onChange: () => { callers(); if (ownWin.isOpen) ownWin.refresh(); } });
+setInterval(() => { crew.tick(); missions.tick(); }, 1500);
 // your commander (commander.js, docs/gear.md): on this phone; with "In my frame" on, they are your frame's picture,
 // and online others see them: by your name on the map, in the Wing page, large on a tap (commander-card.js)
 let commander = loadCommander(localStorage), cmdTimer = 0, cmdSent = '';
@@ -882,7 +885,7 @@ function loop(now) {
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   if (now > shipAt) { shipAt = now + 500; shipShow(); }
-  planetCard?.read(); chat.read();   // before view.frame, which empties the events
+  planetCard?.read(); missions.read(); chat.read();   // before view.frame, which empties the events
   arenaHost.tick(dt); standHost.tick(); marketHost.tick(dt); raceHost.tick(dt); view.race = raceHost.live; if (galView?.isOpen) galView.setRace(raceHost.live);
   music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
   repair.frame(now);   // the start, repairing your ship (repair-view.js)
@@ -1100,7 +1103,7 @@ function openNet() {
       const n = cleanName(name); if (n) { $('netName').value = n; netName(); }
       peopleView.close(); peopleView.noGroups(); openNet(); showLobby(); hint(others ? txt('Your other phones are signed out') : txt('Welcome back{more}', { more: n ? `, ${n}` : '' }), 3000);
     },
-    onLooks: (m) => looksGot(m), onTales: (m) => crew.take(m), onOther: () => crew.forget(),
+    onLooks: (m) => looksGot(m), onTales: (m) => crew.take(m), onMissions: (m) => missions.take(m), onOther: () => crew.forget(),
     onEvents: (m) => aerieView.take(m),
     onAnalysed(m) { const done = analysed; analysed = null; done?.(m.id ?? { why: m.why }); },
     onRace: (m) => raceHost.take(m), onArena: (m) => arenaHost.take(m), onStand: (m) => standHost.take(m), onMarket: (m) => marketHost.take(m),
@@ -1596,7 +1599,7 @@ showAlways();
 $('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { profile, pointsView, raceHost, arenaHost, standHost, marketHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, whaleCard, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
+  window.__lms = { profile, pointsView, raceHost, arenaHost, standHost, marketHost, get voice() { return mapVoice; }, flags, rally, langKeys, peopleView, translate, news, get boot() { return boot; }, get logoFilm() { return logoPlaying(); }, music, aerieView, fairView, gameDoors, brawlDoor, simDoor, insideDoor, ship, storyDoor, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, fightPage, systemPage, placeCard, whaleCard, missions, goPlace, hereSys, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, depot, crew, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return minimap.miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, closeAim, overview, ownWin, pictureFit, get ringFid() { return bar.ringFid; }, get brkPid() { return skills.brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

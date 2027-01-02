@@ -24,7 +24,7 @@ const AI = 'future'; // who brings the word
 const aboard = (id) => SMALL.includes(id);   // they stand in the rooms (src/station/people.js)
 const GAP_MS = 700, READ_MS = (s) => 1400 + s.length * 45;   // between two lines; how long one without a voice stays before the next
 
-export function createCrewView({ before, host = document.body, ready = () => false, online = () => false, ask = () => {}, go = () => {}, voice = () => null, onChange = () => {}, store = globalThis.localStorage, today = () => dayOf(), rand = () => Math.random() } = {}) {
+export function createCrewView({ before, host = document.body, ready = () => false, online = () => false, ask = () => {}, go = () => {}, voice = () => null, onChange = () => {}, onTalked = () => {}, store = globalThis.localStorage, today = () => dayOf(), rand = () => Math.random() } = {}) {
   const doc = host.ownerDocument, view = doc.defaultView;
   const win = createWindow({ id: 'crew', before, doc, html: `<div class="cw-in pt-panel">
   <div class="cw-top"><i class="ti" data-ic="team"></i><b class="cw-title">Crew</b><button class="pt-key cw-close" data-ic="close" title="Close" aria-label="Close"></button></div>
@@ -79,7 +79,7 @@ export function createCrewView({ before, host = document.body, ready = () => fal
     view.clearTimeout(timer); said?.stop?.(); said = null; telling.since = from; telling.wait = READ_MS(lines[i]);
     const p = tag('p', '', txt(lines[i])), log = $('.cw-lines'); for (const x of log.children) x.classList.add('old'); log.append(p); log.scrollTop = log.scrollHeight;
     $('.cw-next').textContent = i < lines.length - 1 ? txt('Next') : txt('Done');
-    if (i === lines.length - 1) { talkedTo(tales, who, n, today()); keep(); dots($('.cw-who .cw-dots'), who); if (online()) ask(tales, false); }
+    if (i === lines.length - 1) { talkedTo(tales, who, n, today()); keep(); dots($('.cw-who .cw-dots'), who); if (online()) ask(tales, false); onTalked(); }
     // the next line comes by itself: when the voice is through, else after time to read; the last one stays
     const on = () => { if (mine !== turn) return; if (said ? !said.done() : performance.now() - from < telling.wait) { timer = view.setTimeout(on, 100); return; } if (i < lines.length - 1) timer = view.setTimeout(() => mine === turn && api.next(), GAP_MS); };
     Promise.resolve(voice()?.play(who, lines[i])).then((l) => { if (mine !== turn) { l?.stop(); return; } said = l ?? null; }).catch(() => {}).then(on);

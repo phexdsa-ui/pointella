@@ -54,6 +54,7 @@ import { WAR } from '../../games/lms/war.js';
 import { createWings, createIds } from './wings.js';
 import { guardCount } from '../../games/lms/guard.js';
 import { newCollection, cleanCollection, decoOf, ownsGear } from '../../games/lms/treasure.js';
+import { cleanMissions, freshMissions } from '../../games/lms/missions.js';
 import { cleanSent, seenBy } from '../../games/lms/commander.js';
 
 export const MAX_AWAKE = 24;     // systems awake at once (choice: each runs its whole world every tick)
@@ -97,6 +98,9 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       return true;
     },
     scan(token, sys, k) { const p = people.get(token); if (!p) return; ((p.scans ??= {})[sys] ??= []).push(k); at = Date.now(); },
+    // the daily missions (games/lms/missions.js): theirs, and that they changed
+    missionsOf(token) { const p = people.get(token); return p ? (p.missions ??= freshMissions()) : null; },
+    touched() { at = Date.now(); },
     scansOf: (token, sys) => people.get(token)?.scans?.[sys] ?? [],
     knows(token, sys) { const p = people.get(token); return !!p && (!!p.known?.includes(sys) || startsOf(gal, p.team).includes(sys)); },
     foundOf(token) { const p = people.get(token); return p ? [...new Set([...startsOf(gal, p.team), ...(p.known ?? [])])] : []; },
@@ -283,7 +287,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
         const p = e[1] ?? {};
         if (!TEAMS.some((t) => t.id === p.team) || !gal.systems[p.sys]) continue;
         people.set(e[0], { team: p.team, sys: p.sys, carry: cleanCarry(p.carry), ...(typeof p.out === 'number' && p.out > 0 && { out: Math.min(p.out, now()) }),
-          ...(Array.isArray(p.known) && p.known.length && { known: [...new Set(p.known.filter((i) => Number.isInteger(i) && gal.systems[i]))] }), ...(p.warden === true && { warden: true }), ...scansIn(p.scans) });
+          ...(Array.isArray(p.known) && p.known.length && { known: [...new Set(p.known.filter((i) => Number.isInteger(i) && gal.systems[i]))] }), ...(p.warden === true && { warden: true }), ...scansIn(p.scans), ...(p.missions && { missions: cleanMissions(p.missions) }) });
       }
       if (Array.isArray(c.lit)) for (const t of c.lit) if (isTeam(t)) lit.add(t);
       if (Array.isArray(c.opened)) c.opened.forEach((list, team) => { if (opened[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && WALL_IDS.includes(e[0]) && e[0] !== 'warden' && !opened[team].has(e[0])) opened[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });

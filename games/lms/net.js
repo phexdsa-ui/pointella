@@ -80,6 +80,7 @@
 //                       onTranslator(yes) at every connection: this server has a translator
 //   net.calendar(m)     the events (docs/lms/events.md): {} asks for them, else { do, ... }; onCalendar({ now, leads, list, done, said })
 //   net.notices(m)      your Wing's notices (docs/lms/wings.md): {} asks for them, else { do, ... }; onNotices({ leads, muted, list, done, said })
+//   onMissions({ sets, news })   your daily missions (missions-host.js): at each start, and when something counted
 //   net.tales(have, ask)   the crew's stories (tales.js): what this phone knows; ask: the day's first time. Then onTales({ kept, tales, fresh }).
 //                       onOther(): this phone is another person now, or a stranger
 //   net.erase()         everything the server has of you goes; then onErased(), a stranger from the next connection on
@@ -109,7 +110,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onTales = () => {}, onNotices = () => {}, onRace = () => {}, onArena = () => {}, onStand = () => {}, onMarket = () => {}, onNumbers = () => {}, onOther = () => {}, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onLit = () => {}, onOpened = () => {}, onBuilt = () => {}, onMended = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onChains = () => {}, onChain = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
+export function createNet({ url, onTales = () => {}, onMissions = () => {}, onNotices = () => {}, onRace = () => {}, onArena = () => {}, onStand = () => {}, onMarket = () => {}, onNumbers = () => {}, onOther = () => {}, myShips = () => null, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onLit = () => {}, onOpened = () => {}, onBuilt = () => {}, onMended = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, onMe = () => {}, onCode = () => {}, onRecovered = () => {}, onGoogle = () => {}, onWho = () => {}, onPeople = () => {}, onPerson = () => {}, onChains = () => {}, onChain = () => {}, onMail = () => {}, onCalendar = () => {}, onGroups = () => {}, onGroup = () => {}, onGroupLine = () => {}, onTranslator = () => {}, onTranslated = () => {}, onMailed = () => {}, onErased = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -229,7 +230,7 @@ export function createNet({ url, onTales = () => {}, onNotices = () => {}, onRac
     wtick(m) { if (net.watched?.match === m.match) net.watched.rep.take(m); },
     lit(m) { if (net.g?.P(net.pid)?.team !== m.team || net.lit) return; net.lit = true; onLit(m); },
     opened(m) { if (!net.opened || (!m.mine && net.g?.P(net.pid)?.team !== m.team) || net.opened.has(m.wall)) return; net.opened.add(m.wall); onOpened(m); },
-    tales: (m) => onTales(m),
+    tales: (m) => onTales(m), missions: (m) => onMissions(m),
     looks(m) { net.looks = m.looks ?? null; onLooks(m); },
     analyse(m) { onAnalysed(m); },
     events(m) { onEvents(m); },

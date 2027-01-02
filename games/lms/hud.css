@@ -289,9 +289,8 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #overview h3 { margin: 0 0 6px; font: 400 17px/1.2 var(--font-display); text-align: center; }
 #overview .top:not(:empty) { margin-bottom: 8px; } #overview .pt-tabs { flex: none; margin-bottom: 8px; } #overview .pt-tab { position: relative; flex: 1 1 auto; } #overview h4[hidden] { display: none; } #overview .pt-tab b { position: absolute; left: calc(50% + 8px); top: 5px; min-width: 16px; box-sizing: border-box; padding: 2px 4px; border-radius: 9px; background: var(--mood-rose); color: #fff; text-align: center; }
 /* six tabs: in two rows where one has no room for the words, low screens keep one row and only the open one's word */
-#overview .pt-tabs:not(.subs) { flex-wrap: wrap; row-gap: 4px; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 30%; }
-@media (min-width: 700px) { #overview .pt-tabs:not(.subs) .pt-tab { min-width: 0; } }
-@media (max-height: 420px) { #overview .pt-tabs:not(.subs) { flex-wrap: nowrap; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 44px; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) span { display: none; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) b { left: calc(50% + 4px); } }
+#overview .pt-tabs:not(.subs) { flex-wrap: wrap; row-gap: 4px; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 22%; }   /* seven: four and three */
+@media (max-height: 420px) { body { --ov-w: calc(min(352px, 86vw) + var(--in-l, 0px)); } #overview .pt-tabs:not(.subs) { flex-wrap: nowrap; gap: 2px; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 44px; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) span { display: none; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) b { left: calc(50% + 4px); } }
 #overview .subs b { position: static !important; } #overview .subs .pt-tab { flex: 1 1 auto; min-width: 0; padding: 0 3px; gap: 4px; font-size: 11px; } #overview .subs .pt-tab b { padding: 2px 4px; } #overview .subs[hidden] { display: none; }
 #overview .none { margin: 18px 0; text-align: center; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); } @media (max-height: 420px) { #overview h3 { display: none; } }
 #overview .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -304,7 +303,10 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 #overview .fold button:focus-visible { outline: 2px solid var(--dot); outline-offset: 1px; }
 #overview .r { display: flex; align-items: center; gap: 8px; min-height: 52px; font: 500 14px/1.2 var(--font-text); }
 #overview .tx { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; align-items: baseline; } #overview .nm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; min-height: 22px; overflow-wrap: anywhere; } #overview .nm .ti { width: 22px; height: 22px; } #overview .nm > span { font: 500 14px/1.2 var(--font-text); }
-#overview .r > .pt-key[hidden] { display: none; }
+#overview .r > .pt-key[hidden], #overview .r:not(.done) > .ti:not(:first-child), #overview .sb[hidden] { display: none; }
+#overview .sb { grid-column: 1 / 3; color: var(--ink-muted); font: 500 12px/1.2 var(--font-text); }
+#overview .r.task { min-height: 46px; box-sizing: border-box; margin: 5px 0; padding: 6px 12px 6px 8px; border-radius: 14px; background: var(--night-700); } #overview .r.task .nm { min-height: 0; } #overview .r.task .tx { gap: 3px 8px; }
+#overview .r.task.done { background: color-mix(in srgb, var(--mood-mint) 22%, var(--night-800)); } #overview .r.task.gift { background: none; border: 1px solid var(--rim); } #overview .r.gift .nm { color: var(--mood-amber); }
 #overview .nm > .fc { width: 22px; height: 22px; border-radius: 50%; background: center / cover; }
 #overview .nm > .no { min-width: 22px; height: 22px; box-sizing: border-box; border: 1.5px solid var(--rim-strong); border-radius: 11px; padding: 0 5px; font: 400 12px/20px var(--font-display); text-align: center; }
 #overview small { font: 400 12px/1 var(--font-display); color: var(--ink-muted); }

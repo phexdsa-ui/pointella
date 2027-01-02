@@ -65,6 +65,7 @@ import { createStand } from './stand.js';
 import { createMarket } from './market.js';
 import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
+import { count, deedsFor, giftKind, visit } from '../../games/lms/missions.js';
 import { cleanTales, mergeTales, contactToday, dayOf } from '../../games/lms/tales.js';
 import { createSocial } from './social.js';
 import { createMail, MAIL } from './mail.js';
@@ -485,7 +486,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     for (const [t, tell] of socks) if (mate(t) && !who.mutes(t, token)) tell({ ...line, me: t === token });
   }
   const warText = () => JSON.stringify({ t: 'war', ...gx.warOf() });
-  let warSaid = '', warIn = 60;
+  let warSaid = '', warIn = 60, dayIn = 20;
   // step 6 (wings.md): trophies, earned by the Wings of the people on the side that did it (one each, choice):
   // a prize taken (banner), a monster beaten in the core (wreck), a Rift Breach won (shard); the vault comes with it
   function trophy(m, team, kind, what) {
@@ -550,8 +551,27 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       }
     }
   }
+  // the daily missions (games/lms/missions.js, docs/lms/missions.md): kept for each person, counted from what happens in the game, given at once
+  const tellMissions = (token, news) => { const ms = gx?.missionsOf(token); if (ms) socks.get(token)?.({ t: 'missions', sets: ms.sets.filter((s) => s.until > now()).map(({ until, ...s }) => ({ ...s, left: Math.round((until - now()) / 1000) })), ...(news && { news }) }); };
+  function missionDay(token, tell = false) { const ms = gx?.missionsOf(token); if (!ms) return; const is = visit(ms, token, now()); if (is) gx.touched(); if (is || tell) tellMissions(token); }
+  function missionDone(m, token, task, n = 1) {
+    const ms = gx?.missionsOf(token), pid = m.seats.get(token)?.pid; if (!ms || pid === undefined) return;
+    const r = count(ms, task, n, now()); if (!r) return; gx.touched();
+    for (const q of r.gifts) { m.g.grant(pid, 'coins', q.coins); if (q.treasure) m.g.grant(pid, 'treasure', q.treasure, giftKind(token, q.day)); }
+    tellMissions(token, { done: r.done, gifts: r.gifts });
+  }
+  const counted = new WeakSet();   // events by command have the time of the step before, so each is looked at by itself
+  function missionDeeds(m) {
+    if (m.sys === null) return; let of = null;
+    for (const e of m.g.events) {
+      if (counted.has(e)) continue; counted.add(e); const list = deedsFor(e); if (!list.length) continue;
+      of ??= new Map([...m.seats].filter(([, s]) => s.send).map(([token, s]) => [s.pid, token]));
+      for (const [pid, task, n] of list) if (of.has(pid)) missionDone(m, of.get(pid), task, n);
+    }
+  }
   function trophies(m) {
     losses(m);
+    missionDeeds(m);
     ownPieces(m);
     if (m.sys !== null && gx.gal.systems[m.sys]?.zone === 'core') for (const e of m.g.events) {
       if (e.T <= (m.trT ?? -1)) continue;
@@ -667,6 +687,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (lounge.size && (standIn -= dt) <= 0) { standIn = STAND_S; tellStand(); }
       for (const m of matches) if (m.done) m.stand?.end();
       if (gx) for (const m of matches) if (!m.done && (m.sys !== null || m.mode === 'rift')) trophies(m);
+      if (gx && (dayIn -= dt) <= 0) { dayIn = 20; for (const m of systems()) for (const [token, s] of m.seats) if (s.send) missionDay(token); }   // the next set at 00:00 UTC
       if (gx) { tellWar(dt); upkeep(dt); }
       for (const m of matches) if (m.done && m.sys !== null) gx.sleep(m);   // asleep: its record stays
       matches = matches.filter((m) => !m.done);
@@ -714,7 +735,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (carry && m.sys !== null) carry = { ...carry, scanned: gx.scansOf(token, m.sys) };   // what they scanned here before
         if (!m.join(token, send, name, team, carry)) { say({ t: 'no', name: 'join', why: 'that match is full' }); return false; }
         match = m; waiting.delete(send);
-        if (m.sys !== null) { discover(m, token); setFar(m, token); }
+        if (m.sys !== null) { discover(m, token); setFar(m, token); missionDay(token, true); if (m.g.fair != null) missionDone(m, token, 'fair'); }
         const p = m.g.P(m.seats.get(token).pid); if (people) { people.touch(token, p.name, m.sys !== null ? p.team : null); social.met([token, ...[...m.seats].filter(([t, s]) => s.send && t !== token).map(([t]) => t)]); m.retag(token); }
         return true;
       }
@@ -990,6 +1011,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (!people) { say({ t: 'tales', kept: false }); return; }
           const day = dayOf(now()), s = mergeTales(cleanTales(people.touch(token).tales), cleanTales(m.have), day), fresh = m.ask === true ? contactToday(s, day) : null;
           people.tales(token, s); say({ t: 'tales', kept: true, tales: s, fresh });
+          if (m.ask === false && s.talked === day && match?.sys != null) missionDone(match, token, 'talk');   // a talk is through, also one heard again
         },
         // friends and the blacklist (social.js): do undefined asks for the page, look for one person
         people(m) {

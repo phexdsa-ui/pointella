@@ -14,7 +14,7 @@ that tells something for a moment lies over them: they fade meanwhile. While Fut
 | Points | Where from | What for |
 | --- | --- | --- |
 | Dot Coins | opening a treasure: 10 common, 25 rare, 60 epic, 150 legendary, none for junk; 3 to 15 for a piece of junk Ivan sells ([market.md](market.md)) | the market, later |
-| Mission | 24 to begin with, full at 48, one comes back every 60 minutes | missions, roadmap step 4 |
+| Mission | 24 to begin with, full at 48, one comes back every 60 minutes | missions for points ([missions.md](missions.md)) |
 | Exploration | the same | discovering a system: 4 ([galaxy.md](galaxy.md), "Your map is your own"), scanning a planet or a moon: 2 ([planets.md](planets.md#scanning-built-rules-version-52)) |
 | Team | events of the day, roadmap step 4 | later |
 

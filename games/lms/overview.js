@@ -10,6 +10,7 @@
 //        act: { go: {x, y, wide} } look there, as far off as shows that width | { boost: fleet id } | { pick: [fleet ids] } | { ask: id } | { mercs: true }
 //        a group's sub: the tab inside it belongs to; ghost: only there for its none, the words when that tab is empty; fold: a heading that folds
 //        its rows, with crest, kinds (icons while shut), open (at first), keep (shown without rows), star { on, go, word }
+//        missions: the daily missions (missions-host.js); a row's prog: { n, goal } in place of a time, sub: a line under its name, done: with a tick
 //        war: the War tab's groups { title, sub, none, rows } (war-tab.js), each a tab of its own inside; a row's vs: { own, their, k, a, b }:
 //        both sides' ships, your share of them and the two colours, in place of a time
 //        tab: which of TABS a group is in; none: over them all (help asks)
@@ -31,9 +32,10 @@ import { countdown, t as txt, lower, tn as txn } from '../../ui/text.js';
 
 // a fleet's state in icons where one alone does not say it: on its way to the rally, in its place there
 const DOES = { rallying: ['send', 'fl-rally'], rally: ['fl-rally', 'ok'] };
-export function overviewRows(g, me, { asks = [], flags = [], war = [] } = {}) {
+export function overviewRows(g, me, { asks = [], flags = [], war = [], missions = [] } = {}) {
   const p = g.P(me), out = [], add = (title, icon, rows, tab) => { if (rows.length) out.push({ title, icon, tab, rows }); };
   add(txt('Help asks'), 'help', asks.map((a) => ({ id: `a${a.id}`, icon: a.icon, text: a.text, bits: [{ t: a.name ?? a.text }], left: a.left, key: txt('Go'), ki: 'pin', act: { ask: a.id } })));
+  out.push(...missions);
   for (const f of flags) if (f.rows.length || f.ghost || f.keep) out.push({ ...f, icon: f.icon ?? 'flag', tab: 'flags' });
   for (const f of war) out.push({ ...f, icon: 'attack', tab: 'war' });
   // your team's sites and next levels: the convoy's way there, or a ruin's repair
@@ -70,7 +72,7 @@ export function overviewRows(g, me, { asks = [], flags = [], war = [] } = {}) {
 }
 // what the tab counts: all that runs, not what waits at home or is ready
 // Phex: "overview needs tabs inside"
-export const TABS = [['fleets', 'send', () => txt('Fleets')], ['war', 'attack', () => txt('War')], ['flags', 'flag', () => txt('Flags')], ['build', 'build', () => txt('Building')], ['mercs', 'merc', () => txt('Mercs')], ['crew', 'people', () => txt('Crew')]];
+export const TABS = [['missions', 'mp', () => txt('Missions')], ['fleets', 'send', () => txt('Fleets')], ['war', 'attack', () => txt('War')], ['flags', 'flag', () => txt('Flags')], ['build', 'build', () => txt('Building')], ['mercs', 'merc', () => txt('Mercs')], ['crew', 'people', () => txt('Crew')]];
 // the tabs inside War and Flags
 const SUBS = { wing: ['wing', () => txt('Wing')], team: ['team', () => txt('Team')], pve: ['monster', () => txt('PvE')] };
 const countOf = (groups) => groups.reduce((n, q) => n + (q.tab === 'war' ? q.rows.length : running([q])), 0);
@@ -79,13 +81,13 @@ export const running = (groups) => groups.filter((q) => q.tab !== 'war').reduce(
 const DOTS = `<span class="tri">${'<i></i>'.repeat(6)}</span>`;
 export function createOverview({ tab, panel, veil, rows, act, all = () => true }) {
   const first = new Map();   // row id -> the most seconds it ever had left
-  let on = false, last = -1e9, at = TABS[0][0];
+  let on = false, last = -1e9, at = 'fleets', chosen = false;   // chosen: you picked a tab; until then it opens on the missions, or on the fleets with any out (choice)
   const subOf = {}, folds = new Map();   // the tab inside you picked, for War and for Flags; the folds you opened or shut
   tab.innerHTML = `${DOTS}<b class="cnt" hidden></b>`; panel.innerHTML = `<h3>${txt('Overview')}</h3><div class="top"></div><nav class="pt-tabs stack" role="tablist">${TABS.map(([id, ic, word]) => `<button class="pt-tab" role="tab" data-tab="${id}" data-ic="${ic}"><span>${word()}</span><b></b></button>`).join('')}</nav><nav class="pt-tabs subs" role="tablist" hidden></nav><div class="body" role="tabpanel"></div>`; dotIcons(panel);
   const body = panel.querySelector('.body'), top = panel.querySelector('.top'), picks = [...panel.querySelectorAll('.pt-tab')], subs = panel.querySelector('.subs'), none = Object.assign(document.createElement('p'), { className: 'none', textContent: txt('Nothing here right now') }), cnt = tab.querySelector('.cnt');
   const arrow = () => { (on ? [0, 1, 1, 0, 0, 1] : [1, 0, 0, 1, 1, 0]).forEach((v, i) => tab.firstChild.children[i].classList.toggle('o', !!v)); const t = on ? txt('Close the overview') : txt('Overview: all that is running'); tab.title = t; tab.setAttribute('aria-label', t); tab.setAttribute('aria-expanded', String(on)); };
-  function set(v) { if (v === on) return; on = v; panel.hidden = veil.hidden = !on; tab.classList.toggle('open', on); arrow(); last = -1e9; api.tick(performance.now()); if (!on) { body.replaceChildren(); top.replaceChildren(); } }
-  function show(id) { if (at !== id) { at = id; body.replaceChildren(); body.scrollTop = 0; } last = -1e9; api.tick(performance.now()); }
+  function set(v) { if (v === on) return; on = v; if (v && !chosen) { const groups = rows(); at = groups.some((q) => q.tab === 'missions') && !running(groups) ? 'missions' : 'fleets'; } panel.hidden = veil.hidden = !on; tab.classList.toggle('open', on); arrow(); last = -1e9; api.tick(performance.now()); if (!on) { body.replaceChildren(); top.replaceChildren(); } }
+  function show(id) { chosen = true; if (at !== id) { at = id; body.replaceChildren(); body.scrollTop = 0; } last = -1e9; api.tick(performance.now()); }
   function bit(b) {
     if (b.i) { const s = document.createElement('span'); s.innerHTML = ti(b.i); return s.firstChild; }
     if (b.face) { const e = document.createElement('span'); e.className = 'fc'; e.style.backgroundImage = `url("${portraitOf(b.face)}")`; return e; }
@@ -95,25 +97,26 @@ export function createOverview({ tab, panel, veil, rows, act, all = () => true }
     let el = panel.querySelector(`[data-row="${r.id}"]`);
     if (!el) {
       el = document.createElement('div'); el.className = 'r'; el.dataset.row = r.id;
-      el.innerHTML = `${r.icon ? ti(r.icon) : ''}<span class="tx"><span class="nm"></span><small></small><span class="bar"><i></i></span></span><button class="pt-key"></button>`; dotIcons(el);
+      el.innerHTML = `${r.icon ? ti(r.icon) : ''}<span class="tx"><span class="nm"></span><small></small><span class="sb"></span><span class="bar"><i></i></span></span>${ti('ok')}<button class="pt-key"></button>`; dotIcons(el);
       el.lastChild.addEventListener('click', () => { const a = el.act; if (a && act(a) !== false) set(false); });
     }
     el.act = r.act;
     const put = (sel, t) => { const q = el.querySelector(sel); if (q.textContent !== t) q.textContent = t; };
     const nm = el.querySelector('.nm'), sign = JSON.stringify(r.bits ?? r.text); if (nm.dataset.k !== sign) { nm.dataset.k = sign; nm.replaceChildren(...(r.bits ?? [{ t: r.text }]).map(bit)); dotIcons(nm); }
     if (el.title !== r.text) { el.title = r.text; nm.setAttribute('role', 'img'); nm.setAttribute('aria-label', r.text); }
-    put('small', r.vs ? `${r.vs.own} : ${r.vs.their}` : r.left == null ? '' : countdown(r.left)); const kb = el.lastChild; kb.hidden = !r.key; const where = r.act?.go ? xyText(r.act.go.x, r.act.go.y) : r.act?.place ? r.at : '';
+    el.classList.toggle('done', !!r.done); el.classList.toggle('gift', !!r.gift); el.classList.toggle('task', !!r.prog); put('.sb', r.sub ?? ''); el.querySelector('.sb').hidden = !r.sub;
+    put('small', r.done ? '' : r.prog ? `${r.prog.n}/${r.prog.goal}` : r.vs ? `${r.vs.own} : ${r.vs.their}` : r.left == null ? '' : countdown(r.left)); const kb = el.lastChild; kb.hidden = !r.key; const where = r.act?.go ? xyText(r.act.go.x, r.act.go.y) : r.act?.place ? r.at : '';
     if (r.key && kb.dataset.k !== r.ki) { kb.dataset.k = r.ki; kb.title = r.key; kb.innerHTML = `${ti(r.ki)}<span></span>`; dotIcons(kb); }
     if (r.key && kb.lastChild.textContent !== where) { kb.lastChild.textContent = where; kb.setAttribute('aria-label', where ? `${r.key}, ${where}` : r.key); }
     const most = Math.max(first.get(r.id) ?? 0, r.left ?? 0); first.set(r.id, most);
-    const bar = el.querySelector('.bar'); bar.hidden = r.left == null && !r.vs; bar.firstChild.style.width = `${r.vs ? Math.round(r.vs.k * 100) : most ? Math.round((1 - r.left / most) * 100) : 0}%`;
+    const bar = el.querySelector('.bar'); bar.hidden = r.done || (r.left == null && !r.vs && !(r.prog?.goal > 1)); bar.firstChild.style.width = `${r.prog ? Math.round(r.prog.n / r.prog.goal * 100) : r.vs ? Math.round(r.vs.k * 100) : most ? Math.round((1 - r.left / most) * 100) : 0}%`;
     if (r.vs) { bar.style.setProperty('--ov-a', r.vs.a); bar.style.setProperty('--ov-b', r.vs.b || 'var(--mood-coral)'); }
     return el;
   }
   function draw(groups) {
     for (const b of picks) {
       const id = b.dataset.tab, mine = groups.filter((q) => q.tab === id), n = countOf(mine), s = n ? (n > 99 ? '99' : String(n)) : '';
-      b.hidden = !(mine.length || id === 'fleets' || id === 'war' || id === 'flags' || all()); if (b.hidden && at === id) at = TABS[0][0];
+      b.hidden = !(mine.length || id === 'fleets' || id === 'war' || id === 'flags' || (id !== 'missions' && all())); if (b.hidden && at === id) at = 'fleets';
       if (b.lastChild.textContent !== s) b.lastChild.textContent = s;
     }
     for (const b of picks) { const is = b.dataset.tab === at; b.classList.toggle('on', is); b.setAttribute('aria-selected', String(is)); }

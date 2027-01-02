@@ -81,8 +81,9 @@ export function powerOf({ ships = 0, level = 1, built = 0, gear = 0 }) {
 }
 
 export function installPoints(g) {
-  g.grant = (pid, kind, n) => {
+  g.grant = (pid, kind, n, key = 'wyrm') => {   // kind 'treasure': key says whose (treasure.js), like one a monster leaves
     const p = g.P(pid); n = Math.trunc(n);
+    if (kind === 'treasure') { if (!p?.pts || p.away || !(n > 0)) return { ok: false, why: '?' }; p.treasures += n; p.found = { ...p.found, [key]: (p.found[key] ?? 0) + n }; return { ok: true, n: p.treasures }; }
     if (!p?.pts || p.away || !KINDS.includes(kind) || !n) return { ok: false, why: '?' };
     if (p.pts[kind] + n < 0) return { ok: false, why: txt('You have only {n}', { n: p.pts[kind] }) };
     p.pts[kind] = Math.min(MAX, p.pts[kind] + n);
