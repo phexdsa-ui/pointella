@@ -48,7 +48,7 @@ chandeliers, silver organ pipes in a white temple front with golden columns. Fou
 - **Vesper turns round** to the guests in the march (`facing`), as is the custom, and conducts their clapping: soft, then loud.
 - **Vesper's sleeves** (`hollow`): her coat came with a flat lid at each wrist; it is darkened, so one looks into the sleeve.
 - **No strobe**, as in the New Year film.
-- **A phone** (`light`): only Ivan and Future are whole, as at the party; everybody else is their small model, with fewer guests drawn whole, less confetti, and the lean light of the party film (engine.md). The room, palace, statues and musicians come in their `-low` files, and from outside the stars, the statues and the walls under the balcony are not drawn. The test holds it to 550 MB of graphics memory and 2.5 million triangles a picture.
+- **A phone** (`light`): only Ivan and Future are whole, as at the party; everybody else is their small model (Delinda in the ball gown, Vesper in the long coat), with fewer guests drawn whole, less confetti, and the lean light of the party film (engine.md). The room, palace, statues and musicians come in their `-low` files, and from outside the stars, the statues and the walls under the balcony are not drawn. The test holds it to 550 MB of graphics memory and 2.5 million triangles a picture.
 - **Hair and cloth hang from a quiet pose first** (`calmed`): how they first hang is remembered, and a film that began with raised arms had Future's hair over her face.
 
 ## Your note

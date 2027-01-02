@@ -24,6 +24,7 @@
 //           It wears no gear then: gear is measured on a body with nothing on it
 //   phone   (with a look) the same pieces as worn, in the same order, in an eighth of the triangles (bake-worn.mjs): a film on a phone
 //   day     (a look) true: what it wears wherever it is not dressed for something (`dayLook`)
+//   party   (a look) true: what it wears to a celebration (`partyLook`)
 //   small   (a look) true: it has a small model as well, models/<id>/<look>/small.glb (bake-small.mjs <id>:<look>): body and clothes in one piece
 //   bars    (with worn, or a look) the round bars its clothes and hair keep out of, worn.js BODY when it has none
 //   first   (a look) the Characters page shows this look first (Phex on Ivan's cape, 2026-12-30: "yes"); so do the fights (`firstLook`, "smooth"); the game and the scenes keep the other
@@ -63,7 +64,7 @@ const ivanBars = [...['L', 'R'].flatMap((S) => [{ from: `${S}_Thigh`, to: `${S}_
 export const RIGGED = {
   'green-man': { title: 'Jade', shape: 'green-man-high.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
   mechanic: { title: 'Nova', made: 'Rodin', texture: 'mechanic-tex.glb', tune: mechanic, shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'],
-    looks: { coat: { title: 'New Year', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], arms: { free: [0.12, 0.34] }, tune: mechanicCoat } } },
+    looks: { coat: { title: 'New Year', party: true, small: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], arms: { free: [0.12, 0.34] }, tune: mechanicCoat } } },
   captain: { title: 'Marek', texture: 'captain-tex.glb', tune: captain, shape: 'captain-high.glb', rigged: 'captain.glb', lines: 'captain-low.glb', angle: 0.8, minLen: 1.5, tint: ['40,140,150', '60,90,200'] },
   raider: { title: 'Rook', texture: 'raider-tex.glb', tune: raider, shape: 'raider-high.glb', rigged: 'raider.glb', lines: 'raider-low.glb', angle: 1.0, minLen: 2, tint: ['40,190,190', '90,110,220'] },
   'punk-man': { title: 'Spike', texture: 'punk-man-tex.glb', tune: punkMan, shape: 'punk-man-high.glb', rigged: 'punk-man.glb', lines: 'punk-man-low.glb', angle: 1.0, minLen: 2, tint: ['50,100,230', '40,190,170'] },
@@ -73,7 +74,7 @@ export const RIGGED = {
     looks: { coat: { title: 'Long coat', first: true, day: true, small: true, made: 'Rodin', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], phone: ['coat-phone.glb', 'hair-phone.glb'], gun: true, arms: { free: [0.12, 0.34] }, tune: femmeFataleCoat } } },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'],
-    looks: { coat: { title: 'Ball gown', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'hair.glb'], bars: gownBars, soft: 0.12, tune: delindaCoat } } },
+    looks: { coat: { title: 'Ball gown', party: true, small: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'hair.glb'], bars: gownBars, soft: 0.12, tune: delindaCoat } } },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
   // the Aerie's queen, an AI. Her curls and jewels are pieces she always wears (`worn`); `guest` for now: no colour map, so no gear, and Brawl's roster is full
   // `below`: the pieces from the waist down, left away where only her head and shoulders show
@@ -100,6 +101,8 @@ for (const R of Object.values(RIGGED)) for (const X of [R, ...Object.values(R.lo
 export const firstLook = (id, plain = true) => (plain && RIGGED[id].looks?.coat?.first ? 'coat' : null);
 // what someone wears on an ordinary day, where no gear or colours are put on them: the ship's rooms, the stories, a talk (docs/characters.md, "Who wears what where"; Phex: "integrate the new models everywhere where they should be")
 export const dayLook = (id) => Object.keys(RIGGED[id].looks ?? {}).find((l) => RIGGED[id].looks[l].day) ?? null;
+// what someone wears to a celebration: the look with `party`, else the one of an ordinary day.
+export const partyLook = (id) => Object.keys(RIGGED[id].looks ?? {}).find((l) => RIGGED[id].looks[l].party) ?? dayLook(id);
 // the small model and what goes with it, as someone stands among the crew: everything a place with many people loads of them
 export const smallFiles = (id, base = '') => { const f = filesOf(id, base, dayLook(id)); return [f.small, f.rigged, f.lines, f.face]; };
 export const lookOf = (id, look) => { const R = RIGGED[id], L = look && R.looks?.[look]; return L ? { ...R, ...L, title: R.title, looks: R.looks, look } : R; };

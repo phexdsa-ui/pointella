@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadGlb } from '../../chars/sample.js';
 import { buildTextured } from '../../chars/cast/build-textured.js';
+import { partyLook } from '../../chars/cast/rigged.js';
 import { createActor, poseAt, clip, mixPose } from '../../chars/moves/play.js';
 import { loadMore } from '../../chars/moves/load-more.js';
 import { SIZES } from '../fight.js';
@@ -62,7 +63,7 @@ export async function createCrowd(scene, spots, { disco, light = false, step = a
   const kinds = [...new Set(spots.map((s) => s.who))]; let done = 0, wide = 0, seat = 0; spots = spots.map((s) => ({ ...s }));
   const turning = new THREE.Scene(), flat = new THREE.Camera(), bones = new THREE.WebGLRenderTarget(1, Math.max(1, spots.length), { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }), uBones = { value: bones.texture };
   for (const who of kinds) {
-    const mine = spots.filter((s) => s.who === who), dances = [...new Set(mine.map((s) => s.dance)), CHEER], home = new THREE.Group(), c = await buildTextured(home, who, { small: true }), actor = createActor(c), sk = c.model.skeleton, B = sk.bones.length, rows = dances.length * ROWS, data = new Float32Array(rows * B * 12), m = new THREE.Matrix4();
+    const mine = spots.filter((s) => s.who === who), dances = [...new Set(mine.map((s) => s.dance)), CHEER], home = new THREE.Group(), c = await buildTextured(home, who, { small: true, look: partyLook(who) }), actor = createActor(c), sk = c.model.skeleton, B = sk.bones.length, rows = dances.length * ROWS, data = new Float32Array(rows * B * 12), m = new THREE.Matrix4();
     // the bones' own matrices, in the character's space with the feet on 0
     dances.forEach((d, i) => { for (let r = 0; r < ROWS; r++) { const p = danceAt(d, r / PER), soon = r > ROWS - PER ? (r - (ROWS - PER)) / PER : 0; actor.apply(soon ? mixPose(p, danceAt(d, r / PER - ROUND), soon) : p, { fist: 0.35 }); for (let b = 0; b < B; b++) { m.multiplyMatrices(sk.bones[b].matrixWorld, sk.boneInverses[b]); m.elements[13] -= actor.floor * m.elements[15]; const e = m.elements, o = ((i * ROWS + r) * B + b) * 12; for (let k = 0; k < 12; k++) data[o + k] = e[(k >> 2) + (k & 3) * 4]; } } });
     const tex = new THREE.DataTexture(data, B * 3, rows, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true; const src = c.model.geometry, map = c.model.material.map;
@@ -72,7 +73,7 @@ export async function createCrowd(scene, spots, { disco, light = false, step = a
     const uniforms = { ...uni, uBones, uMap: { value: map }, uBind: { value: c.model.bindMatrix.clone() } };
     const put = (geo, list, fragmentShader, part = 'worn') => { const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, geo.getAttribute(k)); g.setIndex(geo.index); g.instanceCount = 0;
       const all = [], A = (k, n, f) => { const data = new Float32Array(list.flatMap(f)), b = new THREE.InstancedBufferAttribute(data.slice(), n); g.setAttribute(k, b); all.push({ data, b, n }); }; A('aAt', 4, (s) => [...s.p, s.yaw]); A('aHow', 3, (s) => [s.row, (s.size ?? 1) * (SIZES[who] ?? 0.96), s.hue ?? 0]); A('aTint', 3, (s) => s.tint ?? [0, 0, 0]);
-      const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, side: fragmentShader === FS ? THREE.FrontSide : THREE.DoubleSide })); o.frustumCulled = false; o.userData = { who, part }; mesh.add(o); groups.push({ g, o, all, list, part }); return o; };
+      const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, side: fragmentShader === FS ? c.model.material.side /* a coat without an inside of its own shows both */ : THREE.DoubleSide })); o.frustumCulled = false; o.userData = { who, part }; mesh.add(o); groups.push({ g, o, all, list, part }); return o; };
     put(src, mine, FS, 'whole'); put(thin(src, light ? 22 : 34), mine, FS, 'light');
     // what they wear for the night: party hats on the head, sticks that glow in the hands. Tied to one bone each, in the place they have at rest
     const inv = c.model.bindMatrix.clone().invert(), number = (n) => sk.bones.findIndex((b) => b.name === n), tied = (geo, bone, at, turn = null, glow = false) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); if (turn) g.applyMatrix4(turn); g.translate(...at); g.applyMatrix4(inv); const n = g.attributes.position.count; g.setAttribute('skinIndex', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : number(bone))), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4)); if (glow) for (let i = 0; i < n; i++) g.attributes.uv.setXY(i, 2, 0); return g; };
