@@ -289,6 +289,10 @@ body { --ov-w: calc(min(330px, 86vw) + var(--in-l, 0px)); } @media (min-width: 1
 @keyframes ov-in { from { transform: translateX(-30%); opacity: 0; } }
 #overview h3 { margin: 0 0 6px; font: 400 17px/1.2 var(--font-display); text-align: center; }
 #overview .top:not(:empty) { margin-bottom: 8px; } #overview .pt-tabs { flex: none; margin-bottom: 8px; } #overview .pt-tab { position: relative; flex: 1 1 auto; } #overview h4[hidden] { display: none; } #overview .pt-tab b { position: absolute; left: calc(50% + 8px); top: 5px; min-width: 16px; box-sizing: border-box; padding: 2px 4px; border-radius: 9px; background: var(--mood-rose); color: #fff; text-align: center; }
+/* six tabs: in two rows where one has no room for the words, low screens keep one row and only the open one's word */
+#overview .pt-tabs:not(.subs) { flex-wrap: wrap; row-gap: 4px; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 30%; }
+@media (min-width: 700px) { #overview .pt-tabs:not(.subs) .pt-tab { min-width: 0; } }
+@media (max-height: 420px) { #overview .pt-tabs:not(.subs) { flex-wrap: nowrap; } #overview .pt-tabs:not(.subs) .pt-tab { min-width: 44px; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) span { display: none; } #overview .pt-tabs:not(.subs) .pt-tab:not(.on) b { left: calc(50% + 4px); } }
 #overview .subs b { position: static !important; } #overview .subs .pt-tab { flex: 1 1 auto; min-width: 0; padding: 0 3px; gap: 4px; font-size: 11px; } #overview .subs .pt-tab b { padding: 2px 4px; } #overview .subs[hidden] { display: none; }
 #overview .none { margin: 18px 0; text-align: center; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); } @media (max-height: 420px) { #overview h3 { display: none; } }
 #overview .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }

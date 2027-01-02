@@ -62,6 +62,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/crew.md](lms/crew.md) | Last Man Standing: the stories of nine of the crew, Future says once a day who wants to talk, friend levels, how to add a story. |
 | [lms/fairs.md](lms/fairs.md) | Last Man Standing: the four fairs at the galaxy's edge where the mini-games are, the ferry, their boards, how to add a game, the race for real, the Arena online, Rift Breach to watch. |
 | [lms/own-things.md](lms/own-things.md) | Last Man Standing: limits of your own, three drills a deposit, decay, repair, taking over, the mails about it. |
+| [lms/crew-gear.md](lms/crew-gear.md) | Last Man Standing: commander, seats, trees, gear, docking, ranks and promotions, the skills you tap. |
 | [lms/profile.md](lms/profile.md) | Last Man Standing: Dot Coins and points under the clock, badges, power, the profile page; how the server gives and takes coins. |
 | [lms/depot.md](lms/depot.md) | Last Man Standing: the Depot, one page with a tab for every kind of thing you own, how to add a kind, and the junk in treasures. |
 | [lms/wings.md](lms/wings.md) | Last Man Standing: draft of Wings (player groups in a team), their optional showcase hall systems on the safe island with deep customization, and treasures analysed at the hall for Wing, mothership, flagship and fleet looks. Built: Wings, names and tags, the Wing page and Wing chat (step 1); the hall model and its editor, `?hall` (step 2); treasures opened at the hall, looks and the Hangar, `?hangar` (step 4a); the overview and the Wing's notices. |

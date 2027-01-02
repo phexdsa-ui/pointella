@@ -70,7 +70,7 @@ try {
   localStorage.removeItem('lms.points');
   const { w, d, L } = await open('&chill&seed=4'), me = L.g.P(L.ME), P = L.profile, $ = (s) => d.querySelector(s), $$ = (s) => [...d.querySelectorAll(s)];
   await until(() => L.g.mode === 'chill' && L.g.T > 0.3, 10000); if (L.galView?.isOpen) { $('#cam-galaxy').click(); await wait(200); }
-  Object.assign(me.pts, { coins: 1240, mp: 31, ep: 12, tp: 860 }); me.xp = 3100; me.deeds = { hunter: 80, ace: 60, miner: 61000, builder: 20 }; me.show = [];
+  Object.assign(me.pts, { coins: 1240, mp: 31, ep: 12, tp: 860 }); me.xp = 22500; me.deeds = { hunter: 80, ace: 60, miner: 61000, builder: 20 }; me.show = [];
   await until(() => /31/.test($('#pts').textContent), 3000); check('the four of them under the clock', $$('#pts .pv').map((x) => x.textContent).join() === '1240,31/48,12/48,860', $('#pts').textContent);
   { const r = $$('#pts .pv').map((x) => x.getBoundingClientRect()), c = $('#dayClock').getBoundingClientRect(); check('going down, one under the other', r.every((x, i) => (i ? x.top >= r[i - 1].bottom && Math.abs(x.left - r[0].left) < 1 : x.top >= c.bottom))); }
   const ships = Math.floor(me.reserve + me.fleets.reduce((n, x) => n + L.g.worth(x), 0)), num = (s) => Number(s.replace(/\D/g, '')); check('your power in your frame', num($('#avPower').textContent) >= 1600 + ships - 50 && shown($('#avPower')), $('#avPower').textContent);

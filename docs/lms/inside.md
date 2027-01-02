@@ -34,9 +34,10 @@ So the rooms, the captains' chairs and the docked ships open with your ship's le
   antimatter 0.8, when a fleet brings it home; a fifth of the cost of what you build or raise; a ruin repaired 150; a monster beaten 120
   for everyone who fought it, a Warden 400; a pirate 5; a ship of another team 1, a mothership 60; a system new to your team 60.
   Drones and a ship left alone bring none.
-- **The way** (choice): 60 points to level 2, 500 to 4 (the refinery), 2,700 to 8 (the engine room), 5,400 to 11 (the observatory),
-  10,500 to 15. An hour of a computer player that only mines and builds brings 740 to 1,160 points; with monsters and new systems
-  about 1,000 for a person (a guess), so a week of one to two hours a day.
+- **The way**: Phex, 2027-01-02, on that week: "that game shall last some time", then "3 sounds fine" for three months. 60 points to
+  level 2, 2,800 to 4 (the refinery), 22,000 to 8 (the engine room), 55,000 to 11 (the observatory), 135,000 to 15. A busy hour brings about
+  1,000 (a guess for a person; a computer player that only mines and builds gets 740 to 1,160). The steps between are a choice. More levels
+  come after the alpha (Phex).
 - **It is yours**: the points are in the rules (`p.xp`), go along like your bank (`carryOf`), and are never lost, also when you change
   your faction. The server keeps them; without a server the phone does (`lms.ship`), and the two stay apart. A phone can't give itself points online.
 - The key **Levels** in the rooms looks ahead at what a level brings and falls back to your own.

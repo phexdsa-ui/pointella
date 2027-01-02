@@ -50,7 +50,7 @@ for by its job, the names themselves are choices for Phex to confirm.
 | **Compass** | where you can go from what you look at, two keys ([below](#the-compass)) | `#compass` |
 | **Places** | Built, Wing, Mercs, Mail, Aerie | `#cams` |
 | **Fold strip** | the thin strip that folds the Places away | `#camsFold` |
-| **Actions** | what you do: Build, Teleport, Flag ([flags.md](flags.md)), Shield, Breaker, Fortify, Double, Ask help; the galaxy map's own keys | `#skills` |
+| **Actions** | what you do: Build, Teleport, Flag ([flags.md](flags.md)), Shield, Breaker, Fortify, the crew's skills you tap ([crew-gear.md](crew-gear.md)), Double, Ask help; the galaxy map's own keys | `#skills` |
 | **Overview tab** | opens everything of yours that is running | `#ovTab` |
 | **Chat line** | opens the chat | `#chatBar` |
 
@@ -135,7 +135,8 @@ A tab as thin as the strip, on the left edge right over what you do, opens a pan
 Its rose number counts what runs.
 
 - **Tabs** (Phex: "overview needs tabs inside"): Fleets (each one out, with what it does; the ones at home in one row), Flags (by who
-  set them; in Chill with Wing and Team as tabs inside, the team folded Wing by Wing, [flags.md](flags.md#by-wing)), Building (your team's sites and next levels, with the convoy's way) and Mercs. Each
+  set them; in Chill with Wing and Team as tabs inside, the team folded Wing by Wing, [flags.md](flags.md#by-wing)), Building (your team's sites and next levels, with the convoy's way), Mercs and Crew (the skills
+  you tap with their waits, and when commander, gear and trees can change again, [crew-gear.md](crew-gear.md)). Each
   has the number of what runs in it, and the panel opens on the tab you had last. In Chill all are always there; in the other modes Building
   and Mercs only with something in them (**choice**).
 - **War** (Phex: "we also need war tabs there. ongoing battles for wing and team seperated"), `games/lms/war-tab.js`: every battle going on that your

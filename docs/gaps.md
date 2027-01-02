@@ -7,6 +7,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Last Man Standing's command crew and gear ([lms/crew-gear.md](lms/crew-gear.md)): not tried on a phone or the real server. Confirm what is marked there as a choice. A Legend has the gold card, but no gold on the map yet (trail, dome).
 - Last Man Standing's own things to build ([lms/own-things.md](lms/own-things.md)): not tried on a phone. Confirm the numbers marked there as a choice (own command 3 and logistics 2, one more with a rank, points for helping).
 
 - The iPad app ([ipad-app.md](ipad-app.md)): on a real iPad (Phex, 2027-01-01, iPadOS 27.2.1) installing, updating, the opening film and the swipe back work. Not tried there: renewing after a week, speed, sound, the start page Stage with the other games, films and tools, a tool's Save and Paste,
