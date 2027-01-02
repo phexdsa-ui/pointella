@@ -22,6 +22,7 @@
 //           which would wind like cloth
 //   worn    pieces it always wears over its textured model, files in its folder (Future's curls and jewels); its dots have them in the shape.
 //           It wears no gear then: gear is measured on a body with nothing on it
+//   phone   (with a look) the same pieces as worn, in the same order, in an eighth of the triangles (bake-worn.mjs): a film on a phone
 //   bars    (with worn, or a look) the round bars its clothes and hair keep out of, worn.js BODY when it has none
 //   first   (a look) the Characters page shows this look first (Phex on Ivan's cape, 2026-12-30: "yes"); so do the fights (`firstLook`, "smooth"); the game and the scenes keep the other
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
@@ -76,14 +77,14 @@ export const RIGGED = {
   // `below`: the pieces from the waist down, left away where only her head and shoulders show
   future: { title: 'Future', made: 'Tripo', guest: true, texture: 'future-tex.glb', tune: future, shape: 'future-high.glb', rigged: 'future.glb', lines: 'future-low.glb', worn: ['hair.glb', 'jewels.glb', 'belt.glb', 'skirt.glb', 'pleats.glb'], below: ['belt.glb', 'skirt.glb', 'pleats.glb'], bars: futureBars, soft: 0.12, angle: 1.0, minLen: 2, tint: ['120,200,240', '220,180,90'],
     looks: { coat: { title: 'Peace', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['../hair.glb', '../jewels.glb', 'skirt.glb'], bars: gownBars, soft: 0.12, tune: future },
-      gown: { title: 'Queen', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['../hair.glb', '../jewels.glb', 'skirt.glb', 'sleeve-l.glb', 'sleeve-r.glb'], bars: queenBars, soft: 0.12, tune: future } } },
+      gown: { title: 'Queen', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['../hair.glb', '../jewels.glb', 'skirt.glb', 'sleeve-l.glb', 'sleeve-r.glb'], phone: ['hair-phone.glb', '../jewels.glb', 'skirt-phone.glb', 'sleeve-l-phone.glb', 'sleeve-r-phone.glb'], bars: queenBars, soft: 0.12, tune: future } } },
   // the space raiders (docs/characters.md, "The space raiders")
   echo: { title: 'Echo', made: 'Rodin', guest: true, undead: true, texture: 'echo-tex.glb', tune: echo, shape: 'echo-high.glb', rigged: 'echo.glb', lines: 'echo-low.glb', angle: 1.0, minLen: 2, tint: ['130,200,40', '90,110,140'] },
   viktor: { title: 'Viktor', made: 'Rodin', guest: true, undead: true, texture: 'viktor-tex.glb', tune: viktor, shape: 'viktor-high.glb', rigged: 'viktor.glb', lines: 'viktor-low.glb', angle: 1.0, minLen: 2, tint: ['210,50,45', '110,90,140'] },
   rivet: { title: 'Rivet', made: 'Rodin', guest: true, undead: true, texture: 'rivet-tex.glb', tune: rivet, shape: 'rivet-high.glb', rigged: 'rivet.glb', lines: 'rivet-low.glb', angle: 1.0, minLen: 2, tint: ['120,70,200', '200,80,50'] },
   grimm: { title: 'Grimm', made: 'Rodin', guest: true, undead: true, texture: 'grimm-tex.glb', tune: grimm, shape: 'grimm-high.glb', rigged: 'grimm.glb', lines: 'grimm-low.glb', angle: 1.0, minLen: 2, tint: ['220,170,40', '90,100,130'] },
   warrior: { title: 'Ivan', walk: 'proud', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'],
-    looks: { coat: { title: 'Cape', first: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'cape.glb', 'hair.glb'], bars: ivanBars, tune: warriorCoat } } },
+    looks: { coat: { title: 'Cape', first: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'cape.glb', 'hair.glb'], phone: ['skirt-phone.glb', 'cape-phone.glb', 'hair-phone.glb'], bars: ivanBars, tune: warriorCoat } } },
 };
 // who has a small model too, models/<id>/<id>-small.glb (bake-small.mjs), for places with many people at once: the station's crew
 // (src/station/people.js). Jade has no picture to shrink, he is made of dots; the space raiders are not of the crew.
@@ -99,7 +100,7 @@ export const lookOf = (id, look) => { const R = RIGGED[id], L = look && R.looks?
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
 export const filesOf = (id, base = '../', look = null) => {
-  if (look && RIGGED[id].looks?.[look]) { const L = lookOf(id, look), at = `${base}src/chars/cast/models/${id}/${look}`; return { texture: `${at}/${L.texture}`, rigged: `${at}/${L.rigged}`, lines: `${at}/${L.lines}`, worn: L.worn.map((x) => (x.startsWith('../') ? `${base}src/chars/cast/models/${id}/${x.slice(3)}` : `${at}/${x}`)), arms: L.arms, bars: L.bars, face: `${at}/views/face.json` }; }
+  if (look && RIGGED[id].looks?.[look]) { const L = lookOf(id, look), at = `${base}src/chars/cast/models/${id}/${look}`, all = (L) => L?.map((x) => (x.startsWith('../') ? `${base}src/chars/cast/models/${id}/${x.slice(3)}` : `${at}/${x}`)); return { texture: `${at}/${L.texture}`, rigged: `${at}/${L.rigged}`, lines: `${at}/${L.lines}`, worn: all(L.worn), ...(L.phone && { phone: all(L.phone) }), arms: L.arms, bars: L.bars, face: `${at}/views/face.json` }; }
   const R = RIGGED[id], m = `${base}src/chars/cast/models/${id}`, v = `${m}/views`; // one folder a character: README, source/, views/, its models
   return { texture: R.texture && `${m}/${R.texture}`, small: SMALL.includes(id) || SMALL_TOO.includes(id) ? `${m}/${id}-small.glb` : null, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, ...(R.worn && { worn: R.worn.map((x) => `${m}/${x}`), arms: R.arms, bars: R.bars }), views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
 };
