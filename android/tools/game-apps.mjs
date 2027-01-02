@@ -21,7 +21,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkWeb } from './check-web.mjs';
-import { RIGGED, SMALL, firstLook, filesOf } from '../../src/chars/cast/rigged.js';
+import { RIGGED, SMALL, firstLook, filesOf, smallFiles } from '../../src/chars/cast/rigged.js';
 import { FLEETS } from '../../games/lms/fleets.js';
 import { SHIPS } from '../../src/ships/ships.js';
 import { TALK_LINES } from '../../src/chars/talk.js';
@@ -104,8 +104,8 @@ export const GAME_APPS = {
   interior: {
     name: 'Interior Designer', page: 'games/interior-designer.html', release: 'interior-designer', apk: 'pointella-interior-designer.apk', tool: true,
     about: 'Furnish a station: rooms in 3D, things to place, turn and paint, and what opens at each level.', first: 'The first start downloads the crew once (13 MB), then it works offline.',
-    files: ['src/chars/moves/*.bin', ...SMALL.flatMap((id) => [`src/chars/cast/models/${id}/${id}-small.glb`, `src/chars/cast/models/${id}/${RIGGED[id].rigged}`, `src/chars/cast/models/${id}/${RIGGED[id].lines}`, `src/chars/cast/models/${id}/views/face.json`])],
-    bundles: [{ id: 'crew', title: 'the crew', files: ['src/chars/cast/models/*/*.glb', 'src/chars/moves/*.bin'] }],
+    files: ['src/chars/moves/*.bin', ...SMALL.flatMap((id) => smallFiles(id))],
+    bundles: [{ id: 'crew', title: 'the crew', files: ['src/chars/cast/models/*/*.glb', 'src/chars/cast/models/*/coat/*.glb', 'src/chars/moves/*.bin'] }],
   },
   scene: { // the scene itself plays in a frame
     name: 'Scene Editor', page: 'games/scene-editor.html', pages: ['games/scene.html'], release: 'scene-editor', apk: 'pointella-scene-editor.apk', tool: true,

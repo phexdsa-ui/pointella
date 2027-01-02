@@ -23,6 +23,8 @@
 //   worn    pieces it always wears over its textured model, files in its folder (Future's curls and jewels); its dots have them in the shape.
 //           It wears no gear then: gear is measured on a body with nothing on it
 //   phone   (with a look) the same pieces as worn, in the same order, in an eighth of the triangles (bake-worn.mjs): a film on a phone
+//   day     (a look) true: what it wears wherever it is not dressed for something (`dayLook`)
+//   small   (a look) true: it has a small model as well, models/<id>/<look>/small.glb (bake-small.mjs <id>:<look>): body and clothes in one piece
 //   bars    (with worn, or a look) the round bars its clothes and hair keep out of, worn.js BODY when it has none
 //   first   (a look) the Characters page shows this look first (Phex on Ivan's cape, 2026-12-30: "yes"); so do the fights (`firstLook`, "smooth"); the game and the scenes keep the other
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
@@ -66,9 +68,9 @@ export const RIGGED = {
   raider: { title: 'Rook', texture: 'raider-tex.glb', tune: raider, shape: 'raider-high.glb', rigged: 'raider.glb', lines: 'raider-low.glb', angle: 1.0, minLen: 2, tint: ['40,190,190', '90,110,220'] },
   'punk-man': { title: 'Spike', texture: 'punk-man-tex.glb', tune: punkMan, shape: 'punk-man-high.glb', rigged: 'punk-man.glb', lines: 'punk-man-low.glb', angle: 1.0, minLen: 2, tint: ['50,100,230', '40,190,170'] },
   'punk-woman': { title: 'Nyx', texture: 'punk-woman-tex.glb', tune: punkWoman, shape: 'punk-woman-high.glb', rigged: 'punk-woman.glb', lines: 'punk-woman-low.glb', angle: 1.0, minLen: 2, tint: ['220,50,170', '90,60,200'],
-    looks: { coat: { title: 'Leather', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb'], arms: { free: [0.12, 0.34] }, soft: 0.12, tune: punkWomanCoat } } },
+    looks: { coat: { title: 'Leather', day: true, small: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb'], arms: { free: [0.12, 0.34] }, soft: 0.12, tune: punkWomanCoat } } },
   'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, twist: true, tint: ['190,40,60', '200,150,60'],
-    looks: { coat: { title: 'Long coat', made: 'Rodin', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], gun: true, arms: { free: [0.12, 0.34] }, tune: femmeFataleCoat } } },
+    looks: { coat: { title: 'Long coat', day: true, small: true, made: 'Rodin', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['coat.glb', 'hair.glb'], gun: true, arms: { free: [0.12, 0.34] }, tune: femmeFataleCoat } } },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'],
     looks: { coat: { title: 'Ball gown', made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'hair.glb'], bars: gownBars, soft: 0.12, tune: delindaCoat } } },
@@ -84,7 +86,7 @@ export const RIGGED = {
   rivet: { title: 'Rivet', made: 'Rodin', guest: true, undead: true, texture: 'rivet-tex.glb', tune: rivet, shape: 'rivet-high.glb', rigged: 'rivet.glb', lines: 'rivet-low.glb', angle: 1.0, minLen: 2, tint: ['120,70,200', '200,80,50'] },
   grimm: { title: 'Grimm', made: 'Rodin', guest: true, undead: true, texture: 'grimm-tex.glb', tune: grimm, shape: 'grimm-high.glb', rigged: 'grimm.glb', lines: 'grimm-low.glb', angle: 1.0, minLen: 2, tint: ['220,170,40', '90,100,130'] },
   warrior: { title: 'Ivan', walk: 'proud', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'],
-    looks: { coat: { title: 'Cape', first: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'cape.glb', 'hair.glb'], phone: ['skirt-phone.glb', 'cape-phone.glb', 'hair-phone.glb'], bars: ivanBars, tune: warriorCoat } } },
+    looks: { coat: { title: 'Cape', first: true, day: true, small: true, made: 'Tripo', texture: 'body.glb', rigged: 'body-rigged.glb', lines: 'body-low.glb', worn: ['skirt.glb', 'cape.glb', 'hair.glb'], phone: ['skirt-phone.glb', 'cape-phone.glb', 'hair-phone.glb'], bars: ivanBars, tune: warriorCoat } } },
 };
 // who has a small model too, models/<id>/<id>-small.glb (bake-small.mjs), for places with many people at once: the station's crew
 // (src/station/people.js). Jade has no picture to shrink, he is made of dots; the space raiders are not of the crew.
@@ -96,11 +98,15 @@ for (const R of Object.values(RIGGED)) for (const X of [R, ...Object.values(R.lo
 // over them (src/chars/worn.js), `arms` how far off the coat they hang, left and right (arm-room.js; Phex: "right arm a bit more off"). Everything it does not name is the character's own.
 // the look someone comes in by themselves, for buildTextured({ look }); plain: false when they wear gear or colours, which only fit the other one
 export const firstLook = (id, plain = true) => (plain && RIGGED[id].looks?.coat?.first ? 'coat' : null);
+// what someone wears on an ordinary day, where no gear or colours are put on them: the ship's rooms, the stories, a talk (docs/characters.md, "Who wears what where"; Phex: "integrate the new models everywhere where they should be")
+export const dayLook = (id) => Object.keys(RIGGED[id].looks ?? {}).find((l) => RIGGED[id].looks[l].day) ?? null;
+// the small model and what goes with it, as someone stands among the crew: everything a place with many people loads of them
+export const smallFiles = (id, base = '') => { const f = filesOf(id, base, dayLook(id)); return [f.small, f.rigged, f.lines, f.face]; };
 export const lookOf = (id, look) => { const R = RIGGED[id], L = look && R.looks?.[look]; return L ? { ...R, ...L, title: R.title, looks: R.looks, look } : R; };
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
 export const filesOf = (id, base = '../', look = null) => {
-  if (look && RIGGED[id].looks?.[look]) { const L = lookOf(id, look), at = `${base}src/chars/cast/models/${id}/${look}`, all = (L) => L?.map((x) => (x.startsWith('../') ? `${base}src/chars/cast/models/${id}/${x.slice(3)}` : `${at}/${x}`)); return { texture: `${at}/${L.texture}`, rigged: `${at}/${L.rigged}`, lines: `${at}/${L.lines}`, worn: all(L.worn), ...(L.phone && { phone: all(L.phone) }), arms: L.arms, bars: L.bars, face: `${at}/views/face.json` }; }
+  if (look && RIGGED[id].looks?.[look]) { const L = lookOf(id, look), own = RIGGED[id].looks[look], at = `${base}src/chars/cast/models/${id}/${look}`, all = (L) => L?.map((x) => (x.startsWith('../') ? `${base}src/chars/cast/models/${id}/${x.slice(3)}` : `${at}/${x}`)); return { texture: `${at}/${L.texture}`, rigged: `${at}/${L.rigged}`, lines: `${at}/${L.lines}`, small: own.small ? `${at}/small.glb` : null, worn: all(L.worn), ...(L.phone && { phone: all(L.phone) }), arms: L.arms, bars: L.bars, face: `${at}/views/face.json` }; }
   const R = RIGGED[id], m = `${base}src/chars/cast/models/${id}`, v = `${m}/views`; // one folder a character: README, source/, views/, its models
   return { texture: R.texture && `${m}/${R.texture}`, small: SMALL.includes(id) || SMALL_TOO.includes(id) ? `${m}/${id}-small.glb` : null, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, ...(R.worn && { worn: R.worn.map((x) => `${m}/${x}`), arms: R.arms, bars: R.bars }), views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
 };

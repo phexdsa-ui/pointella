@@ -20,7 +20,7 @@ import { PARTS } from '../src/station/parts.js';
 import { createWalks, roomPath, spotsOf } from '../src/station/walks.js';
 import { createPeople } from '../src/station/people.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
-import { RIGGED, SMALL, filesOf } from '../src/chars/cast/rigged.js';
+import { RIGGED, SMALL, dayLook, smallFiles } from '../src/chars/cast/rigged.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, q = new URLSearchParams(location.search);
 const START = Object.fromEntries(Object.entries(INTERIORS).map(([id, T]) => [id, tidyInterior(T.interior)]));
 const dice = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, CREW = [1, 1.3, 1.1, 1.2, 0.9].map((speed, id) => ({ id, speed, wide: id === 4 ? 0.44 : 0.3 }));
@@ -53,7 +53,7 @@ try {
 
   if (q.get('only') !== 'ways') {
     section('the ten');
-    { const sizes = await Promise.all(SMALL.map(async (id) => (await (await fetch(filesOf(id).small)).arrayBuffer()).byteLength)); check('each has a small model, under a megabyte', sizes.every((n) => n > 1e5 && n < 1e6), sizes.map((n) => Math.round(n / 1000)).join()); }
+    { const sizes = await Promise.all(SMALL.map(async (id) => (await (await fetch(smallFiles(id, '../')[0])).arrayBuffer()).byteLength)); check('each has a small model, under a megabyte', sizes.every((n) => n > 1e5 && n < 1e6), sizes.map((n) => Math.round(n / 1000)).join()); }
     const root = new THREE.Group(), warmed = [], P = createPeople({ root, still: false, seed: 3, warm: async (o) => { warmed.push(o.every((x) => { for (let q = x; q; q = q.parent) if (!q.visible) return true; return false; })); } }), all = { hall: 1, ...Object.fromEntries(Object.keys(ROOMS).map((r) => [r, 1])) }; P.set(START.lived, 14); await P.load();
     check('they come', P.ready && P.list.length === 10, P.error); check('each light enough for ten at once', P.list.every((x) => x.c.model.geometry.index.count / 3 < 13000 && x.c.highlights.geometry.attributes.position.count < 6000));
     check('they come piece by piece, the picture keeps moving: no piece of the work is long', P.pieces.longest < P.pieces.all / P.list.length / 3, `the longest ${P.pieces.longest.toFixed(0)} ms of ${(P.pieces.all / P.list.length).toFixed(0)} a person`);

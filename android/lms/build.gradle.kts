@@ -117,7 +117,9 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/cast/models/captain/captain-small.glb", "src/chars/cast/models/mechanic/mechanic-small.glb", "src/chars/cast/models/raider/raider-small.glb",
                 "src/chars/cast/models/femme-fatale/femme-fatale-small.glb", "src/chars/cast/models/warrior/warrior-small.glb", "src/chars/cast/models/delinda/delinda-small.glb",
                 "src/chars/cast/models/punk-man/punk-man-small.glb", "src/chars/cast/models/punk-woman/punk-woman-small.glb", "src/chars/cast/models/polar-bear/polar-bear-small.glb",
-                "src/chars/cast/models/doge/doge-small.glb")
+                "src/chars/cast/models/doge/doge-small.glb",
+                // three of them in their coats and the cape (rigged.js dayLook)
+                "src/chars/cast/models/femme-fatale/coat/small.glb", "src/chars/cast/models/femme-fatale/coat/body-rigged.glb", "src/chars/cast/models/femme-fatale/coat/body-low.glb", "src/chars/cast/models/femme-fatale/coat/views/face.json", "src/chars/cast/models/punk-woman/coat/small.glb", "src/chars/cast/models/punk-woman/coat/body-rigged.glb", "src/chars/cast/models/punk-woman/coat/body-low.glb", "src/chars/cast/models/punk-woman/coat/views/face.json", "src/chars/cast/models/warrior/coat/small.glb", "src/chars/cast/models/warrior/coat/body-rigged.glb", "src/chars/cast/models/warrior/coat/body-low.glb", "src/chars/cast/models/warrior/coat/views/face.json")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
         include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/cast/models/*/coat/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",
