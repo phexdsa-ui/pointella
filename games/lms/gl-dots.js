@@ -40,7 +40,7 @@ void main() {
   uv = corner * r; rad = dot.z; soft = dot.w; col = colour;
 }`;
 const FS = `#version 300 es
-precision mediump float;
+precision highp float;     // distances in px: a phone's 16 bit floats can't square more than 255, and a wider glow was a square there
 in vec2 uv; in float rad; in float soft; in vec4 col;
 out vec4 o;
 void main() {

@@ -74,7 +74,7 @@ vec4 arm() {
   float r = w * (1.0 - 0.8 * pow(u, 1.15)) * (1.0 + 0.06 * sin(u * 9.0 - t * 5.0)), s = dot(at - p, N) / r;
   r *= 1.0 + 0.16 * smoothstep(0.35, 1.0, s) * (1.0 - q) + 0.05 * (1.0 - q);   // plates that overlap, thorns along the back
   float d = length(at - p) / r, edge = clamp((1.0 - d) * r, 0.0, 1.0);
-  if (edge <= 0.0) return vec4(vTint.rgb * f * 0.5 * exp(-(d - 1.0) * 5.0), 0.0);   // the heat round it
+  if (edge <= 0.0) return vec4(vTint.rgb * f * 0.5 * exp(-(d - 1.0) * 5.0) * smoothstep(1.7, 1.2, length(at - p) / w), 0.0);   // the heat round it, gone before its rectangle ends (boxOf)
   s = clamp(dot(at - p, N) / r, -1.0, 1.0);
   vec3 n = normalize(vec3(N * s + T * (q - 0.45) * -0.75, sqrt(max(0.0, 1.0 - s * s)) + 0.05));
   float rough = fbm(vec2(v * 1.7, s * 2.4) + vMore.w);
@@ -131,7 +131,7 @@ vec4 beam() {
   float len; vec2 p = along(len); float u = p.x, w = vMore.z, t = vHow.z, f = vHow.y; if (u < -0.05) return vec4(0.0);
   float n = fbm(vec2(u * len / w * 0.6 - t * 14.0, p.y / w * 0.9)), y = abs(p.y + (n - 0.5) * w * 0.35) / (w * (0.6 + 0.4 * f)), end = smoothstep(1.02, 0.97, u) * smoothstep(-0.05, 0.02, u);
   float core = smoothstep(0.42, 0.16, y), glow = exp(-y * 2.3), arcs = smoothstep(0.1, 0.0, abs(p.y / w - (noise(vec2(u * len / w * 0.9 - t * 9.0, 7.0)) - 0.5) * 2.6)) + smoothstep(0.1, 0.0, abs(p.y / w - (noise(vec2(u * len / w * 0.8 - t * 11.0, 2.0)) - 0.5) * 2.6));
-  return vec4((vec3(1.0, 0.97, 0.94) * core + vTint.rgb * (glow * (0.9 + n * 0.8) + arcs * 0.7)) * end, 0.0);
+  return vec4((vec3(1.0, 0.97, 0.94) * core + vTint.rgb * (glow * (0.9 + n * 0.8) + arcs * 0.7)) * end * smoothstep(1.85, 1.3, abs(p.y) / w), 0.0);
 }
 vec4 pull() {
   vec2 q = (at - vEnds.xy) / vMore.z; float d = length(q), t = vHow.z; if (d > 1.0) return vec4(0.0);
@@ -172,7 +172,7 @@ vec4 smokeAt() {
 vec4 aura() {
   vec2 q = (at - vEnds.xy) / vMore.z; float d = length(q), a = atan(q.y, q.x), t = vHow.z; if (d > 1.0) return vec4(0.0);
   float n = fbm(q * 4.0 + vec2(0.0, t * 1.4)), n2 = fbm(q * 8.0 + vec2(3.0, t * 2.6)), rim = smoothstep(0.42, 0.6, d + (n - 0.5) * 0.4) * smoothstep(0.95, 0.55, d + (0.5 - n) * 0.9);
-  float h = rim * smoothstep(0.3, 0.75, n2) * 0.85; return vec4(mix(fire(clamp(h, 0.0, 0.6)), vTint.rgb * h, 0.4) * 0.6 + vTint.rgb * exp(-d * 2.5) * 0.12, h * 0.12);
+  float h = rim * smoothstep(0.3, 0.75, n2) * 0.85; return vec4(mix(fire(clamp(h, 0.0, 0.6)), vTint.rgb * h, 0.4) * 0.6 + vTint.rgb * exp(-d * 2.5) * 0.12 * smoothstep(1.0, 0.75, d), h * 0.12);
 }
 vec4 light() {
   float len; vec2 p = along(len); float u = p.x, w = vMore.z; if (u < 0.0 || u > 1.0) return vec4(0.0);

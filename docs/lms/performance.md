@@ -98,6 +98,10 @@ that is dots, so the map's dots now go to the GPU (`games/lms/gl-dots.js`):
   pictures) goes on to the 2D canvas, which is cleared see-through each
   frame. So it shows over all dots (choice: the map's text, rings and rock
   pictures were on top or under nothing anyway; screenshots match).
+- **Say `precision highp float` in a shader that measures in pixels.** With `mediump` a phone counts in 16 bits
+  and can't square more than 255: each glow wider than that (a monster's, close in) was a flat square on Phex's
+  phone ("i see those squares around things"), and a computer never shows it. `test-lms-gl` ("wide glows on a phone")
+  puts that limit in. An effect of `fx-gl.js` has to have faded out before its rectangle ends; `test-monster-fx` looks at every one.
 - The stand-in keeps fillStyle, globalAlpha and the transform itself. Reading
   or setting fillStyle on a real 2D context parses a colour each time, and
   that cost more than the dots saved.
