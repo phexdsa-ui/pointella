@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: the Market</title>
+<!--
+  The Market (docs/lms/market.md; server/lms/market.js, games/lms/market-host.js), with touches in a real galaxy (the server's own code on a
+  made-up socket): the Depot's key and the ferry, the board, a swap at the trading post, a day in the Relic dealer where a piece of junk is sold
+  and paid by the server, the sizes. It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; margin-right: 420px; }
+  iframe.t { border: 0; width: 412px; height: 800px; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { PEOPLE } from '../games/relic/words.js';
+import { coinsFor } from '../games/relic/rules.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+for (const k of ['lms.token.market.test', 'lms.galaxy.market.test', 'lms.looks', 'pointella.relic.made']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.market.test');
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+class FakeSocket {
+  constructor(url) { this.url = url; this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10)); this.onopen?.(); }, 10); }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now(), fr = null;
+const clock = setInterval(() => { const at = performance.now(); lobby.step((at - last) / 1000); last = at; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+try {
+  section('the way there, from the Depot');
+  fr = document.createElement('iframe'); fr.className = 't'; fr.src = '../games/lms.html?test&galaxy&film=0&server=ws://market.test/lms'; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.galView, 20000);
+  const w = fr.contentWindow, d = fr.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), L = w.__lms;
+  w.WebSocket = FakeSocket; w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(w);
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000), `sys ${L.net?.sys}`);
+  const gx = lobby.galaxy, token = w.localStorage.getItem('lms.token.market.test'), team = gx.person(token).team, hub = gx.gal.fairs[2][0], at = (sys) => until(() => L.net.sys === sys && L.running, 15000);
+  const col = gx.looksOf(token), seat = () => { const m = lobby.matches.find((x) => x.seats.has(token)); return m.g.P(m.seats.get(token).pid); };
+  Object.assign(col.junk, { duck: 2, mug: 1, clock: 1, cone: 1, lava: 1, gnome: 1, disco: 1, cactus: 1 });
+  if (L.galView.isOpen) { $('cam-galaxy').click(); await wait(200); }
+  L.depot.open('resources'); await wait(50); await tap(q('#depot .dp-go')); check('at home the key says where the ferry goes from', L.net.sys !== hub && !L.depot.isOpen && /free ferry/.test(d.body.textContent));
+  L.g.jump(L.ME, gx.gal.aeries[team]); await at(gx.gal.aeries[team]); L.depot.open('resources'); await wait(50); await tap(q('#depot .dp-go')); check('at the Aerie it takes the ferry to the Market', await at(hub), `sys ${L.net.sys}`);
+  await wait(300); L.depot.open('junk'); await wait(50); await tap(q('#depot .dp-go')); check('at the Market it opens the board', L.fairView.isOpen && L.fairView.at === 2 && vis(q('[data-game="relic"]')));
+
+  section('the trading post');
+  for (const p of [seat(), L.g.P(L.ME)]) Object.assign(p, { ore: 1000, ice: 40, gas: 0 }); await wait(400);
+  const res = (side, k) => q(`#fairBoard .mk-side:nth-of-type(${side === 'from' ? 2 : 3}) [data-res="${k}"]`), swap = () => q('#fairBoard .mk-swap'), says = () => q('#fairBoard .wg-why').textContent, deal = () => q('#fairBoard .mk-deal').textContent;
+  await tap(res('from', 'ore')); await tap(res('to', 'ice')); check('it says the deal before you make it', /100 ore/i.test(deal()) && /60 ice/i.test(deal()), deal());
+  await tap(swap()); check('a swap: 100 ore away, 60 ice there, the server has it too', /60/.test(says()) && await until(() => seat().ore === 900 && seat().ice === 100 && L.g.P(L.ME).ore === 900, 4000), `${says()} ${seat().ore} ${seat().ice}`);
+  await tap(res('from', 'ice')); check('the same on both sides: they change places', res('from', 'ice').classList.contains('on') && res('to', 'ore').classList.contains('on'));
+  await tap(q('#fairBoard [data-n="500"]')); check('more than you have: no key', swap().disabled); await tap(q('#fairBoard [data-n="all"]')); check('all of it', !swap().disabled && /100 ice/i.test(deal()), deal()); await tap(swap()); check('swapped', await until(() => seat().ice === 0 && seat().ore === 960, 4000)); check('nothing left: no key', await until(() => swap().disabled, 2000));
+
+  section('Ivan sells your junk');
+  check('the board says how much you have', /You have 9/.test(q('[data-game="relic"]').textContent), q('[data-game="relic"]').textContent);
+  await tap(q('[data-game="relic"] .fr-play')); const door = L.gameDoors.relic; check('the Relic dealer opens over the game', door.isOpen && /net=1/.test(door.frame.src)); door.frame.src += '&quick=1&voice=0&px=0.5';
+  const R = () => door.frame.contentWindow.__relic, rd = () => door.frame.contentDocument, stage = (s) => until(() => R()?.stage === s || R()?.error, 150000);
+  await stage('title'); safeCapture(door.frame.contentWindow); check('it loads with the server\'s day: all five pieces are yours', !R().error && R().day.coming.length === 5 && R().day.coming.every((c) => c.own) && /5 of today's 5 pieces are yours/.test(rd().getElementById('card').textContent), R().error ?? rd().getElementById('card').textContent);
+  check('no way to the workshop from here', !rd().getElementById('workshop')); await tap(rd().getElementById('play'));
+  const line = (key) => rd().querySelector(`.line[data-key="${key}"]`), had = seat().pts.coins;
+  await stage('tale'); await until(() => line(R().day.deal.ask.topic), 20000); const dl = R().day.deal, good = dl.good, n0 = col.junk[good]; check('it says that it is yours', /Yours/.test(rd().getElementById('dock').textContent));
+  await tap(line(dl.ask.topic)); await stage('doubt'); await until(() => line(PEOPLE[dl.who].falls), 20000); await tap(line(PEOPLE[dl.who].falls)); await stage('price'); await until(() => rd().getElementById('sell'), 20000);
+  R().day.setPrice(dl.limit * 0.9); await tap(rd().getElementById('lower')); check('beside the price: what it pays', rd().getElementById('pays').textContent.includes(String(coinsFor(dl.price))), rd().getElementById('pays').textContent); const price = dl.price; await tap(rd().getElementById('sell'));
+  check('sold: the coins are there, in the page and on the server', await until(() => /^\+\d+$/.test(rd().getElementById('won')?.textContent.trim() ?? ''), 20000) && R().earned === coinsFor(price) && seat().pts.coins === had + coinsFor(price), `${rd().getElementById('won')?.textContent} ${seat().pts.coins}`);
+  check('one piece of it is gone, in the game too', (col.junk[good] ?? 0) === n0 - 1 && await until(() => (L.looks.junk[good] ?? 0) === n0 - 1, 3000));
+  await until(() => rd().getElementById('next'), 20000); await tap(rd().getElementById('next')); await until(() => R().day.at === 1 && R().stage === 'tale' && rd().querySelector('.line'), 150000); const two = R().day.deal; await tap(line(two.ask.topic)); await stage('doubt'); await until(() => line(PEOPLE[two.who].falls), 20000); await tap(line(PEOPLE[two.who].falls)); await stage('price'); await until(() => rd().getElementById('sell'), 20000);
+  const kept = JSON.stringify(col.junk); R().day.setPrice(two.limit * 2.2); await tap(rd().getElementById('sell')); check('too high, they leave: no coins, the piece stays yours', await until(() => /No deal/.test(rd().getElementById('won')?.textContent ?? ''), 20000) && JSON.stringify(col.junk) === kept && seat().pts.coins === had + coinsFor(price));
+  await tap(rd().getElementById('leave')); check('its close key leads back to the board, with the new numbers', await until(() => !door.isOpen && L.fairView.isOpen && /You have 8/.test(q('[data-game="relic"]').textContent) && q('.mk-coins b').textContent === String(had + coinsFor(price)), 3000), q('[data-game="relic"]').textContent);
+
+  section('every size');
+  const over = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  for (const p of [seat(), L.g.P(L.ME)]) Object.assign(p, { ore: 1234567, ice: 88888, gas: 9999 }); await wait(400);
+  for (const [X, Y] of [[360, 640], [412, 915], [640, 360], [844, 390], [768, 1024], [1280, 720]]) {
+    fr.style.width = `${X}px`; fr.style.height = `${Y}px`; await until(() => w.innerWidth === X && w.innerHeight === Y, 3000); await wait(150); const bad = [], keys = [...d.querySelectorAll('#fairBoard .pt-key')].filter(vis);
+    const at2 = keys.map((b) => b.getBoundingClientRect()); at2.forEach((a, i) => { if (a.width < 36 || a.height < 36 || a.left < 0 || a.right > X) bad.push(`key ${keys[i].title || keys[i].textContent}`); at2.slice(i + 1).forEach((b) => { if (over(a, b)) bad.push(`${keys[i].title} on another`); }); });
+    for (const b of d.querySelectorAll('#fairBoard :is(.mk-res, .mk-n, .mk-swap)')) if (b.scrollWidth > b.clientWidth + 1) bad.push(`cut: ${b.textContent}`);
+    const foot = q('.mk-deal').getBoundingClientRect(), sw = swap().getBoundingClientRect(); if (over(foot, sw)) bad.push('the deal under its key');
+    check(`${X}×${Y}: all in the width, nothing on another`, !bad.length, bad.slice(0, 5).join('; ')); }
+} catch (e) { check(`no error: ${e.message}`, false, e.stack); } finally { clearInterval(clock); fr?.remove(); restore(); t.done(); }
+</script>

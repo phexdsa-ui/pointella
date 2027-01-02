@@ -12,7 +12,7 @@ export const PAGES = [
   { id: 'brawl', calls: 11, triangles: 699, points: 26.5, sent: 152.8, memory: 105, code: 1.8 },
   { id: 'characters', calls: 5, triangles: 386, points: 4.4, sent: 6.4, memory: 70, code: 0.9 }, // 18 MB of it the studio's light: the shadow's picture and what leather and metal mirror
   { id: 'racer', calls: 18, triangles: 91, points: 24.6, sent: 30.4, memory: 33, code: 0.9 },
-  { id: 'relic', calls: 332, triangles: 582, points: 22.6, sent: 4.1, memory: 75, code: 3.6 },
+  { id: 'relic', calls: 332, triangles: 582, points: 22.6, sent: 25.6, memory: 106, code: 3.6 }, // Ivan in skirt, cape and long hair (phone versions): 21 kB is where their guide points are, 31 MB their pictures and his newer body's
   { id: 'ships', calls: 2, triangles: 300, points: 8.4, sent: 0, memory: 23, code: 0.5 },
   { id: 'monsters', calls: 1, triangles: 300, points: 0, sent: 0, memory: 31, code: 0.5 },
   { id: 'buildings', calls: 40, triangles: 298, points: 73, sent: 0, memory: 51, code: 0.5 }, // built by code: one part in many places, tiling plates with relief and shine (its triangles are a ninth of what they were)
@@ -29,7 +29,7 @@ export const PAGES = [
   { id: 'fight', calls: 10, triangles: 699, points: 26.5, sent: 12.8, memory: 95, code: 1.8 },
   { id: 'scene', calls: 16, triangles: 688, points: 59.4, sent: 0, memory: 218, code: 1.8 }, // the Vault is a real model: its plates' pictures (43 MB), their lights and the beams
   { id: 'pirates', calls: 24, triangles: 705, points: 0.1, sent: 12.4, memory: 107, code: 1.5 }, // Grimm twice, once for his own shadow; what the film look draws into
-  { id: 'film', calls: 81, triangles: 493, points: 2.6, sent: 73.6, memory: 351, code: 3.2 }, // the boarding in the opening film: people on the deck, fleets behind them; all sets of the film are in memory
-  { id: 'intro', calls: 42, triangles: 735, points: 0.3, sent: 29.3, memory: 227, code: 3.3 }, // the pirates' story in its fight: two whole characters, four small ones, the hall; the station, the planet and the ships of its other chapters are in memory too
+  { id: 'film', calls: 81, triangles: 493, points: 2.6, sent: 88.7, memory: 426, code: 3.2 }, // the boarding in the opening film: people on the deck, fleets behind them; all sets of the film are in memory; Ivan in moving clothes is 31 MB of it, and twice 21 kB
+  { id: 'intro', calls: 42, triangles: 735, points: 0.3, sent: 50.8, memory: 288, code: 3.3 }, // the pirates' story in its fight: two whole characters (Ivan in moving clothes: 21 kB, 61 MB with the small coats), four small ones, the hall; the station, the planet and the ships of its other chapters are in memory too
   { id: 'dice', calls: 74, triangles: 12, points: 0, sent: 44.8, memory: 32, code: 2.7 },
 ];

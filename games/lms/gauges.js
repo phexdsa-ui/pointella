@@ -32,6 +32,23 @@ const RARE = new Set(['crystal', 'antimatter']);
 const ID = { ships: 'reserve', treasure: 'found' };
 const DOTS = 20, TAU = Math.PI * 2;
 
+// a ring of dots in a canvas, k (0..1) of it lit; the points under the clock and the profile have the same one (points-view.js, profile.js)
+export function dotRing(cv, k, col, dots = DOTS) {
+  const w = cv.clientWidth;
+  if (!w) return;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== Math.round(w * dpr)) { cv.width = cv.height = Math.round(w * dpr); }
+  const g = cv.getContext('2d'), r = w / 2 - 2.2;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, w);
+  const on = Math.round(k * dots);
+  for (let i = 0; i < dots; i++) {
+    const a = -Math.PI / 2 + i / dots * TAU, lit = i < on;
+    g.globalAlpha = lit ? 1 : 0.35; g.fillStyle = lit ? col : B['rim-strong'];
+    g.beginPath(); g.arc(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r, lit ? 1.7 : 1.2, 0, TAU); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
 export function createGauges(box) {
   const inner = document.createElement('div'); inner.className = 'gin'; box.append(inner);
   const rows = [document.createElement('div'), document.createElement('div')]; for (const r of rows) { r.className = 'grow'; inner.append(r); }
@@ -46,21 +63,7 @@ export function createGauges(box) {
     items[k] = { el, cv: el.querySelector('canvas'), b: el.querySelector('b'), small: el.querySelector('small'), fill: -1, sig: '' };
   }
   let sig = '', layout = { lines: 1, scale: 1 };
-  function ring(it) {
-    const cv = it.cv, w = cv.clientWidth;
-    if (!w) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    if (cv.width !== Math.round(w * dpr)) { cv.width = cv.height = Math.round(w * dpr); }
-    const g = cv.getContext('2d'), r = w / 2 - 2.2, col = GAUGE_COLOUR[it.el.dataset.k];
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, w);
-    const on = Math.round(it.fill * DOTS);
-    for (let i = 0; i < DOTS; i++) {
-      const a = -Math.PI / 2 + i / DOTS * TAU, lit = i < on;
-      g.globalAlpha = lit ? 1 : 0.35; g.fillStyle = lit ? col : B['rim-strong'];
-      g.beginPath(); g.arc(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r, lit ? 1.7 : 1.2, 0, TAU); g.fill();
-    }
-    g.globalAlpha = 1;
-  }
+  const ring = (it) => dotRing(it.cv, it.fill, GAUGE_COLOUR[it.el.dataset.k]);
   function set(k, me, team, fill) {
     const it = items[k]; if (!it) return;
     if (RARE.has(k)) { const none = !(me > 0) && !(team > 0); if (it.el.hidden !== none) it.el.hidden = none; if (none) return; }

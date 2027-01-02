@@ -52,6 +52,7 @@ import { RIFT, riftPlayers } from '../../games/lms/rift.js';
 import { fleetOk } from '../../games/lms/fleets.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
 import { wakeSystem, carryOf } from '../../games/lms/travel.js';
+import { COINS } from '../../games/lms/points.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { warOf } from '../../games/lms/fights.js';
 import { shutWhy } from '../../games/lms/walls.js';
@@ -61,6 +62,7 @@ import { createArena } from '../../games/brawl/net.js';
 import { FAIRS } from '../../games/lms/fairs.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 import { createStand } from './stand.js';
+import { createMarket } from './market.js';
 import { createSignIn } from './google.js';
 import { createPeople } from './people.js';
 import { cleanTales, mergeTales, contactToday, dayOf } from '../../games/lms/tales.js';
@@ -391,6 +393,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     const h = house(), text = JSON.stringify({ t: 'stand', list: standing().map(line), house: h?.stand.about ? { size: h.size, seen: h.stand.count, ...h.stand.about } : null });
     for (const [say, had] of lounge) if ((!only || say === only) && had !== text) { lounge.set(say, text); say(JSON.parse(text)); }
   }
+  const market = createMarket(), marketFair = FAIRS.findIndex((f) => f.id === 'market');   // Ivan's day for each who sells there (market.js, docs/lms/market.md)
   // ---------- the galaxy ----------
   const systems = () => matches.filter((m) => m.sys !== null && !m.done);
   const awake = (id) => systems().find((m) => m.sys === id) ?? null;
@@ -677,7 +680,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (!gx) { say({ t: 'no', name: 'galaxy', why: 'this server has no galaxy' }); return; }
           const p = gx.person(token, m.team), told = gx.turn(token, m.team);
           for (const t of told) tellWing(t);
-          if (enter(wake(p.sys), cleanName(m.name), p.team, p.carry)) gx.seated(token);
+          if (enter(wake(p.sys), cleanName(m.name), p.team, gx.carryIn(token))) gx.seated(token);
         },
         make(m) { let code; do code = newCode(); while (byCode(code)); enter(make(m.size, code, m.mode === 'rift' ? 'rift' : null), cleanName(m.name)); },
         join(m) {
@@ -837,7 +840,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           switch (m.do) {
             case undefined: tell(); return;
             // the looks a phone kept before the server did (step 4a): taken once, when the server has none (choice)
-            // its junk is not: a phone could write any number, and the market will pay for it one day (choice)
+            // its junk is not: a phone could write any number, and the market pays for it (choice)
             case 'adopt': if (!had) { const c = cleanCollection(m.looks); c.junk = {}; Object.assign(col, c); seen(); } tell(); return;
             case 'analyse': {
               const h = gx.hallFor(match.sys, token);
@@ -852,7 +855,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
               const j = analysing.get(token);
               if (!j || j.sys !== match.sys || gx.now() - j.at < j.ms * 0.9) { no('Not yet'); return; }
               if (!nearHall(match.g, p.x, p.y)) { analysing.delete(token); no('You left the heart: it stopped'); return; }
-              const r = match.g.spendTreasure(pid, j.kind); if (!r?.ok) { analysing.delete(token); no(r?.why ?? 'No such treasure'); return; }
+              const r = match.g.spendTreasure(pid, j.kind, COINS[lootOf(j.id).rarity]); if (!r?.ok) { analysing.delete(token); no(r?.why ?? 'No such treasure'); return; }
               analysing.delete(token); takeLoot(col, j.id); tell({ got: j.id });
               // the Wing hears of it (choice: every find, its rarity)
               const id = gx.wings.of(token), L = lootOf(j.id);
@@ -863,6 +866,18 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
             case 'wear': { const r = wear(col, m.slot, m.id ?? null); if (!r.ok) { no(r.why); return; } tell(); seen(); return; }
             case 'buy': { const r = buyLoot(col, m.id); if (!r.ok) { no(r.why); return; } tell(); seen(); return; }
             default: no('?');
+          }
+        },
+        // the Market: Ivan's day with your junk (open), and a piece of it sold (sale): counted again here, paid once
+        market(m) {
+          if (!gx || match.sys === null) return;
+          const pid = match.seats.get(token)?.pid, no = (why) => say({ t: 'no', name: 'market', why }); if (!match.g.P(pid)) return;
+          if (gx.gal.systems[match.sys].fair !== marketFair) { no('Ivan sells at the Market'); return; }
+          const col = gx.looksOf(token);
+          if (m.do === 'open') say({ t: 'market', deal: market.open(token, col.junk) });
+          else if (m.do === 'sale') {
+            const r = market.sale(token, m, col.junk, (n) => match.g.grant(pid, 'coins', n).ok);
+            say({ t: 'market', sold: { id: m.id, n: m.n, ...r } }); if (r.ok) say({ t: 'looks', looks: col });
           }
         },
         ships: (m) => match.ships(token, m.fleet),

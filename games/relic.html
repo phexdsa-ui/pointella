@@ -24,6 +24,7 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
 #say span i { font-style: normal; opacity: 0; }
 #dock { justify-content: center; touch-action: none; height: 268px; padding-top: 12px; }
 #dock h2 { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 600 16px/1.2 var(--font-text); } #dock h2 small { font: 400 13px/1.2 var(--font-text); color: var(--ink-muted); }
+#dock h2 .yours { color: var(--mood-amber); } #pays { margin-left: 8px; } #pays .ti { width: 1.3em; height: 1.3em; }
 #dock p { margin: 0; text-align: center; color: var(--ink-muted); font-size: 14px; line-height: 1.35; }
 .line { display: grid; grid-template-columns: 34px 1fr; justify-content: stretch; text-align: left; height: auto; flex: none; min-height: 58px; width: 100%; box-sizing: border-box; padding: 4px 10px 6px; font: 400 14px/1.2 var(--font-text); } /* three of the longest lines just fit (test-relic.html tries them all) */
 @media (max-width: 350px) { .line { font-size: 13px; padding: 3px 10px 5px; } }
@@ -84,8 +85,9 @@ p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti
 // Relic dealer (docs/relic.md): Ivan sells junk as ancient treasure. Rules: relic/rules.js, words: relic/words.js, the shop: relic/shop.js.
 // ?voice=0 no voices; ?seed=<n> always the same day; ?quick=1 every line is short (tests); ?px=1 pixels a dot of the screen (else the screen's own, at most 2, fewer on a slow phone)
 // ?try=<key>: one deal with that thing or customer, then back to the workshop (relic-workshop.html); it counts for nothing
+// ?net=1 (from the Market in Last Man Standing, docs/lms/market.md): the server deals the day, with your junk in it, and pays Dot Coins for it
 // tests read window.__relic (day, shop, stage, said, loading, error, frames, hold: the clock stands, run(s): so much further, skip())
-import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { RIGGED, dayLook, filesOf } from '../src/chars/cast/rigged.js';
 import { loadMore } from '../src/chars/moves/load-more.js';
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { moodOf } from '../src/chars/talk.js';
@@ -96,19 +98,24 @@ import { dressKeys, lit } from '../ui/viewer.js';
 import { dotIcons, dotIcon, ti } from '../ui/icons.js';
 import { seeded } from '../src/core/rng.js';
 import { GOODS, PEOPLE, TOPICS, TONES, ivanSays, DEALER, doubtOf } from './relic/words.js';
-import { createDay, rankOf, RULE, tryOut } from './relic/rules.js';
+import { createDay, rankOf, RULE, tryOut, coinsFor } from './relic/rules.js';
 import { loadMade } from './relic/made.js';
 import { createShop } from './relic/shop.js';
 import { createSounds } from './relic/sounds.js';
 import { createLoader } from '../src/engine/loader.js';
 
-const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), quick = q.get('quick') === '1';
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), quick = q.get('quick') === '1', NET = q.get('net') === '1' && parent !== self;
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
 const money = (n) => Math.round(n).toLocaleString('en-US');
-const cash = (n, before = '') => { const e = el('span', { className: 'cash' }); e.innerHTML = ti('credit'); e.prepend(before); e.append(el('b', { textContent: money(n), style: 'font-weight:inherit' })); dotIcons(e); return e; }; // a sum, with the sign of the credits
+const cash = (n, before = '') => { const e = el('span', { className: 'cash' }); if (!NET) e.innerHTML = ti('credit'); e.prepend(before); e.append(el('b', { textContent: money(n), style: 'font-weight:inherit' })); dotIcons(e); return e; }; // a sum, with the sign of the credits
+const coins = (n, before = '') => { const e = el('span', { className: 'cash coins' }); e.innerHTML = ti('credit'); e.prepend(before); e.append(el('b', { textContent: money(n), style: 'font-weight:inherit' })); dotIcons(e); return e; }; // Dot Coins: in the Market only they have the sign, a price is a plain number
+// ---- the Market: what the game around this page says ----
+const waiting = { deal: null, sold: null };
+const ofServer = (what, m) => new Promise((r) => { const stop = setTimeout(() => done(null), 8000), done = waiting[what] = (v) => { clearTimeout(stop); waiting[what] = null; r(v); }; parent.postMessage(m, location.origin); });
+if (NET) addEventListener('message', (e) => { if (e.source !== parent || e.origin !== location.origin || !e.data?.market) return; const m = e.data.market; if (m.deal) waiting.deal?.(m.deal); if (m.sold) waiting.sold?.(m.sold); if (m.lost) { waiting.deal?.(null); waiting.sold?.(null); } });
 const coin = () => { const e = el('i', { className: 'ti' }); dotIcon(e, 'credit'); return e; };
 const shop = createShop($('gl'), { host: $('stage'), pixels: q.get('px'), onFrame: tick, onSize: () => { if (!S.hold) shop.draw(); } }), voice = createVoice({ on: q.get('voice') !== '0' }), music = createMusic({}), sounds = createSounds(), kit = createKit({ host: document.body, face: el('div'), name: 'relic' });
-const S = window.__relic = { shop, voice, sounds, kit, day: null, stage: 'load', said: [], loading: true, error: null, frames: 0, hold: false, games: 0, made: loadMade(), trying: q.get('try') };
+const S = window.__relic = { shop, voice, sounds, kit, day: null, stage: 'load', said: [], loading: true, error: null, frames: 0, hold: false, games: 0, made: NET ? null : loadMade(), deal: null, earned: 0, trying: q.get('try') };
 const workshop = () => { location.href = `relic-workshop.html${S.trying ? `?on=${encodeURIComponent(S.trying)}` : ''}`; };
 let seed = q.has('seed') ? +q.get('seed') || 1 : null;
 const chance = () => { if (seed == null) return Math.random; return seeded(seed); };
@@ -119,7 +126,7 @@ const pause = (secs) => new Promise((r) => { waits.push({ at: clock + (quick ? M
 
 // ---- loading ----
 const load = createLoader({ dots: $('steps'), msg: $('msg') }), step = (from, to) => (at, text) => load(from + (to - from) * at, text);
-const fetched = new Set(), ahead = (id) => { if (fetched.has(id)) return; fetched.add(id); const f = filesOf(id); for (const u of [f.texture, f.rigged, f.lines]) if (u) fetch(u).then((r) => r.arrayBuffer()).catch(() => {}); }; // the next customer's files, while this one still thinks
+const fetched = new Set(), ahead = (id) => { if (fetched.has(id)) return; fetched.add(id); const f = filesOf(id, undefined, dayLook(id)); for (const u of [f.texture, f.rigged, f.lines, ...(f.phone ?? f.worn ?? [])]) if (u) fetch(u).then((r) => r.arrayBuffer()).catch(() => {}); }; // the next customer's files, while this one still thinks
 
 // ---- who says what ----
 let line = null; // { who: 'dealer' | 'buyer', id, text, mood, v, t, secs, done }
@@ -172,7 +179,7 @@ function haggle(first) {
   return new Promise((r) => {
     settle = (v) => { settle = null; r(v); };
     const p = patience(); p.of = first ? RULE.haggle : RULE.again;
-    dock(el('h2', {}, first ? 'Your price' : 'Your last price', p), el('div', { id: 'bid' }, stepKey('lower', 'Lower', -1), el('div', { id: 'wheel' }, el('div', { className: 'near' }), el('div', { id: 'price' }), el('div', { className: 'near' })), stepKey('raise', 'Raise', 1)), button('Sell', 'sell', () => { const v = S.day.offer(); if (v) settle?.(v); }));
+    dock(el('h2', {}, el('span', {}, first ? 'Your price' : 'Your last price', S.day.deal.own ? el('small', { id: 'pays' }) : ''), p), el('div', { id: 'bid' }, stepKey('lower', 'Lower', -1), el('div', { id: 'wheel' }, el('div', { className: 'near' }), el('div', { id: 'price' }), el('div', { className: 'near' })), stepKey('raise', 'Raise', 1)), button('Sell', 'sell', () => { const v = S.day.offer(); if (v) settle?.(v); }));
     dots(); tag();
   });
 }
@@ -197,6 +204,7 @@ function hold(dt) { // every frame: a held key, and the light that goes out
 function tag() {
   const d = S.day.deal, box = $('price'); if (!box || box.is === d.price) return; box.is = d.price;
   if (box.firstChild) box.querySelector('b').textContent = money(d.price); else box.append(cash(d.price)); // the sign stays, only the number changes
+  if ($('pays')) $('pays').replaceChildren(coins(coinsFor(d.price), ' pays '));
   const [over, , under] = $('wheel').children, up = S.day.step(1), low = S.day.step(-1);
   over.textContent = up > d.price ? money(up) : 'most'; under.textContent = low < d.price ? money(low) : 'least'; $('raise').disabled = up <= d.price; $('lower').disabled = low >= d.price;
 }
@@ -208,7 +216,7 @@ for (const box of [$('stage'), $('dock')]) { box.addEventListener('pointerdown',
 addEventListener('keydown', (e) => { // a keyboard: arrows for the price
   if (S.stage !== 'price' || !['ArrowUp', 'ArrowDown'].includes(e.key)) return; e.preventDefault(); bid(S.day.step(e.key === 'ArrowUp' ? 1 : -1)); });
 
-function score() { $('sum').replaceChildren(cash(S.day.total)); $('day').replaceChildren(...S.day.coming.map((_, i) => { const s = S.day.sales[i]; return el('i', { className: s ? (s.best ? 'best' : s.sold ? 'sold' : 'lost') : i === S.day.at ? 'now' : '' }); })); $('day').setAttribute('aria-label', `Customer ${Math.min(S.day.at + 1, S.day.count)} of ${S.day.count}`); }
+function score() { $('sum').replaceChildren(NET ? coins(S.earned) : cash(S.day.total)); $('day').replaceChildren(...S.day.coming.map((_, i) => { const s = S.day.sales[i]; return el('i', { className: s ? (s.best ? 'best' : s.sold ? 'sold' : 'lost') : i === S.day.at ? 'now' : '' }); })); $('day').setAttribute('aria-label', `Customer ${Math.min(S.day.at + 1, S.day.count)} of ${S.day.count}`); }
 
 // ---- a day ----
 const LIKE = { 1: ['joy', { yes: 1, lean: 0.09 }], 0: ['neutral', { lean: 0.02 }], '-1': ['anger', { no: 1, lean: -0.08 }] };
@@ -218,7 +226,7 @@ async function customer() {
   S.stage = 'enter'; feel('neutral'); shop.show(null); shop.look('buyer'); score(); dock(el('p', { textContent: 'A customer.' })); await shop.enter();
   S.stage = 'ask'; dock(el('p', { textContent: 'Listen well. Tap to go on.' })); await say('buyer', d.ask.line);
   S.stage = 'tale'; shop.show(d.good); shop.look('good'); 
-  const topic = await ask(good.name, el('small', {}, 'Worth ', cash(good.worth)), d.tales.map((t) => ({ key: t.topic, kind: TOPICS[t.topic], line: t.line })));
+  const topic = await ask(good.name, NET ? el('small', { className: d.own ? 'yours' : '', textContent: d.own ? 'Yours: pays Dot Coins' : 'Ivan\'s own stock: no pay' }) : el('small', {}, 'Worth ', cash(good.worth)), d.tales.map((t) => ({ key: t.topic, kind: TOPICS[t.topic], line: t.line })));
   S.stage = 'telling'; const tale = d.tales.find((t) => t.topic === topic).line, v1 = D.tell(topic);
   shop.look('dealer'); shop.act(shop.dealer, 'point', { secs: 3 }); await say('dealer', tale); await takes(v1);
   S.stage = 'doubt'; const reply = ask('What do you say?', patience(), d.answers.map((a) => ({ key: a.tone, kind: TONES[a.tone], line: a.line })));
@@ -234,7 +242,8 @@ async function customer() {
   }
   S.stage = 'result'; score(); const sold = end.result === 'sold';
   if (sold) { sounds.till(end.best); shop.coins(); feel('joy', 1, { yes: 1, lean: 0.06 }); shop.look('buyer'); } else { sounds.no(); feel('anger', 1, { no: 1, lean: -0.1 }); shop.look('buyer'); }
-  const won = el('div', { id: 'won', className: sold ? (end.best ? 'pt-grad' : '') : 'lost' }, sold ? cash(end.price, '+') : 'No deal');
+  const won = el('div', { id: 'won', className: sold ? (end.best ? 'pt-grad' : '') : 'lost' }, sold ? cash(end.price, NET ? '' : '+') : 'No deal');
+  if (sold && d.own) { won.className = ''; won.replaceChildren('…'); ofServer('sold', { relic: 'sale', id: S.deal.id, n: D.at, topic, tone: tone ?? null, price: end.price }).then((r) => { if (r?.ok) { S.earned += r.coins; won.replaceChildren(coins(r.coins, '+')); score(); } else { won.className = 'lost'; won.replaceChildren('Not paid'); won.after(el('p', { textContent: r?.why ?? 'No answer from the game. Your junk is still yours.' })); } }); }
   const next = new Promise((r) => { const last = D.at + 1 >= D.count; dock(el('h2', {}, sold ? (end.best ? 'Masterpiece!' : 'Sold!') : 'Gone', el('small', { textContent: good.name })), won, button(S.trying ? 'Done' : last ? 'Close the shop' : 'Next customer', 'next', () => r())); });
   let gone = false; next.then(() => { gone = true; hush(); });
   await say('buyer', PEOPLE[d.who][sold ? 'sold' : 'walk']);
@@ -252,12 +261,12 @@ async function build(first) { // the next customer, ready to walk in
   return true;
 }
 async function open() { // before a day: Ivan behind his counter
-  S.stage = 'load'; const rand = chance(), one = S.trying ? tryOut(S.trying, rand) : null; if (!one) S.trying = null; S.day = createDay({ rand, ...(one && { coming: one }) }); await build(step(S.games ? 0 : 0.5, 1)); score(); $('load').hidden = true; S.loading = false;
+  S.stage = 'load'; S.deal = NET ? await ofServer('deal', { relic: 'open' }) : null; S.earned = 0; const rand = S.deal ? seeded(S.deal.seed) : chance(), one = S.trying ? tryOut(S.trying, rand) : null; if (!one) S.trying = null; S.day = createDay({ rand, ...(one && { coming: one }), ...(S.deal && { coming: S.deal.coming.map((c) => ({ ...c, ask: PEOPLE[c.who].asks[c.ask] })) }) }); await build(step(S.games ? 0 : 0.5, 1)); score(); $('load').hidden = true; S.loading = false;
   if (S.trying) { shop.look('title', true); play().catch(fail); return; }
-  shop.look('title', true); S.stage = 'title'; $('card').className = ''; $('say').hidden = true;
-  $('card').replaceChildren(el('h1', { className: 'pt-grad', textContent: 'Relic dealer' }), el('p', { textContent: 'Ivan sells junk as ancient treasure. How much will they believe?' })); $('card').hidden = false;
+  const yours = S.day.coming.filter((c) => c.own).length; shop.look('title', true); S.stage = 'title'; $('card').className = ''; $('say').hidden = true;
+  $('card').replaceChildren(el('h1', { className: 'pt-grad', textContent: 'Relic dealer' }), el('p', { textContent: !NET ? 'Ivan sells junk as ancient treasure. How much will they believe?' : !S.deal ? 'The game gave no answer. Today everything is Ivan\'s own stock, for fun.' : yours ? `${yours} of today\'s ${S.day.count} pieces ${yours > 1 ? 'are' : 'is'} yours. Sell them for Dot Coins.` : 'You have no junk, so he sells his own stock, for fun.' })); $('card').hidden = false;
   const how = el('ul', { id: 'how' }); for (const [k, t] of [['chat', 'Listen to what they want, and pick the tale that fits.'], ['face', 'Push the price while their face stays happy. Wide eyes: you are close.'], ['nope', 'Too high twice, or too slow, and they walk out.']]) { const li = el('li'); li.innerHTML = ti(k); li.append(el('span', { textContent: t })); how.append(li); }
-  dock(how, el('div', { className: 'two' }, button('Workshop', 'workshop', workshop, false), button('Play', 'play', () => { play().catch(fail); })));
+  dock(how, el('div', { className: 'two' }, NET ? '' : button('Workshop', 'workshop', workshop, false), button('Play', 'play', () => { play().catch(fail); })));
 }
 async function play() {
   S.games++; $('card').hidden = true; if (!S.trying) full(true);
@@ -269,7 +278,7 @@ function over() {
   if (S.trying) { S.stage = 'end'; shop.set({ buyer: null }); shop.show(null); shop.look('title'); $('say').hidden = true; dock(el('p', { textContent: 'That was your own deal. It counts only in a real day.' }), el('div', { className: 'two' }, button('Workshop', 'workshop', workshop, false), button('Try again', 'again', again))); return; }
   S.stage = 'end'; const D = S.day, r = kit.record(D.total, rankOf(D.total)); shop.set({ buyer: null }); shop.show(null); shop.look('title'); say('dealer', D.total ? ivanSays('close') : ivanSays('lost')).then(() => { $('say').hidden = true; }); $('say').hidden = true;
   const board = el('div', { id: 'board' }, ...r.board.slice(0, 5).map((b, i) => el('div', { className: r.rank === i + 1 ? 'me' : '' }, el('span', { textContent: i + 1 }), el('span', { textContent: b.detail }), cash(b.score))));
-  $('card').className = 'end'; $('card').replaceChildren(el('span', { className: 'pt-tag', textContent: r.isBest ? 'Best day ever' : 'The day is over' }), el('div', { className: 'big' }, coin(), el('span', { className: 'pt-grad', textContent: money(D.total) })), el('h1', { textContent: rankOf(D.total), style: 'font-size:clamp(20px,6vw,30px);animation:none' }), board); $('card').hidden = false;
+  $('card').className = 'end'; $('card').replaceChildren(el('span', { className: 'pt-tag', textContent: r.isBest ? 'Best day ever' : 'The day is over' }), el('div', { className: 'big' }, coin(), el('span', { className: 'pt-grad', textContent: money(NET ? S.earned : D.total) })), el('h1', { textContent: rankOf(D.total), style: 'font-size:clamp(20px,6vw,30px);animation:none' }), board); $('card').hidden = false;
   const best = D.sales.filter((s) => s.sold).sort((a, b) => b.price - a.price)[0], n = D.sales.filter((s) => s.best).length;
   dock(best ? el('p', {}, `Best deal: ${GOODS[best.good].name.toLowerCase()} to ${RIGGED[best.who].title} for `, cash(best.price)) : el('p', { textContent: 'Nobody believed a word.' }), el('p', { textContent: `Masterpieces: ${n} of ${D.count}` }), button('Another day', 'again', again));
 }

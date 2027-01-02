@@ -9,7 +9,7 @@
 //     items(s)           what you have of it: [{ id, name, n (how many; shown from 2, or always with `sum`), icon | draw(g, w, h), note, col }],
 //                        or null: this game doesn't have that kind (no tab) }
 //   s is what ui.js's state() says: { bank: { ore: 120, ... } or null, treasures: { kraken: 2 } or null, looks (a collection, treasure.js),
-//     crest (in a Wing: true), color, fleet }
+//     crest (in a Wing: true), color, fleet, coins (Dot Coins, at the top right on every tab; null: none in this game) }
 //
 //   const dp = createDepot({ before, state, go })     go(kind id) -> what its key does, or null
 //   dp.open(tab) / dp.close() / dp.isOpen / dp.tab / dp.show(tab) / dp.refresh()   refresh: what you have changed
@@ -29,7 +29,7 @@ const FOR = { mothership: txt('For your mothership'), flagship: txt('For your fl
 const rarity = (r) => ({ rarity: txt(r), col: BRAND.color[RARITY[r].col] });
 const worn = (c, L) => { const w = c.worn[L.slot]; return Array.isArray(w) ? w.includes(L.id) : w === L.id; };
 export const KINDS = Object.freeze([
-  { id: 'resources', icon: 'ore', name: txt('Resources'), about: txt('In your bank. It travels with you from system to system.'), none: txt('Your bank is empty. Send a fleet to gather.'),
+  { id: 'resources', icon: 'ore', name: txt('Resources'), about: txt('In your bank. It travels with you from system to system.'), none: txt('Your bank is empty. Send a fleet to gather.'), key: { icon: 'store', word: txt('Trading post') },
     items: (s) => s.bank && RES_KEYS.filter((k) => s.bank[k] >= 1).map((k) => ({ id: k, name: txt(SHAPES[k].name), n: Math.floor(s.bank[k]), sum: true, icon: k })) },
   { id: 'treasures', icon: 'treasure', name: txt('Treasures'), about: txt('Still shut. It opens at your Wing\'s hall, your mothership at the heart.'), none: txt('No treasures yet. Beat a monster to win one.'), key: { icon: 'hall', word: txt('Open them') },
     items: (s) => s.treasures && MONSTER_IDS.filter((k) => s.treasures[k] > 0).map((k) => ({ id: k, name: MONSTERS[k].name, n: s.treasures[k], sum: true,
@@ -40,13 +40,13 @@ export const KINDS = Object.freeze([
         note: FOR[LOOT[id].slot], draw: (g, w, h) => { g.translate(w / 2, h / 2); const k = Math.min(w / 80, h / 56); g.scale(k, k); g.translate(-40, -28); drawLook(g, 80, 56, LOOT[id], 2.4, s); } }))] },
   { id: 'gear', icon: 'outfit', name: txt('Gear'), about: txt('For your commander to wear.'), none: txt('No gear yet. It comes out of treasures.'), key: { icon: 'outfit', word: txt('Dress up') },
     items: (s) => Object.keys(GEAR).filter((k) => (k === 'banner' ? s.crest : ownsGear(s.looks, k))).map((k) => { const L = LOOT[`gear-${k}`]; return { id: k, name: GEAR[k].name, n: s.looks.owned[`gear-${k}`] ?? 1, icon: GEAR[k].icon, ...(L ? rarity(L.rarity) : {}) }; }) },
-  { id: 'junk', icon: 'junk', name: txt('Junk'), about: txt('Out of a treasure. Worth nothing, unless somebody tells a good story about it.'), none: txt('No junk yet. Not everything in a treasure is valuable.'),
+  { id: 'junk', icon: 'junk', name: txt('Junk'), about: txt('Out of a treasure. Worth nothing, unless somebody tells a good story about it.'), none: txt('No junk yet. Not everything in a treasure is valuable.'), key: { icon: 'relic', word: txt('Ivan sells it') },
     items: (s) => Object.values(JUNK).filter((j) => s.looks.junk?.[j.key]).map((j) => ({ id: j.key, name: j.name, n: s.looks.junk[j.key], draw: (g, w, h) => { const k = Math.min(w, h); drawJunk(g, j.key, (w - k) / 2, (h - k) / 2, k); } })) },
 ]);
 
 export function createDepot({ before, state, go = () => null, kinds = KINDS, doc = document }) {
   const win = createWindow({ id: 'depot', before, doc, html: `<div class="dp-in pt-panel">
-  <div class="dp-top"><i class="ti" data-ic="store"></i><b class="dp-title">Depot</b><button class="pt-key dp-close" data-ic="close" title="Close" aria-label="Close"></button></div>
+  <div class="dp-top"><i class="ti" data-ic="store"></i><b class="dp-title">Depot</b><span class="dp-coins"><i class="ti" data-ic="credit"></i><b></b></span><button class="pt-key dp-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <nav class="pt-tabs dp-tabs" role="tablist" aria-label="Depot"></nav>
   <div class="dp-body" role="tabpanel"><div class="dp-grid"></div><p class="dp-none"></p><div class="dp-side" aria-live="polite"></div></div>
 </div>` });
@@ -65,7 +65,7 @@ export function createDepot({ before, state, go = () => null, kinds = KINDS, doc
     for (const c of el.querySelectorAll('canvas.dp-pic')) { const w = c.clientWidth, h = c.clientHeight; if (!w || !h) continue; c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); c.draw(g, w, h); }
   }
   function fill() {
-    s = state(); const K = kinds.map((k) => [k, k.items(s)]);
+    s = state(); $('.dp-coins').hidden = s.coins == null; $('.dp-coins b').textContent = num(s.coins ?? 0); $('.dp-coins').title = txt('Dot Coins'); const K = kinds.map((k) => [k, k.items(s)]);
     if (!K.find(([k, list]) => k.id === tab && list)) tab = K.find(([, list]) => list)[0].id;
     for (const [k, list] of K) { const b = tabs.get(k.id), on = k.id === tab; b.hidden = !list; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); if (on) have = list; }
     const k = kind(); if (!have.some((x) => x.id === picked)) picked = have[0]?.id ?? null;

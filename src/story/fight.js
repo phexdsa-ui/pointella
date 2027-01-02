@@ -2,7 +2,7 @@
 // who does what when, as a fixed timeline. The moves are the shared ones (src/chars/moves/play.js), so any
 // two characters can fight: each blow is measured on the two bodies, and the attacker steps in by
 // just what it needs for the fist or the foot to land.
-//   makeFight(a, b)     a (left), b (right): { id, actor (createActor), size }
+//   makeFight(a, b)     a (left), b (right): { id, actor (createActor), size, walk (someone's own walk, loaded before; else the shared one) }
 //     .secs             how long it is
 //     .events           [{ t, kind, who, p, power }] in order: 'hit', 'block', 'land' (a body on the ground), 'end'
 //     .lines            [{ t, who, text }] who says what (0 left, 1 right)
@@ -25,10 +25,10 @@ export const FIGHT = {
 };
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 
-function fighter({ id, actor, size = SIZES[id] ?? 1 }, dir) {
+function fighter({ id, actor, size = SIZES[id] ?? 1, walk = 'walk' }, dir) {
   const track = createTrack(), steps = [], reaches = [];
   const F = {
-    id, actor, size, dir, x0: 0, reaches, play: track.play, pose: track.pose, move: track.move,
+    id, actor, size, dir, walk, x0: 0, reaches, play: track.play, pose: track.pose, move: track.move,
     // a step of dz (in the world) between t0 and t1, one foot after the other; slide: both at once (in the air, knocked back)
     step(t0, t1, dz, slide = false) { if (Math.abs(dz) > 0.01) steps.push({ t0, t1, dz, slide }); },
     at(t) {
@@ -99,7 +99,7 @@ export function createDuel(a, b) {
     for (const e of events) if (e.kind === 'land') { const f = both[e.who]; e.p = f.toWorld(f.stand(e.t), f.actor.spot('Spine01')); e.p[1] = 0; }
 
     return {
-      secs, events, lines, last, names: [a.id, b.id],
+      secs, events, lines, last, both, names: [a.id, b.id],
       at: (s) => both.map((f) => f.at(s)),
       rate(s) {
         if (s > last - FIGHT.slow[0] && s < last + FIGHT.slow[1]) return FIGHT.slow[2];
@@ -120,8 +120,8 @@ export function createDuel(a, b) {
 export function makeFight(a, b) {
   const { A, B, both, events, lines, mood, blow, close, finish } = createDuel(a, b);
   // ---- the story: they walk up, talk, fight; the right one floors the left one, who gets up and wins (a choice)
-  const walk = clip('walk'), WALK = 2.6;
-  both.forEach((f) => { const dist = walk.stride * f.actor.leg * f.size * WALK / walk.secs; f.x0 = -f.dir * (FIGHT.gap / 2 + dist); f.play(0, 'walk'); f.play(WALK, 'idle', { fade: 0.35 }); });
+  const WALK = 2.6;
+  both.forEach((f) => { const walk = clip(f.walk), dist = walk.stride * f.actor.leg * f.size * WALK / walk.secs; f.x0 = -f.dir * (FIGHT.gap / 2 + dist); f.play(0, f.walk); f.play(WALK, 'idle', { fade: 0.35 }); });
   lines.push({ t: WALK + 0.2, who: 1, text: 'Not one step closer.' }, { t: WALK + 2.3, who: 0, text: 'Make us.' });
   mood(WALK, 0, 'joy'); mood(0, 1, 'anger');
   let t = WALK + 3.5; both.forEach((f, i) => f.play(t + i * 0.12, 'guard', { fade: 0.35 })); mood(t, 0, 'anger');
