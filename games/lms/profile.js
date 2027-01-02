@@ -1,9 +1,10 @@
 // Last Man Standing: your profile (docs/lms/profile.md), one page for who you are in Chill: your Wing's banner, level and power on the
-// left (upright on top), and tabs: badges, what your power is made of, your points. Gear and Crew join as tabs later.
+// left (upright on top), and tabs: your gear and your crew (staff-view.js), badges, what your power is made of, your points.
 //
 //   const pf = createProfile({ before, state, onShow, onWing, ask })
 //     state()    { name, pic (a CSS url), wing: { name, tag, crest, role } or null, level (levels.js levelNews), power (points.js powerOf), pts, deeds, show }
 //     onShow(ids)  which badges others see       onWing()  a tap on the banner       ask()  it opens: what you built may be counted afresh
+//     staff(kit, redraw, up)   makes the Gear and Crew tabs (staff-view.js); none: they are not there
 //   pf.open(tab) / pf.close() / pf.isOpen / pf.tab / pf.show(tab) / pf.refresh()
 //   badgeCanvas(id, deeds, size)   a badge: a hexagon of dots (lit: the way to the next level), its icon, its level as dots under it
 import { BACK, BADGES, BADGE_IDS, SHOWN, badgeOf } from './points.js';
@@ -18,7 +19,7 @@ import { countdown, num, t as txt } from '../../ui/text.js';
 const C = BRAND.color, TAU = Math.PI * 2;
 export const LEVEL_COL = Object.freeze([C['rim-strong'], C['ink-muted'], C['mood-mint'], C['mood-sky'], C['mood-lilac'], C['mood-amber']]);   // the ranks' colours (choice)
 const ROLE = { founder: txt('Founder'), steward: txt('Steward'), member: txt('Member') };
-export const TABS = Object.freeze([['badges', 'tester', txt('Badges')], ['power', 'power', txt('Power')], ['points', 'credit', txt('Points')]]);
+export const TABS = Object.freeze([['gear', 'outfit', txt('Gear')], ['crew', 'people', txt('Crew')], ['badges', 'tester', txt('Badges')], ['power', 'power', txt('Power')], ['points', 'credit', txt('Points')]]);
 const POWER_ROWS = [['ships', 'ships', txt('Your fleets'), txt('Every ship you have')], ['level', 'inside', txt('Ship level'), txt('200 a level')], ['built', 'built', txt('What you built'), txt('60 for each structure that stands')]];
 
 export function badgeCanvas(id, deeds, size, doc = document) {
@@ -32,16 +33,15 @@ export function badgeCanvas(id, deeds, size, doc = document) {
   return cv;
 }
 
-export function createProfile({ before, state, onShow = () => {}, onWing = () => {}, ask = () => {}, doc = document }) {
+export function createProfile({ before, state, onShow = () => {}, onWing = () => {}, ask = () => {}, staff = null, doc = document }) {
   const win = createWindow({ id: 'profile', before, doc, html: `<div class="pf-in pt-panel">
   <div class="pf-top"><i class="ti" data-ic="me"></i><b class="pf-title">Profile</b><button class="pt-key pf-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <div class="pf-b"><div class="pf-me"></div><div class="pf-rt"><nav class="pt-tabs pf-tabs" role="tablist" aria-label="Profile"></nav><div class="pf-c" role="tabpanel"></div></div></div>
 </div>` });
   const { el, $, tag, wordKey, icon } = win, tabs = new Map();
   let open = false, tab = 'badges', picked = null, timer = 0, said = '';
-  for (const [id, ic, name] of TABS) { const b = tag('button', 'pt-tab'); b.type = 'button'; b.dataset.tab = id; b.dataset.ic = ic; b.title = name; b.setAttribute('role', 'tab'); b.append(tag('span', '', name)); b.addEventListener('click', () => show(id)); tabs.set(id, b); $('.pf-tabs').append(b); }
-  const up = () => doc.defaultView.innerHeight > doc.defaultView.innerWidth;
-
+  const up = () => doc.defaultView.innerHeight > doc.defaultView.innerWidth, sv = staff?.(win, () => open && fill(), up) ?? null;
+  for (const [id, ic, name] of TABS) { if (!sv && (id === 'gear' || id === 'crew')) continue; const b = tag('button', 'pt-tab'); b.type = 'button'; b.dataset.tab = id; b.dataset.ic = ic; b.title = name; b.setAttribute('role', 'tab'); b.append(tag('span', '', name)); b.addEventListener('click', () => { if (tab === id) sv?.home(id); show(id); }); tabs.set(id, b); $('.pf-tabs').append(b); }
   function me(s) {
     const head = tag('div', 'pf-hd'), pic = tag('span', 'pf-pic'), box = $('.pf-me'), lv = tag('div', 'pf-lv'); pic.style.backgroundImage = s.pic; head.append(pic, tag('b', 'pf-name', s.name));
     const out = [head];
@@ -66,31 +66,31 @@ export function createProfile({ before, state, onShow = () => {}, onWing = () =>
     if (b.level) { const full = !on && s.show.length >= SHOWN, k = wordKey(on ? 'ok' : 'watch', on ? txt('Shown') : txt('Show'), full ? txt('Three are shown: take one away first') : txt('Others see it beside your name'), () => { onShow(on ? s.show.filter((x) => x !== picked) : [...s.show, picked]); fill(); }, on ? 'on' : 'main'); k.disabled = full; det.append(k); }
     return [grid, det];
   }
-  const rows = { badges,
+  const rows = { gear: () => sv.gear(), crew: () => sv.crew(), badges,
     power: (s) => [...POWER_ROWS.map(([k, ic, name, more]) => line(icon(ic), name, more, num(s.power[k]))), Object.assign(line(icon('power'), txt('Power'), txt('One number to compare before a fight'), num(s.power.total), C['mood-amber']), { className: 'pf-row sum' })],
     points: (s) => Object.entries(POINT_LOOK).map(([k, L]) => {
       const r = tag('span', 'pf-ring'), timed = k === 'mp' || k === 'ep', d = line(r, L.name, L.from, num(s.pts[k]), L.col), n = d.querySelector('.n'); r.append(tag('canvas', ''), icon(L.icon)); d.dataset.k = k;
       if (timed) n.append(tag('span', 'of', ` / ${BACK.full}`), tag('small', '', s.pts[k] >= BACK.full ? txt('Full') : txt('+1 in {time}', { time: countdown(Math.ceil(s.pts[`${k}In`])) })));
       return d; }) };
   function fill() {
-    const s = state(); me(s); for (const [id, b] of tabs) { b.classList.toggle('on', id === tab); b.setAttribute('aria-selected', String(id === tab)); }
-    const c = $('.pf-c'), top = c.querySelector('.pf-bgs')?.scrollTop ?? 0; c.dataset.tab = tab; c.replaceChildren(...rows[tab](s)); if (tab === 'badges') c.querySelector('.pf-bgs').scrollTop = top;
+    const s = state(), own = sv?.side(tab), news = sv?.news(s.staff) ?? {}; if (own) $('.pf-me').replaceChildren(...own); else me(s); $('.pf-me').dataset.own = own ? tab : ''; for (const id of ['gear', 'crew']) tabs.get(id)?.classList.toggle('new', !!news[id]); for (const [id, b] of tabs) { b.classList.toggle('on', id === tab); b.setAttribute('aria-selected', String(id === tab)); }
+    const c = $('.pf-c'), roll = '.pf-bgs, .sf-roll, .sf-places, .sf-list, .sf-trees', top = c.dataset.tab === tab ? c.querySelector(roll)?.scrollTop ?? 0 : 0; c.dataset.tab = tab; $('.pf-b').dataset.tab = tab; c.replaceChildren(...rows[tab](s)); const list = c.querySelector(roll); if (list) list.scrollTop = top;
     win.icons(); for (const r of c.querySelectorAll('.pf-row[data-k]')) dotRing(r.querySelector('canvas'), fillOf(r.dataset.k, s.pts), POINT_LOOK[r.dataset.k].col, 24);
     said = key(s);
   }
   // what would look different now: so nothing is rebuilt under a finger for nothing
-  const key = (s) => JSON.stringify([s.name, s.pic.length, s.wing, s.level.level, Math.floor(s.level.k * 100), s.power, s.show, tab === 'points' ? [s.pts, Math.ceil(s.pts.mpIn), Math.ceil(s.pts.epIn)].map((x) => (typeof x === 'object' ? [x.coins, x.mp, x.ep, x.tp] : x)) : 0, tab === 'badges' ? s.deeds : 0]);
+  const key = (s) => JSON.stringify([s.name, s.pic.length, s.wing, s.level.level, Math.floor(s.level.k * 100), s.power, s.show, sv?.key(tab), tab === 'points' ? [s.pts, Math.ceil(s.pts.mpIn), Math.ceil(s.pts.epIn)].map((x) => (typeof x === 'object' ? [x.coins, x.mp, x.ep, x.tp] : x)) : 0, tab === 'badges' ? s.deeds : 0]);
   function show(t) { if (tabs.has(t)) tab = t; fill(); }
   const tick = () => { if (!open) return; if (key(state()) !== said) fill(); timer = setTimeout(tick, 1000); };
   $('.pf-close').addEventListener('click', () => api.close());
   el.addEventListener('click', (e) => { if (e.target === el) api.close(); });
-  doc.defaultView.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) api.close(); });
+  doc.defaultView.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { if (sv?.back(tab)) fill(); else api.close(); } });
   doc.defaultView.addEventListener('resize', () => open && fill());
   const api = {
     open(t = tab) { open = true; el.hidden = false; ask(); show(t); clearTimeout(timer); timer = setTimeout(tick, 1000); },
-    close() { open = false; el.hidden = true; clearTimeout(timer); },
+    close() { open = false; el.hidden = true; clearTimeout(timer); sv?.home('gear'); sv?.home('crew'); },
     refresh() { if (open) fill(); },
-    get isOpen() { return open; }, get tab() { return tab; }, get picked() { return picked; }, show, el,
+    get isOpen() { return open; }, get tab() { return tab; }, get picked() { return picked; }, show, el, staff: sv,
   };
   return api;
 }

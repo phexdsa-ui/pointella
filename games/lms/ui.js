@@ -52,6 +52,8 @@ import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
 import { createDepot } from './depot.js';
 import { createProfile } from './profile.js';
+import { createStaffView } from './staff-view.js';
+import { cleanStaff, passStaff } from './staff.js';
 import { createPointsView } from './points-view.js';
 import { levelAt, levelNews } from './levels.js';
 import { powerOf, COINS, cleanPoints, cleanDeeds, cleanShow, passPoints } from './points.js';
@@ -569,11 +571,11 @@ let shipAt = 0;
 // without a server this phone keeps them, as your level; while the game is shut the points go on coming back
 const PTS_KEY = 'lms.points'; let ptsKept = 0;
 function ownPoints(p) {
-  try { const k = JSON.parse(localStorage.getItem(PTS_KEY)); if (!k) return; p.pts = passPoints(cleanPoints(k.pts), Math.max(0, Date.now() - (k.at || Date.now())) / 1000); p.deeds = cleanDeeds(k.deeds); p.show = cleanShow(k.show, p.deeds); } catch { /* private mode: new ones */ }
+  try { const k = JSON.parse(localStorage.getItem(PTS_KEY)); if (!k) return; p.pts = passPoints(cleanPoints(k.pts), Math.max(0, Date.now() - (k.at || Date.now())) / 1000); p.deeds = cleanDeeds(k.deeds); p.show = cleanShow(k.show, p.deeds); if (k.staff) p.staff = passStaff(cleanStaff(k.staff), Math.max(0, Date.now() - (k.at || Date.now())) / 1000); } catch { /* private mode: new ones */ }
 }
 function keepPoints(p) {
   if (net || performance.now() - ptsKept < 3000) return; ptsKept = performance.now();
-  try { localStorage.setItem(PTS_KEY, JSON.stringify({ at: Date.now(), pts: p.pts, deeds: p.deeds, show: p.show })); } catch { /* only until the game closes */ }
+  try { localStorage.setItem(PTS_KEY, JSON.stringify({ at: Date.now(), pts: p.pts, deeds: p.deeds, show: p.show, staff: p.staff })); } catch { /* only until the game closes */ }
 }
 // what you built, in the whole galaxy: the server says it (asked now and then), offline this system's
 let builtOnline = 0, builtAsked = -1e9;
@@ -586,7 +588,12 @@ const profile = createProfile({ before: $('hud'), ask: () => builtAsk(5000),
   onWing: () => wingToggle(true), onShow: (ids) => { g.showBadges?.(ME, ids); },
   state: () => { const p = g.P(ME), m = wingView.state?.mine;
     return { name: $('avName').textContent, pic: document.querySelector('.mw-pic').style.backgroundImage, wing: m ? { name: m.name, tag: `[${longTag(m.team, m.tag)}]`, crest: m.crest, role: m.role } : null,
-      level: levelNews(p.xp ?? 0), power: p.pts ? myPower() : powerOf({}), pts: p.pts ?? cleanPoints(null), deeds: p.deeds ?? {}, show: p.show ?? [] }; } });
+      level: levelNews(p.xp ?? 0), power: p.pts ? myPower() : powerOf({}), pts: p.pts ?? cleanPoints(null), deeds: p.deeds ?? {}, show: p.show ?? [], staff: p.staff ? p : null }; },
+  staff: (kit, redraw, up) => createStaffView({ kit, redraw: () => { redraw(); if (net) setTimeout(redraw, 400); }, up, state: () => (g?.mode === 'chill' && g.P(ME)?.staff && !g.P(ME).away ? g.P(ME) : null), ask: (m) => g.crew(ME, m), docks: dockNear,
+    talk: (who) => { Promise.resolve(theVoice()?.play(who, HELLO)).catch(() => {}); hint(txt('{name}: {line}', { name: nameOf(who), line: txt(HELLO) }), 4200); } }) });
+const HELLO = 'Hold the line and wait for my mark.';   // a line everybody has a voice for (src/chars/talk.js TALK_LINES)
+// where your mothership can dock here: the nearest station of your team, or the Aerie (null: nowhere)
+function dockNear() { const p = g.P(ME), s = (g.structs ?? []).filter((q) => q.kind === 'station' && q.team === p.team && q.built).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; return s ? { sid: s.id } : g.dock != null && g.dock === p.team ? { sid: null } : null; }
 function pointsShow(on) {
   const p = on ? g.P(ME) : null, here = !!p?.pts && !broken(p), room = $('repairCard')?.hidden !== false && !(document.body.dataset.galaxy !== undefined && innerHeight < 340);   // that card, and a very low galaxy map, need the place
   pointsView.show(here && room && !watchView.isOn && $('taleCard')?.hidden !== false ? p.pts : null); $('avPower').hidden = !here; $('avatar').classList.toggle('pow', here);
