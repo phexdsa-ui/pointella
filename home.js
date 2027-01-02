@@ -211,6 +211,12 @@ export const FEATURED = [
     apks: [{ label: 'Brawl app', release: 'brawl', asset: 'pointella-brawl.apk' }],
   },
   {
+    section: 'games', kind: 'apk', title: 'Pointella Launcher',
+    about: 'One Android app for all our games, films and tools. Get the ones you want inside it, new ones come by themselves.',
+    releases: ['launcher'], asset: 'pointella-launcher.apk', card: 'thumbs/launcher.jpg',
+    note: 'Install it, then pick a game and press Get.',
+  },
+  {
     section: 'games', kind: 'apk', title: 'Pointella Assets',
     about: 'For more than one of our Android apps: it keeps their models and music once for all of them.',
     releases: ['assets'], asset: 'pointella-assets.apk', card: 'thumbs/assets.jpg',

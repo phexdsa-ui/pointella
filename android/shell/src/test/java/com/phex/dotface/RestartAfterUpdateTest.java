@@ -51,7 +51,7 @@ public class RestartAfterUpdateTest {
 
     @Test public void everyApkComesBackAfterItsUpdate() throws IOException {
         List<String> apps = apps();
-        assertTrue("found the apps: " + apps, apps.containsAll(Arrays.asList("dice", "lms", "sim", "games", "store")));
+        assertTrue("found the apps: " + apps, apps.containsAll(Arrays.asList("dice", "lms", "sim", "games", "store", "launcher")));
         for (String app : apps) {
             assertTrue(app + " restarts after its update (builds on the shell)", read(app + "/build.gradle.kts").contains("project(\":shell\")"));
         }

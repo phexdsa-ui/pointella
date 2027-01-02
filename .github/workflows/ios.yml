@@ -146,8 +146,13 @@ jobs:
           for WHAT in $(node -p 'JSON.parse(require("fs").readFileSync("ios/packs.json")).packs.flatMap((p) => p.items ? [p.items[0], p.items.at(-1)].map((i) => `${p.id}/${i.id}`) : [p.id]).join(" ")'); do
             ID="${WHAT%/*}"; ITEM=""; [ "$ID" = "$WHAT" ] || ITEM="-item ${WHAT#*/}"
             [ ! -f "$DATA/$ID/state.json" ] || sed -i '' 's/"ok":true/"ok":false/' "$DATA/$ID/state.json"   # the second one of a pack has to say it too
-            xcrun simctl launch --stderr="$RUNNER_TEMP/app.txt" "$SIM" $APP -pack "$ID" $ITEM $FROM > /dev/null
-            for n in $(seq 1 50); do grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null && break; sleep 3; done
+            for GO in 1 2 3; do   # again only when the download failed (the line dropped, or the release is being made anew), never when a page does not start
+              rm -f "$RUNNER_TEMP/app.txt"   # the app adds to it
+              xcrun simctl launch --stderr="$RUNNER_TEMP/app.txt" "$SIM" $APP -pack "$ID" $ITEM $FROM > /dev/null
+              for n in $(seq 1 50); do grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null && break; grep -q "PACK FAILED" "$RUNNER_TEMP/app.txt" && break; sleep 3; done
+              [ "$GO" -lt 3 ] && grep -qE "PACK FAILED (Error Domain=NSURLErrorDomain|NotThere)" "$RUNNER_TEMP/app.txt" || break
+              echo "$WHAT: the download failed, once more in a minute"; xcrun simctl terminate "$SIM" $APP || true; sleep 60
+            done
             [ "$ID" = films ] && sleep 30   # its models come first
             sleep 12; xcrun simctl io "$SIM" screenshot "shots/$(echo "$WHAT" | tr / -).png" 2> /dev/null
             if grep -q '"ok":true' "$DATA/$ID/state.json" 2>/dev/null; then echo "ok   $WHAT"; else echo "FAIL $WHAT $(cat "$DATA/$ID/state.json" 2>/dev/null)"; BAD="$BAD $WHAT"

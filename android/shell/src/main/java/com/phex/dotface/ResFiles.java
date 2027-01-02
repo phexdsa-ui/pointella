@@ -119,6 +119,8 @@ final class ResFiles {
         return assetPath != null && assetPath.startsWith(ROOT) ? files.get(assetPath.substring(ROOT.length())) : null;
     }
 
+    java.util.Collection<Entry> all() { return files.values(); }
+
     private File place(Entry e) { return new File(dir, e.sha); }
 
     /** Does this app have it itself, whole? (Its hash was checked before it got its name.) */
@@ -243,7 +245,7 @@ final class ResFiles {
                 try {
                     in = get(e);
                 } catch (IOException x) {
-                    tell(e.bundle, x);
+                    tell(e, x);
                     throw x;
                 }
                 while (skip > 0) { long s = in.skip(skip); if (s <= 0) break; skip -= s; }
@@ -270,7 +272,7 @@ final class ResFiles {
         }
         look(false);
         if (!has(e)) {
-            if (each.contains(e.bundle)) tell(e.bundle, null);
+            if (each.contains(e.bundle)) tell(e, null);
             else bring(e.bundle, true);
         }
     }
@@ -285,7 +287,7 @@ final class ResFiles {
     private void bring(String bundle, boolean say) {
         List<Entry> want = missing(bundle);
         if (want.isEmpty() || !coming.add(bundle)) return;
-        if (say) tell(bundle, null);
+        if (say) tell(want.get(0), null);
         behind.execute(() -> {
             try {
                 for (Entry e : want) if (!has(e)) get(e).close();
@@ -297,11 +299,12 @@ final class ResFiles {
         });
     }
 
-    private void tell(String bundle, IOException x) {
-        String title = titles.get(bundle);
+    /** What comes now: this file alone, or with the rest of its bundle. */
+    private void tell(Entry e, IOException x) {
+        String title = titles.get(e.bundle);
         if (news == null || title == null || title.isEmpty()) return;
-        long bytes = 0;
-        for (Entry e : missing(bundle)) bytes += e.size;
+        long bytes = e.size;
+        if (!each.contains(e.bundle)) { bytes = 0; for (Entry m : missing(e.bundle)) bytes += m.size; }
         news.say(title, bytes, x == null ? null : String.valueOf(x.getMessage()));
     }
 

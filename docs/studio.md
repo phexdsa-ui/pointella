@@ -94,7 +94,7 @@ other: writing is done in the script itself. The world has the two people, what 
 | Paint | the brush is a mood: a tap on a line gives it | |
 | Double, Remove | yes | yes; the two fleets of a core boss and a battle story keep their places, only which ship it is changes |
 
-- The shelf has a line for each of the two, the people (drag one to a side), the monsters of a boss fight and every fleet's ships.
+- The shelf has a line for each of the two, the people (drag one to a side), the chapters of their stories ([story-scene.md](story-scene.md#chapters-in-a-scene)), the monsters of a boss fight and every fleet's ships.
 - A line has its words, who says it, its mood, and in a battle story its second, as values too. The story is always the scene's.
 - **Keep** makes a line of Claude's yours, **Not this** puts back what was there. Lilac marks a line of Claude's until somebody picks it.
 - `tools/studio/check-scene.mjs` prints the check for Claude, `--brief` who the two are, how they sound and the rules for a line.

@@ -75,8 +75,8 @@ try {
   for (const ring of ['tools', 'size', 'way']) { W().__systems.openRing('p2', ring); await wait(600); await sizes(`System designer, the ring: ${ring}`, wordsApart); }
 
   section('Scene editor');
-  await views('Scene editor', 'games/scene-editor.html?mode=boss&seed=3&px=0.3&full=0&voice=0&tab=', '__editor', ['script', 'kind', 'people', 'ships', 'mood', 'menu'],
-    { keys: { kind: '#toKind', people: '#toPeople', ships: '#toShips', mood: '.mood' }, also: apart, ms: 120000 });
+  await views('Scene editor', 'games/scene-editor.html?mode=boss&seed=3&px=0.3&full=0&voice=0&tab=', '__editor', ['script', 'kind', 'people', 'ships', 'mood', 'tale', 'menu'],
+    { keys: { kind: '#toKind', people: '#toPeople', ships: '#toShips', mood: '.mood', tale: '#toTale' }, also: apart, ms: 120000 });
   }
 
   if (mine(1)) {

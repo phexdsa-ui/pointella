@@ -6,7 +6,7 @@
 <title>Pointella</title>
 <link rel="stylesheet" href="../ui/brand.css">
 <!--
-  The iPad app's own page (ios/, docs/ipad-app.md), "Stage": the chosen game on the whole screen, the others in a row below, films and tools
+  The start page of the iPad app (ios/, docs/ipad-app.md) and of Pointella Launcher on Android (android/launcher, docs/launcher.md), "Stage": the chosen game on the whole screen, the others in a row below, films and tools
   under tabs of their own. What is on it, and in which order, is the signed list (ios/packs.json), not this page. The app answers
   window.webkit.messageHandlers.core.postMessage({ do, id, item }) (HomeView.swift):
     state    { build, core, problem, tabs: [{ id, title, icon, go }], packs: [{ what the list says of it, build, bytes, newer, fits }] }
@@ -14,6 +14,8 @@
     get, remove    the state after it        open    it on the whole screen (item: one of the pack's items)        outside    { url } in the browser
   and calls coreSays({ id, stage: download | unpack | models, pct }) while it downloads, coreSays({ refresh: true }) when it came back.
   A pack with `items` shows each of them (the films, the two dice tables) and is got, updated and removed as one.
+  On Android the same questions go through window.Core.ask(n, json), answered in coreAnswer(n, answer, error) (HomeActivity.java), and one more:
+    update    installs the newer app; its steps come in diceUpdating({ stage, pct, text }) (SelfUpdate.java)
   Without the app (a browser) the page says what the app is for.
 -->
 <style>
@@ -56,7 +58,7 @@
     #logo { max-width: min(80vw, 620px); } h2 { max-width: 88vw; } #text { max-width: 80vw; }
   }
   @media (max-height: 480px) { /* a phone on its side */
-    #hero { gap: 4px; padding-block: 4px; } #text, #core .txt span { display: none; } #acts { flex-direction: row; align-items: center; flex-wrap: wrap; } #logo { max-height: 18vh; } h2 { font-size: 26px; } .tile b { margin-top: 8px; } #row { padding-top: 8px; } #notes { padding-top: 6px; } #notes .pt-row { padding-block: 2px; } #notes p { padding: 6px 12px; }
+    #hero { gap: 4px; padding-block: 4px; } #text { display: none; } #core .txt span { display: none; } #acts { flex-direction: row; align-items: center; flex-wrap: wrap; } #logo { max-height: 18vh; } h2 { font-size: 26px; } .tile b { margin-top: 8px; } #row { padding-top: 8px; } #notes { padding-top: 6px; } #notes .pt-row { padding-block: 2px; } #notes p { padding: 6px 12px; }
   }
   @media (prefers-reduced-motion: reduce) { #bg img, .tile { transition: none; } }
   [hidden] { display: none !important; }
@@ -67,7 +69,7 @@
   <div id="notes">
     <p id="problem" role="alert" hidden></p>
     <p id="hint" hidden>To come back here, swipe in from the left edge.</p>
-    <div class="pt-row" id="core" hidden><div class="txt"><b>A newer Pointella app is out</b><span>Download it and open it in AltStore. Your games stay.</span></div><button class="pt-key main" id="coreGet" type="button">Show it</button></div>
+    <div class="pt-row" id="core" hidden><div class="txt"><b>A newer Pointella app is out</b><span id="coreSaid">Download it and open it in AltStore. Your games stay.</span></div><button class="pt-key main" id="coreGet" type="button">Show it</button></div>
   </div>
   <section id="hero" hidden>
     <img id="logo" alt="" hidden><h2 id="name"></h2><p id="text"></p>
@@ -75,13 +77,17 @@
     <div id="state"><span class="rail" id="rail"><i></i></span><span id="said" role="status"></span><button id="gone" type="button"></button></div></div>
   </section>
   <div id="row"></div>
-  <p class="muted" id="web" hidden>This page belongs to the iPad app, which keeps our games in one place. In a browser, play them from the start page.</p>
+  <p class="muted" id="web" hidden>This page belongs to our iPad app and to Pointella Launcher on Android, which keep our games in one place. In a browser, play them from the start page.</p>
 </main>
 <script type="module">
 import { SHAPES, dotIcon } from '../ui/icons.js';
 const el = (id) => document.getElementById(id), make = (tag, set = {}) => Object.assign(document.createElement(tag), set);
 const SITE = 'https://phexdsa-ui.github.io/pointella/', APP = 'https://github.com/phexdsa-ui/pointella/releases/tag/ipad', KEEP = 'pointella.ipad';
-const core = () => window.webkit?.messageHandlers?.core, ask = (what, id, item) => core().postMessage({ do: what, ...(id && { id }), ...(item && { item }) });
+// Android's side: a question and its answer are two calls
+const phone = () => !!window.Core, open = new Map(); let asked = 0;
+window.coreAnswer = (n, answer, error) => { const p = open.get(n); open.delete(n); if (error) p?.no(new Error(error)); else p?.ok(answer); };
+const android = { postMessage: (m) => new Promise((ok, no) => { open.set(++asked, { ok, no }); window.Core.ask(asked, JSON.stringify(m)); }) };
+const core = () => (phone() ? android : window.webkit?.messageHandlers?.core), ask = (what, id, item) => core().postMessage({ do: what, ...(id && { id }), ...(item && { item }) });
 const mb = (n) => `${n > 0 && n < 5e5 ? 'under 1' : Math.round(n / 1e6)} MB`;
 const STAGES = { download: 'Downloading', unpack: 'Checking', models: 'Getting the big files' };
 const tiles = new Map(), busy = new Map(), wrong = new Map();   // a tile by its key; by pack: its download ({ stage, pct }), what went wrong
@@ -137,7 +143,7 @@ function hero(i, tab) {
   el('open').textContent = go; el('open').hidden = !!at || !can || !p.newer; el('open').onclick = () => play(i); el('keys').hidden = !!at;
   el('rail').hidden = !at; el('rail').firstChild.style.width = `${at?.pct ?? 0}%`;
   const whole = p.items?.length > 1 ? ` (all ${tab.id === 'films' ? 'films' : 'of it'})` : '';
-  el('said').textContent = bad ?? (at ? `${STAGES[at.stage] ?? 'Starting'}${at.pct ? ` ${at.pct}%` : ''}` : !p.fits && !can ? 'Needs the newer Pointella app' : !can ? i.note ?? '' : p.newer ? 'An update is out' : i.note ?? `${mb(p.bytes)} on this iPad`);
+  el('said').textContent = bad ?? (at ? `${STAGES[at.stage] ?? 'Starting'}${at.pct ? ` ${at.pct}%` : ''}` : !p.fits && !can ? 'Needs the newer Pointella app' : !can ? i.note ?? '' : p.newer ? 'An update is out' : i.note ?? `${mb(p.bytes)} on this ${phone() ? 'phone' : 'iPad'}`);
   el('said').classList.toggle('bad', !!bad);
   const gone = el('gone'); gone.hidden = !!at || !can; gone.textContent = sure === p.id ? `Really remove${whole}?` : 'Remove'; gone.classList.toggle('sure', sure === p.id);
   gone.onclick = () => { if (sure !== p.id) { sure = p.id; paint(); } else { sure = null; run(p.id, 'remove'); } };
@@ -167,11 +173,15 @@ window.coreSays = (m) => {
   if (m.refresh) { ask('state').then(take, () => {}); return; }
   if (busy.has(m.id)) { busy.set(m.id, m); paint(); }
 };
-el('coreGet').onclick = () => core().postMessage({ do: 'outside', url: APP });
+el('coreGet').onclick = () => core().postMessage(phone() ? { do: 'update' } : { do: 'outside', url: APP });
+// the launcher installs its own update: how far it is, and what the person has to do for it
+const STEPS = { check: 'Looking for it', install: 'Android asks you now', uptodate: 'It is the newest' };
+window.diceUpdating = (s) => { el('coreSaid').textContent = s.stage === 'download' ? `Downloading${s.pct > 0 ? ` ${s.pct}%` : ''}` : s.text ?? STEPS[s.stage] ?? ''; el('coreGet').disabled = ['check', 'download', 'install'].includes(s.stage); };
 const check = () => ask('check').then(take, () => {});   // no internet: what is here plays all the same
 
 async function start() {
   const app = !!core(); el('web').hidden = app;
+  if (phone()) { el('hint').textContent = 'To come back here, go back as you do in every app.'; el('coreSaid').textContent = 'It installs over this one. Your games stay.'; el('coreGet').textContent = 'Update'; }
   if (app) { take(await ask('state').catch(() => null)); window.__started = !!last; check(); } // __started: this page runs, the app keeps it
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && core()) check(); });
